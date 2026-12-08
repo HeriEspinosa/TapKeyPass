@@ -1,0 +1,18 @@
+# Dependencias y artefactos de compilación
+node_modules/
+dist/
+coverage/
+.turbo/
+.expo/
+web-build/
+
+# Variables de entorno locales (nunca versionar secretos)
+.env
+.env.local
+.env.*.local
+
+# Archivos temporales y del sistema operativo
+.DS_Store
+Thumbs.db
+*.log
+*.tkpv

@@ -1,0 +1,89 @@
+# Especificación Técnica, Criptografía y Escalabilidad — TapKeyPass
+
+**Autor:** Ing. Heri Espinosa  
+**Fecha:** 8 de diciembre de 2026
+
+---
+
+## 1. Protocolo Criptográfico Post-Cuántico Híbrido (PQ-E2EE)
+
+### 1.1. Justificación del Diseño Híbrido (ADR-001)
+Un adversario capaz de capturar tráfico cifrado hoy y descifrarlo en el futuro con una computadora cuántica (*Harvest Now, Decrypt Later*) comprometería un intercambio basado únicamente en curvas elípticas (`X25519`). Por otra parte, desplegar un algoritmo post-cuántico aislado sin respaldo clásico introduce riesgo de implementación nueva.
+
+**Decisión:** Combinar **ML-KEM-768** (estándar NIST FIPS 203, seguridad equivalente a AES-192 frente a algoritmos cuánticos) con **X25519** (ECDH clásico auditado) dentro de **HKDF-SHA256**:
+
+$$IKM = \text{"TAPKEYPASS-HYBRID-V1"} \parallel SS_{\text{ML-KEM-768}} \parallel SS_{\text{X25519}}$$
+
+$$Salt = \text{SHA-256}(\text{sessionId} \parallel \text{pairingNonce} \parallel \text{pqPubHash})$$
+
+A partir de $(IKM, Salt)$ se derivan 5 subclaves independientes de 256 bits con separación estricta de contexto (`info`):
+1. `tapkeypass:v1:ext-to-mobile` — Cifrado AEAD en dirección Extensión → Móvil.
+2. `tapkeypass:v1:mobile-to-ext` — Cifrado AEAD en dirección Móvil → Extensión.
+3. `tapkeypass:v1:key-confirm-mobile` — Etiqueta HMAC de confirmación del móvil.
+4. `tapkeypass:v1:key-confirm-ext` — Etiqueta HMAC de confirmación de la extensión.
+5. `tapkeypass:v1:vault-sync` — Clave dedicada para instantáneas cifradas de bóveda.
+
+### 1.2. Compromiso Post-Cuántico en Código QR Compacto (ADR-002)
+Una clave pública `ML-KEM-768` ocupa 1.184 bytes (~1.580 caracteres en Base64), lo cual generaría un código QR excesivamente denso y lento de enfocar en pantallas pequeñas.
+
+**Decisión:**
+- La extensión genera su par efímero `ML-KEM-768` y `X25519`, calcula `pqHash = SHA-256(mlKemPublicKey)` (32 bytes) y codifica únicamente `tkp://pair?v=1&sid=...&r=...&x=...&p=<pqHash>&n=<nonce>&e=<exp>` (~225 caracteres, QR Versión 7, lectura < 50 ms).
+- Al conectarse al relay, la extensión envía `handshake_pq_offer` con la clave pública `ML-KEM-768` completa.
+- El móvil valida en tiempo constante que `SHA-256(offer.mlKemPublicKey) === qr.pqHash`. Si un servidor relay comprometido intentara sustituir la clave pública PQ para realizar un ataque Man-in-the-Middle, la comprobación falla inmediatamente con `CryptoError('PQ_KEY_PIN_MISMATCH')`.
+
+### 1.3. Cifrado Autenticado AEAD y Datos Asociados (AAD)
+Cada mensaje de aplicación se serializa en UTF-8 y se cifra con **`XChaCha20-Poly1305`** (nonce aleatorio CSPRNG de 192 bits, eliminando colisiones accidentales de nonce) o **`AES-256-GCM`** (nonce de 96 bits). Los metadatos de transporte viajan autenticados como AAD:
+
+```text
+AAD = "tkp:frame:v1|<sessionId>|<msgId>|<timestamp>|<direction>|<algorithm>"
+```
+
+Alterar siquiera el `timestamp`, el `sessionId` o el sentido `direction` invalida automáticamente la etiqueta Poly1305/GCM antes de procesar o consumir el identificador en el guardia anti-replay.
+
+### 1.4. Derivación de Clave Maestra y Respaldos `.tkpv`
+Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iterations: 3`, `parallelism: 1`, salt aleatorio de 256 bits) para derivar la clave simétrica de 256 bits, autenticando los propios parámetros KDF y el salt dentro del AAD de `XChaCha20-Poly1305`.
+
+---
+
+## 2. Modelos de Datos Canónicos (Zod)
+
+| Entidad | Ubicación | Propósito |
+| :--- | :--- | :--- |
+| `CredentialEntrySchema` | `packages/shared-types/src/core/credential.ts` | Credencial individual con `id` UUID, `serviceName`, `iconKey`, `accentColor`, `faviconUrl` HTTPS opcional, `domain`, `username`, `password`, `notes`, `tags`, `favorite` y timestamps ISO-8601. |
+| `VaultDocumentSchema` | `packages/shared-types/src/core/credential.ts` | Contenedor versionado de la bóveda (`version: 1`, `vaultId`, `revision`, `entries`). |
+| `EncryptedVaultBackupSchema` | `packages/shared-types/src/core/credential.ts` | Archivo `.tkpv` cifrado con Argon2id + AEAD. |
+| `PairingQrPayloadSchema` | `packages/shared-types/src/protocol/pairing.ts` | Contrato estricto del código QR efímero con TTL máximo de 120 s. |
+| `EncryptedFrameSchema` | `packages/shared-types/src/protocol/messages.ts` | Envoltorio cifrado opaco que atraviesa el relay. |
+| `DecryptedChannelMessageSchema` | `packages/shared-types/src/protocol/messages.ts` | Unión discriminada de comandos internos (`ready_for_credential`, `credential_inject`, `injection_ack`, `vault_sync_snapshot`, etc.). |
+
+---
+
+## 3. Cobertura de Seguridad: OWASP Top 10 + MASVS + MV3
+
+| Amenaza / Categoría | Mitigación Implementada en TapKeyPass |
+| :--- | :--- |
+| **A01 Broken Access Control** | Salas del relay limitadas a máximo 2 roles (`extension` y `mobile`). Un tercer cliente recibe `ROLE_ALREADY_OCCUPIED`. |
+| **A02 Cryptographic Failures** | Sin algoritmos débiles ni cifrados caseros. Librerías `@noble/*` auditadas, PQ híbrido `ML-KEM-768 + X25519`, `XChaCha20-Poly1305`, `Argon2id`, comparación en tiempo constante y `zeroize()`. |
+| **A03 Injection / XSS** | Validación Zod en cada entrada; esquemas `javascript:`/`data:`/`chrome:` bloqueados en `extractHostname`; Content Script jamás usa `innerHTML` con datos de usuario ni `eval()`. |
+| **A04 Insecure Design** | Modelo de amenazas STRIDE aplicado: anti-replay (`±30 s` + caché `msgId`), pinning anti-MITM en QR y anti-phishing de doble capa (`eTLD+1`). |
+| **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`). |
+| **A06 Vulnerable Components** | Versiones exactas fijadas en todos los `package.json`, lockfile verificado con políticas de cadena de suministro `pnpm` y auditoría `pnpm audit --audit-level=high`. |
+| **A07 Identification & Auth Failures** | Desbloqueo y autorización de envío protegidos por biometría del sistema operativo (`expo-local-authentication`) y auto-bloqueo tras inactividad. |
+| **A08 Software & Data Integrity** | Etiqueta Poly1305/GCM sobre ciphertext + AAD + validación estricta de esquemas Zod antes y después del descifrado. |
+| **A09 Logging & Monitoring Failures** | Logging estructurado Pino con redacción explícita de `authorization`, `cookie`, `ciphertextB64`, `password` y `username`. |
+| **A10 SSRF** | El relay no realiza peticiones HTTP salientes; favicons opcionales restringidos a `https://` y catálogo principal 100% SVG offline. |
+| **OWASP MASVS (Móvil)** | Clave maestra únicamente en Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), cero uso de `AsyncStorage`, CSPRNG nativo con `expo-crypto` y borrado de RAM al bloquear. |
+
+---
+
+## 4. Guía de Escalabilidad del Relay Server
+
+Actualmente `RelaySessionHub` opera en memoria en un único nodo Fastify, ofreciendo latencias internas por debajo de **2 ms** y soportando miles de sesiones concurrentes ligeras. Para escalar horizontalmente a decenas de miles de usuarios simultáneos:
+
+1. **Terminación TLS 1.3 en borde:** Desplegar detrás de Cloudflare, AWS ALB o Nginx con soporte WebSocket `wss://` y HSTS preload.
+2. **Enrutamiento distribuido multi-nodo (Redis Pub/Sub o NATS):** Sustituir el mapa local de sockets por un adaptador pub/sub suscrito al canal `tkp:session:<sessionId>`, conservando intacto el contrato Zero-Knowledge (Redis/NATS solo transportan `EncryptedFrame` opacos).
+3. **Observabilidad:** Exportar métricas agregadas no-PII de `/health` (`activeSessions`, `connectedPeers`, `routedFrames`) hacia Prometheus / OpenTelemetry y alertas de tasa de errores `RATE_LIMITED` o `ROLE_ALREADY_OCCUPIED`.
+
+---
+
+**Firmado por Ing. Heri Espinosa.**

@@ -1,0 +1,98 @@
+# Guion Técnico y Narrativo para Grabación de Video con IA (Qwen3-TTS-12Hz-1.7B-Base)
+
+**Proyecto:** TapKeyPass — Gestor y Sincronizador de Credenciales Post-Cuántico  
+**Autor:** Ing. Heri Espinosa  
+**Formato:** Escenas secuenciales con pausas limpias, vocabulario fonético claro para síntesis de voz en español con **Qwen3-TTS-12Hz-1.7B-Base** e indicaciones visuales exactas para captura de pantalla.
+
+---
+
+## Indicaciones de Producción TTS
+
+- **Tono sugerido:** Profesional, seguro, claro y pausado.
+- **Pausas:** Cada salto de párrafo corresponde a una pausa natural de `0.6` a `1.0` segundos.
+- **Pronunciación recomendada:**
+  - *TapKeyPass*: «Tap Ki Pas».
+  - *Manifest V3*: «Mánifest uve tres».
+  - *ML-KEM-768*: «Eme Ele Kem setecientos sesenta y ocho».
+  - *XChaCha20-Poly1305*: «Equis Cha Cha veinte, Poli trece cero cinco».
+  - *Argon2id*: «Argon dos i de».
+  - *Zero-Knowledge*: «Cero conocimiento».
+
+---
+
+## Escena 1 — Introducción y Propuesta de Valor (0:00 – 0:40)
+
+**Acción en pantalla:** Mostrar el diagrama general de arquitectura en `docs/ARCHITECTURE.md` y el logo de TapKeyPass.
+
+**Guion para Qwen3-TTS:**
+> Hola. Bienvenidos a la presentación técnica de TapKeyPass, un sistema completo de gestión y sincronización instantánea de credenciales, diseñado bajo arquitectura limpia y cifrado híbrido post-cuántico de extremo a extremo.
+>
+> Hoy en día, guardar contraseñas directamente dentro del navegador expone tus cuentas a extensiones maliciosas, robos de sesión y ataques futuros de descifrado cuántico.
+>
+> TapKeyPass resuelve este problema separando completamente el almacenamiento y la ejecución. Tus credenciales viven cifradas únicamente en tu teléfono móvil, y se transfieren al navegador en tiempo real solo cuando tú lo autorizas con tu biometría.
+
+---
+
+## Escena 2 — Arquitectura del Monorepo (0:40 – 1:30)
+
+**Acción en pantalla:** Recorrer el árbol del repositorio mostrando `packages/shared-types`, `packages/shared-crypto`, `apps/relay-server`, `apps/extension` y `apps/mobile`.
+
+**Guion para Qwen3-TTS:**
+> El proyecto está estructurado como un monorepo modular gestionado con pnpm workspaces y Turborepo, con tipado estricto de TypeScript y cero usos del tipo any.
+>
+> En el núcleo compartido encontramos dos paquetes. Primero, shared-types, que centraliza todas las entidades de dominio, el catálogo de servicios populares, la validación con Zod y el motor anti-phishing de comparación de dominios.
+>
+> Segundo, shared-crypto, que implementa toda la criptografía auditada mediante la familia de librerías Noble, operando de forma idéntica en Node, en el Service Worker del navegador y en el motor Hermes de React Native.
+>
+> Sobre esta base se construyen tres aplicaciones independientes: el servidor relay de cero conocimiento en Fastify cinco, la extensión de navegador Manifest uve tres y la aplicación móvil en React Native con Expo.
+
+---
+
+## Escena 3 — Seguridad Criptográfica Post-Cuántica (1:30 – 2:30)
+
+**Acción en pantalla:** Mostrar `packages/shared-crypto/src/core/hybrid-kem.ts`, `kdf.ts` y `session-engine.ts`, seguido del diagrama de secuencia del handshake PQ-E2EE.
+
+**Guion para Qwen3-TTS:**
+> Veamos cómo protege TapKeyPass tus contraseñas frente a amenazas actuales y futuras.
+>
+> Al iniciar el emparejamiento, la extensión genera un par efímero post-cuántico Eme Ele Kem setecientos sesenta y ocho, junto con un par clásico Equis veinticinco quinientos diecinueve.
+>
+> Para que el código QR siga siendo compacto y rápido de escanear, incrustamos en el QR el resumen criptográfico SHA dos cincuenta y seis de la clave pública post-cuántica, con una vigencia máxima de noventa segundos.
+>
+> Cuando el teléfono escanea el código y recibe la clave pública completa a través del servidor relay, verifica en tiempo constante que su hash coincida exactamente con el del QR. Si alguien intentara manipular un solo byte en tránsito, la sesión se aborta de inmediato.
+>
+> Con ambos secretos combinados mediante HKDF SHA dos cincuenta y seis, derivamos subclaves independientes para cada dirección de tráfico. Cada mensaje se cifra con Equis Cha Cha veinte Poli trece cero cinco, vinculando el identificador de sesión, el identificador único de mensaje y la marca de tiempo como datos asociados autenticados. Además, un guardia anti-replay bloquea cualquier paquete duplicado o con más de treinta segundos de antigüedad.
+
+---
+
+## Escena 4 — Demostración en Vivo: Emparejamiento y Autocompletado en Un Toque (2:30 – 3:45)
+
+**Acción en pantalla:** Abrir una pestaña de inicio de sesión real (por ejemplo GitHub o AWS), abrir el Popup de la extensión, generar el QR, escanear con la app móvil, pulsar «Detectar y resaltar campos» y tocar la cuenta en el teléfono.
+
+**Guion para Qwen3-TTS:**
+> Ahora observemos el flujo real de usuario paso a paso.
+>
+> Primero, abrimos la extensión TapKeyPass en el navegador y generamos el código QR de emparejamiento seguro. Desde la pestaña de escáner de nuestra aplicación móvil, apuntamos al código y en una fracción de segundo ambos dispositivos completan el apretón de manos post-cuántico.
+>
+> A continuación, navegamos a la pantalla de inicio de sesión de nuestro servicio web y pulsamos el botón Detectar y resaltar campos.
+>
+> El content script analiza tanto el documento principal como posibles Shadow DOM, rodea visualmente el campo de usuario y el campo de contraseña con etiquetas temporales de confirmación, y avisa al teléfono de forma cifrada qué dominio está listo.
+>
+> En la aplicación móvil aparece el aviso superior indicando la página activa y la cuenta correspondiente sube al primer puesto de la lista. Tocamos la cuenta, confirmamos nuestra huella o Face ID, y la credencial viaja cifrada al navegador en menos de trescientos milisegundos.
+>
+> La extensión valida que el dominio coincida, elimina cualquier texto previo dentro de los campos, inyecta las credenciales mediante el descriptor nativo del prototipo HTMLInputElement disparando todos los eventos de React, Vue y Angular, y limpia los secretos de memoria al instante.
+
+---
+
+## Escena 5 — Protección Anti-Phishing, Respaldos y Cierre (3:45 – 4:30)
+
+**Acción en pantalla:** Mostrar la alerta roja `PhishingWarningCard` ante un dominio suplantado, la pantalla de exportación `.tkpv` con Argon2id y la ejecución final de `pnpm test` pasando al cien por ciento.
+
+**Guion para Qwen3-TTS:**
+> Como defensa adicional, si un usuario llegara por error a un sitio clonado cuyo dominio no coincide con el guardado en la bóveda, TapKeyPass detiene la inyección y muestra una advertencia anti-phishing explícita en el navegador y en el móvil.
+>
+> Finalmente, toda la bóveda móvil se resguarda con la clave maestra alojada en el Keychain o Keystore del dispositivo, y puede exportarse en cualquier momento como un respaldo cifrado punto te ka pe uve protegido con Argon dos i de.
+>
+> Todas las capas cuentan con pruebas automatizadas verificando la criptografía post-cuántica, ataques de repetición, manipulación de claves, enrutamiento real por WebSockets e inyección segura en el DOM.
+>
+> Gracias por acompañarnos en esta demostración técnica de TapKeyPass, desarrollada por el Ingeniero Heri Espinosa.

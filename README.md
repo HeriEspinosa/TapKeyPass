@@ -1,0 +1,129 @@
+# TapKeyPass
+
+> **Gestor y sincronizador de credenciales con cifrado híbrido post-cuántico de extremo a extremo (PQ-E2EE): App Móvil React Native (Expo) + Extensión de Navegador Manifest V3 + Servidor Relay Zero-Knowledge.**
+
+**Autor:** Ing. Heri Espinosa  
+**Licencia:** MIT  
+**Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · React Native + Expo SDK 58 + Expo Router · Zod · Vitest
+
+---
+
+## 1. Visión General
+
+**TapKeyPass** elimina el riesgo de guardar contraseñas en texto plano en navegadores de escritorio o sincronizarlas a través de nubes que pueden descifrar tus datos. Tus credenciales permanecen cifradas en tu teléfono móvil bajo protección de hardware (**Keychain / Keystore + Biometría**). Cuando deseas iniciar sesión o registrarte en una página web:
+
+1. Abres la extensión **TapKeyPass** en el navegador y pulsas **«Detectar y resaltar campos»**.
+2. La extensión localiza automáticamente los campos de usuario/correo y contraseña (incluso dentro de **Shadow DOM**), los marca con un badge temporal no intrusivo y notifica por túnel cifrado a tu teléfono.
+3. En la app móvil, tocas la cuenta correspondiente (por ejemplo *AWS*, *GitHub*, *Outlook*, *Facebook* o *Google*) y confirmas con tu biometría.
+4. La credencial viaja cifrada extremo a extremo (**ML-KEM-768 + X25519 + XChaCha20-Poly1305**) a través del servidor relay en menos de **300 ms**.
+5. La extensión verifica el origen (protección **anti-phishing**), valida la frescura y unicidad del mensaje (**anti-replay**), limpia cualquier texto previo en los inputs, inyecta las credenciales mediante el descriptor nativo `HTMLInputElement.prototype.value` (compatible con React, Vue, Angular y Web Components) y limpia los secretos de memoria al instante.
+
+---
+
+## 2. Estructura del Monorepo
+
+```text
+Tap_key_pass/
+├── packages/
+│   ├── shared-types/      # Contratos TypeScript estrictos, entidades, catálogo de servicios, anti-phishing y esquemas Zod
+│   └── shared-crypto/     # Motor híbrido post-cuántico: ML-KEM-768 + X25519, HKDF, XChaCha20-Poly1305, Argon2id, QR y Anti-Replay
+├── apps/
+│   ├── relay-server/      # Servidor Relay WebSocket Zero-Knowledge (Fastify 5 + Helmet + Rate Limit + Pino redaction)
+│   ├── extension/         # Extensión Chrome/Edge/Brave Manifest V3 (Vite 8 + React 19 + Tailwind 4 + SW resiliente + Content Script)
+│   └── mobile/            # App Móvil React Native Expo SDK 58 (Expo Router, FlashList, Biometría, SecureStore, QR Camera, .tkpv)
+├── docs/
+│   ├── ARCHITECTURE.md    # Arquitectura Clean/Hexagonal y diagramas Mermaid
+│   ├── TECHNICAL.md       # Protocolo PQ-E2EE, decisiones ADRs, OWASP Top 10/MASVS y escalabilidad
+│   ├── USER_MANUAL.md     # Manual paso a paso para usuario final y solución de problemas
+│   └── VIDEO_SCRIPT_TTS.md# Guion narrativo estructurado para grabación con IA (Qwen3-TTS-12Hz-1.7B-Base)
+├── .env.example           # Plantilla de variables de entorno sin secretos
+└── package.json           # Scripts de orquestación Turborepo
+```
+
+---
+
+## 3. Instalación y Ejecución Local
+
+### Requisitos previos
+
+- **Node.js** `>= 22.0.0` (probado en `v24.14.1`)
+- **pnpm** `>= 10.0.0` (probado en `12.11.2`)
+- Navegador compatible con **Manifest V3** (Chrome, Edge o Brave)
+- **Expo Go** o emulador iOS/Android para ejecutar la app móvil
+
+### Paso 1: Instalar dependencias y configurar entorno
+
+```powershell
+pnpm install
+Copy-Item .env.example .env
+```
+
+### Paso 2: Compilar paquetes y generar la extensión MV3
+
+```powershell
+pnpm build
+```
+
+La extensión compilada lista para cargar en el navegador quedará generada en `apps/extension/dist/`.
+
+### Paso 3: Iniciar el servidor Relay Zero-Knowledge
+
+```powershell
+pnpm dev:relay
+```
+
+Comprueba salud en `http://127.0.0.1:8787/health`.
+
+### Paso 4: Cargar la extensión Manifest V3 en Chrome / Edge / Brave
+
+1. Abre `chrome://extensions/`.
+2. Activa **Modo de desarrollador**.
+3. Pulsa **Cargar descomprimida** y selecciona la carpeta `apps/extension/dist`.
+4. Fija el ícono de **TapKeyPass** en la barra de herramientas.
+
+### Paso 5: Iniciar la aplicación móvil Expo
+
+```powershell
+pnpm dev:mobile
+```
+
+> **Nota para pruebas con teléfono físico en red local:** sustituye `127.0.0.1` en la URL del relay por la dirección IP local de tu equipo (por ejemplo `ws://192.168.1.50:8787/ws`) y en producción utiliza siempre `wss://` sobre TLS 1.3.
+
+---
+
+## 4. Pruebas y Verificación de Calidad
+
+```powershell
+pnpm typecheck       # Verificación TypeScript estricta (cero `any`)
+pnpm lint            # ESLint 10 + typescript-eslint + react-hooks
+pnpm test            # Suite completa Vitest (cripto PQ, relay E2E, DOM/Shadow DOM y bóveda móvil)
+pnpm build           # Compilación total de paquetes, servidor y extensión MV3
+pnpm audit:security  # Auditoría de dependencias sin vulnerabilidades High/Critical
+```
+
+---
+
+## 5. Checklist de Seguridad Implementado
+
+- [x] **Cifrado Híbrido Post-Cuántico (PQ-E2EE):** `ML-KEM-768` (NIST FIPS 203) + `X25519` combinados con `HKDF-SHA256` con separación de subclaves por dirección.
+- [x] **Pinning Anti-MITM en Código QR:** El QR incluye `pqHash = SHA-256(mlKem768PublicKey)` y TTL corto (90 s); cualquier sustitución de 1 byte en el relay aborta la sesión de inmediato.
+- [x] **Cifrado Autenticado AEAD:** `XChaCha20-Poly1305` (nonce CSPRNG de 192 bits) con soporte `AES-256-GCM` y AAD obligatorio sobre `version`, `sessionId`, `msgId`, `timestamp`, `direction` y `algorithm`.
+- [x] **Protección Anti-Replay:** Caché acotada de `msgId` únicos + ventana temporal estricta de `±30 s` que persiste ante hibernaciones del Service Worker MV3.
+- [x] **Protección Anti-Phishing de Doble Capa:** Verificación normalizada de dominio registrable (`eTLD+1`) en el móvil, el Service Worker y el Content Script antes de escribir en cualquier `<input>`.
+- [x] **Respaldos `.tkpv` con Argon2id:** KDF resistente a ataques con GPU/ASIC y salt aleatorio de 256 bits.
+- [x] **Custodia Hardware en Móvil (OWASP MASVS):** Clave maestra de 256 bits únicamente en Keychain/Keystore (`expo-secure-store`), bóveda en disco siempre cifrada y bloqueo biométrico (`expo-local-authentication`).
+- [x] **Principio de Privilegio Mínimo en MV3:** Permisos acotados (`activeTab`, `storage`, `scripting`), sin `<all_urls>`, sin `eval()` ni scripts remotos, claves efímeras únicamente en `chrome.storage.session` (RAM) y limpieza explícita de memoria tras inyectar.
+- [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.
+
+---
+
+## 6. Documentación Adicional
+
+- [Arquitectura del Sistema (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md)
+- [Especificación Técnica y Seguridad (docs/TECHNICAL.md)](docs/TECHNICAL.md)
+- [Manual de Usuario Final (docs/USER_MANUAL.md)](docs/USER_MANUAL.md)
+- [Guion Narrativo para Video IA — Qwen3-TTS (docs/VIDEO_SCRIPT_TTS.md)](docs/VIDEO_SCRIPT_TTS.md)
+
+---
+
+**Desarrollado y firmado por Ing. Heri Espinosa.**

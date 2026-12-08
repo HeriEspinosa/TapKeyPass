@@ -1,0 +1,30 @@
+{
+  "name": "@tapkeypass/relay-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Ing. Heri Espinosa",
+  "description": "Servidor Relay WebSocket Zero-Knowledge para enrutamiento de paquetes PQ-E2EE de TapKeyPass.",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/helmet": "13.2.1",
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/websocket": "11.3.8",
+    "@tapkeypass/shared-types": "workspace:*",
+    "fastify": "5.12.8",
+    "pino": "10.4.0",
+    "ws": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tapkeypass/shared-crypto": "workspace:*",
+    "@types/ws": "8.18.2",
+    "tsx": "4.23.15"
+  }
+}

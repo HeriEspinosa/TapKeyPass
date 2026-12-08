@@ -1,0 +1,92 @@
+/**
+ * Jerarquía de errores tipados y seguros para TapKeyPass.
+ * Autor: Ing. Heri Espinosa
+ *
+ * Cada error posee un código determinista para manejo explícito sin exponer
+ * contraseñas, claves privadas ni secretos internos en mensajes o trazas.
+ */
+
+export type TapKeyPassErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'CRYPTO_ERROR'
+  | 'DECRYPTION_FAILED'
+  | 'PQ_KEY_PIN_MISMATCH'
+  | 'KEY_CONFIRMATION_FAILED'
+  | 'REPLAY_DETECTED'
+  | 'TIMESTAMP_OUT_OF_WINDOW'
+  | 'PAIRING_EXPIRED'
+  | 'DOMAIN_MISMATCH'
+  | 'SESSION_NOT_READY'
+  | 'VAULT_LOCKED'
+  | 'BIOMETRIC_FAILED'
+  | 'RELAY_DISCONNECTED'
+  | 'RATE_LIMITED'
+  | 'UNAUTHORIZED_PEER';
+
+export class TapKeyPassError extends Error {
+  public readonly code: TapKeyPassErrorCode;
+  public readonly details?: Record<string, string | number | boolean>;
+
+  public constructor(
+    code: TapKeyPassErrorCode,
+    message: string,
+    details?: Record<string, string | number | boolean>,
+  ) {
+    super(message);
+    this.name = 'TapKeyPassError';
+    this.code = code;
+    this.details = details;
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+export class CryptoError extends TapKeyPassError {
+  public constructor(
+    code:
+      | 'CRYPTO_ERROR'
+      | 'DECRYPTION_FAILED'
+      | 'PQ_KEY_PIN_MISMATCH'
+      | 'KEY_CONFIRMATION_FAILED',
+    message: string,
+    details?: Record<string, string | number | boolean>,
+  ) {
+    super(code, message, details);
+    this.name = 'CryptoError';
+  }
+}
+
+export class ReplayAttackError extends TapKeyPassError {
+  public constructor(
+    code: 'REPLAY_DETECTED' | 'TIMESTAMP_OUT_OF_WINDOW',
+    message: string,
+    details?: Record<string, string | number | boolean>,
+  ) {
+    super(code, message, details);
+    this.name = 'ReplayAttackError';
+  }
+}
+
+export class PairingExpiredError extends TapKeyPassError {
+  public constructor(message = 'El código QR de emparejamiento ha expirado.') {
+    super('PAIRING_EXPIRED', message);
+    this.name = 'PairingExpiredError';
+  }
+}
+
+export class DomainMismatchError extends TapKeyPassError {
+  public constructor(expectedDomain: string, activeDomain: string) {
+    super(
+      'DOMAIN_MISMATCH',
+      `Dominio incompatible: se esperaba "${expectedDomain}" pero la pestaña activa es "${activeDomain}".`,
+      { expectedDomain, activeDomain },
+    );
+    this.name = 'DomainMismatchError';
+  }
+}
+
+export class ValidationError extends TapKeyPassError {
+  public constructor(message: string, details?: Record<string, string | number | boolean>) {
+    super('VALIDATION_ERROR', message, details);
+    this.name = 'ValidationError';
+  }
+}

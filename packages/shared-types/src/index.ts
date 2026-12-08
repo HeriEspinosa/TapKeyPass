@@ -1,0 +1,12 @@
+/**
+ * Punto de exportación público del paquete `@tapkeypass/shared-types`.
+ * Autor: Ing. Heri Espinosa
+ */
+
+export * from './common/constants.js';
+export * from './common/domain.js';
+export * from './common/errors.js';
+export * from './core/credential.js';
+export * from './core/service-catalog.js';
+export * from './protocol/messages.js';
+export * from './protocol/pairing.js';
