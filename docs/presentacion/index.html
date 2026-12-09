@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TapKeyPass — Presentación Guiada</title>
+    <link rel="stylesheet" href="./player.css" />
+  </head>
+  <body>
+    <div class="audience-shell">
+      <header class="topbar">
+        <div class="module-pill">
+          <span id="section-id">00</span>
+          <span id="section-module">Apertura</span>
+        </div>
+        <div id="topbar-progress" class="topbar-meta">Sección 1 de 7</div>
+      </header>
+
+      <main id="stage" class="stage" aria-live="polite"></main>
+
+      <footer class="bottombar">
+        <div id="step-indicator" class="topbar-meta">Lámina de lectura guiada</div>
+        <div class="controls">
+          <button id="btn-prev" type="button" class="btn">← Atrás</button>
+          <button id="btn-home" type="button" class="btn">Inicio</button>
+          <button id="btn-agenda" type="button" class="btn">Agenda (G)</button>
+          <button id="btn-presenter" type="button" class="btn">Presentador (P)</button>
+          <button id="btn-fullscreen" type="button" class="btn">Pantalla completa (F)</button>
+          <button id="btn-next" type="button" class="btn btn-primary">Seguir →</button>
+        </div>
+      </footer>
+    </div>
+
+    <div id="agenda-overlay" class="agenda-overlay" hidden role="dialog" aria-modal="true" aria-label="Agenda de la presentación">
+      <div class="agenda-dialog">
+        <div class="topbar">
+          <strong>Agenda de secciones</strong>
+          <button id="btn-close-agenda" type="button" class="btn">Cerrar (Esc)</button>
+        </div>
+        <ul id="agenda-list" class="agenda-list"></ul>
+      </div>
+    </div>
+
+    <script src="./nav.js"></script>
+    <script src="./deck.js"></script>
+    <script src="./player.js"></script>
+  </body>
+</html>

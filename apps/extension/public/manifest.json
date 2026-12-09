@@ -10,6 +10,13 @@
     "storage",
     "scripting"
   ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "service-worker.js",
     "type": "module"

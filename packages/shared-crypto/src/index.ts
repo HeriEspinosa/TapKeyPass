@@ -7,6 +7,7 @@ export * from './core/aead.js';
 export * from './core/bytes.js';
 export * from './core/hybrid-kem.js';
 export * from './core/kdf.js';
+export * from './core/totp.js';
 export * from './protocol/anti-replay.js';
 export * from './protocol/pairing-qr.js';
 export * from './protocol/session-engine.js';

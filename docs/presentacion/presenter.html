@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TapKeyPass — Vista del Presentador (Teleprompter)</title>
+    <link rel="stylesheet" href="./player.css" />
+  </head>
+  <body>
+    <div class="presenter-shell">
+      <header class="presenter-header">
+        <div class="module-pill">
+          <span id="p-section-id">00</span>
+          <span id="p-section-title">TapKeyPass en una mirada</span>
+        </div>
+
+        <div class="presenter-timers">
+          <span id="p-status" class="status-pill">Detenido</span>
+          <span>Total: <strong id="p-total-timer">00:00</strong></span>
+          <span>Sección: <strong id="p-section-timer">00:00</strong></span>
+          <span>Hora: <strong id="p-clock">--:--</strong></span>
+        </div>
+
+        <div class="controls">
+          <button id="p-font-down" type="button" class="btn" aria-label="Reducir tamaño de letra">A−</button>
+          <span id="p-font-pct" class="topbar-meta">115%</span>
+          <button id="p-font-up" type="button" class="btn" aria-label="Aumentar tamaño de letra">A+</button>
+          <button id="p-theme" type="button" class="btn">Tema (T)</button>
+          <button id="p-agenda" type="button" class="btn">Agenda (G)</button>
+        </div>
+      </header>
+
+      <main class="presenter-grid">
+        <section class="teleprompter-col" aria-label="Guion del presentador">
+          <div id="p-cue" class="cue-banner" aria-live="polite">
+            Explique este punto. Con → aparece el siguiente.
+          </div>
+          <div id="p-script-scroll" class="script-scroll"></div>
+        </section>
+
+        <aside class="sidebar-col" aria-label="Ayudas del presentador">
+          <section class="side-card">
+            <h2>A continuación</h2>
+            <div id="p-next-preview" class="side-scroll"></div>
+          </section>
+
+          <section class="side-card">
+            <h2>Datos clave verificados</h2>
+            <div id="p-facts-scroll" class="side-scroll">
+              <ul id="p-facts" class="side-list"></ul>
+            </div>
+          </section>
+
+          <section class="side-card">
+            <h2 id="p-faq-heading">Preguntas probables</h2>
+            <div id="p-faq-scroll" class="side-scroll"></div>
+          </section>
+        </aside>
+      </main>
+
+      <footer class="presenter-footer">
+        <div id="p-progress" class="topbar-meta">Sección 1 de 7</div>
+        <div class="controls">
+          <button id="p-prev" type="button" class="btn">← Repetir / Atrás</button>
+          <button id="p-pause" type="button" class="btn">Pausa (Espacio)</button>
+          <button id="p-home" type="button" class="btn">Inicio sección</button>
+          <button id="p-next" type="button" class="btn btn-primary">Seguir →</button>
+        </div>
+      </footer>
+    </div>
+
+    <div id="p-agenda-overlay" class="agenda-overlay" hidden role="dialog" aria-modal="true" aria-label="Agenda del presentador">
+      <div class="agenda-dialog">
+        <div class="topbar">
+          <strong>Saltar a una sección</strong>
+          <button id="p-close-agenda" type="button" class="btn">Cerrar (Esc)</button>
+        </div>
+        <ul id="p-agenda-list" class="agenda-list"></ul>
+      </div>
+    </div>
+
+    <script src="./nav.js"></script>
+    <script src="./deck.js"></script>
+    <script src="./presenter.js"></script>
+  </body>
+</html>

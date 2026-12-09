@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TapKeyPass Sandbox — Registro</title>
+    <link rel="stylesheet" href="/sandbox.css" />
+  </head>
+  <body>
+    <nav class="sb-nav" aria-label="Escenarios del Sandbox">
+      <span class="sb-brand">TapKeyPass Sandbox · Ing. Heri Espinosa</span>
+      <div class="sb-links">
+        <a href="/login">Login clásico</a>
+        <a href="/register" aria-current="page">Registro</a>
+        <a href="/shadow-dom">Shadow DOM</a>
+        <a href="/phishing">Simulación Phishing</a>
+      </div>
+    </nav>
+
+    <main class="sb-main">
+      <section class="sb-card">
+        <h1 class="sb-title">Formulario de registro (doble contraseña)</h1>
+        <p class="sb-subtitle">
+          TapKeyPass detecta automáticamente formularios de creación de cuenta y completa también el
+          campo de confirmación de contraseña.
+        </p>
+
+        <form id="register-form">
+          <div class="sb-field">
+            <label for="reg-email">Correo electrónico</label>
+            <input id="reg-email" name="email" type="email" autocomplete="email" />
+          </div>
+
+          <div class="sb-field">
+            <label for="reg-pass">Nueva contraseña</label>
+            <input id="reg-pass" name="password" type="password" autocomplete="new-password" />
+          </div>
+
+          <div class="sb-field">
+            <label for="reg-pass-confirm">Confirmar contraseña</label>
+            <input
+              id="reg-pass-confirm"
+              name="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+            />
+          </div>
+
+          <button type="submit" class="sb-button">Crear cuenta</button>
+        </form>
+      </section>
+
+      <section class="sb-card">
+        <h2 class="sb-title">Telemetría de eventos nativos DOM</h2>
+        <ul id="event-log" class="sb-log" aria-live="polite"></ul>
+      </section>
+    </main>
+
+    <script src="/sandbox.js"></script>
+  </body>
+</html>

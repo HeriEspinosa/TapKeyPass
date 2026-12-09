@@ -394,8 +394,12 @@ async function ensureContentScriptInjected(tabId: number): Promise<void> {
 }
 
 async function sendToContentScript<T>(tabId: number, payload: SwToContentMessage): Promise<T> {
-  await ensureContentScriptInjected(tabId);
-  return (await chrome.tabs.sendMessage(tabId, payload)) as T;
+  try {
+    return (await chrome.tabs.sendMessage(tabId, payload)) as T;
+  } catch {
+    await ensureContentScriptInjected(tabId);
+    return (await chrome.tabs.sendMessage(tabId, payload)) as T;
+  }
 }
 
 function sendEncryptedToMobile(message: DecryptedChannelMessage): void {
@@ -434,7 +438,12 @@ async function handleDecryptedMobileMessage(message: DecryptedChannelMessage): P
   }
 
   const tab = await chrome.tabs.get(targetTabId);
-  const tabUrl = tab.url ?? '';
+  const tabUrl =
+    tab.url && tab.url.length > 0
+      ? tab.url
+      : publicState.lastPreparedTab?.tabId === targetTabId
+        ? publicState.lastPreparedTab.origin
+        : '';
   const domainCheck = evaluateDomainMatch(message.credentialDomain, tabUrl);
   const activeHostname = domainCheck.activeHost ?? 'desconocido';
 

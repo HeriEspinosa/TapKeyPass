@@ -4,8 +4,9 @@
  * Autor: Ing. Heri Espinosa
  */
 
-import { SERVICE_CATALOG, type ServiceIconKey } from '@tapkeypass/shared-types';
-import { router } from 'expo-router';
+import { parseOtpAuthUri } from '@tapkeypass/shared-crypto';
+import { SERVICE_CATALOG, type ServiceIconKey, type TotpConfig } from '@tapkeypass/shared-types';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -18,14 +19,20 @@ import { generateStrongPassword } from '../../src/core/password-generator.js';
 
 export default function NewCredentialScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const params = useLocalSearchParams<{
+    prefillTotp?: string;
+    prefillService?: string;
+    prefillUser?: string;
+  }>();
   const addCredential = useMobileAppStore((s) => s.addCredential);
 
   const [iconKey, setIconKey] = useState<ServiceIconKey>('google');
   const [accentColor, setAccentColor] = useState<string>('#4285F4');
-  const [serviceName, setServiceName] = useState<string>('Google');
+  const [serviceName, setServiceName] = useState<string>(params.prefillService ?? 'Google');
   const [domain, setDomain] = useState<string>('accounts.google.com');
-  const [username, setUsername] = useState<string>('');
+  const [username, setUsername] = useState<string>(params.prefillUser ?? '');
   const [password, setPassword] = useState<string>('');
+  const [totpInput, setTotpInput] = useState<string>(params.prefillTotp ?? '');
   const [notes, setNotes] = useState<string>('');
   const [faviconUrl, setFaviconUrl] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
@@ -50,6 +57,21 @@ export default function NewCredentialScreen(): React.ReactElement {
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
+      let totp: TotpConfig | undefined;
+      const trimmedTotp = totpInput.trim();
+      if (trimmedTotp.length > 0) {
+        if (trimmedTotp.toLowerCase().startsWith('otpauth://')) {
+          totp = parseOtpAuthUri(trimmedTotp).config;
+        } else {
+          totp = {
+            secret: trimmedTotp,
+            algorithm: 'SHA1',
+            digits: 6,
+            period: 30,
+          };
+        }
+      }
+
       await addCredential({
         serviceName: serviceName.trim(),
         iconKey,
@@ -58,6 +80,7 @@ export default function NewCredentialScreen(): React.ReactElement {
         domain: domain.trim(),
         username: username.trim(),
         password,
+        totp,
         notes: notes.trim().length > 0 ? notes.trim() : undefined,
         tags: [],
         favorite: false,
@@ -71,7 +94,7 @@ export default function NewCredentialScreen(): React.ReactElement {
     } finally {
       setSaving(false);
     }
-  }, [accentColor, addCredential, domain, faviconUrl, iconKey, notes, password, serviceName, username]);
+  }, [accentColor, addCredential, domain, faviconUrl, iconKey, notes, password, serviceName, totpInput, username]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
@@ -128,6 +151,17 @@ export default function NewCredentialScreen(): React.ReactElement {
           onChangeText={setPassword}
           secureTextEntry
           autoCapitalize="none"
+          style={styles.input}
+        />
+
+        <Text style={styles.label}>Secreto 2FA TOTP o URI otpauth:// (opcional)</Text>
+        <TextInput
+          value={totpInput}
+          onChangeText={setTotpInput}
+          placeholder="Base32 o otpauth://totp/..."
+          placeholderTextColor={MOBILE_TOKENS.colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
           style={styles.input}
         />
 

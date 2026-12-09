@@ -12,6 +12,7 @@ import { useMobileAppStore } from '../../src/common/app-store.js';
 import { MOBILE_TOKENS } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { ServiceLogo } from '../../src/components/atoms/ServiceLogo.js';
+import { TotpCodeCard } from '../../src/components/molecules/TotpCodeCard.js';
 
 export default function CredentialDetailScreen(): React.ReactElement {
   const { t } = useTranslation();
@@ -80,6 +81,8 @@ export default function CredentialDetailScreen(): React.ReactElement {
             </>
           ) : null}
         </View>
+
+        {entry.totp ? <TotpCodeCard config={entry.totp} /> : null}
 
         <View style={styles.actions}>
           <PrimaryButton

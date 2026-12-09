@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TapKeyPass Sandbox — Shadow DOM</title>
+    <link rel="stylesheet" href="/sandbox.css" />
+  </head>
+  <body>
+    <nav class="sb-nav" aria-label="Escenarios del Sandbox">
+      <span class="sb-brand">TapKeyPass Sandbox · Ing. Heri Espinosa</span>
+      <div class="sb-links">
+        <a href="/login">Login clásico</a>
+        <a href="/register">Registro</a>
+        <a href="/shadow-dom" aria-current="page">Shadow DOM</a>
+        <a href="/phishing">Simulación Phishing</a>
+      </div>
+    </nav>
+
+    <main class="sb-main">
+      <section class="sb-card">
+        <h1 class="sb-title">Formulario encapsulado en Shadow DOM</h1>
+        <p class="sb-subtitle">
+          Los inputs viven dentro de un <code>ShadowRoot</code> abierto para validar el recorrido
+          recursivo del detector de TapKeyPass.
+        </p>
+        <div id="shadow-login-host"></div>
+      </section>
+
+      <section class="sb-card">
+        <h2 class="sb-title">Telemetría de eventos nativos DOM</h2>
+        <ul id="event-log" class="sb-log" aria-live="polite"></ul>
+      </section>
+    </main>
+
+    <script src="/sandbox.js"></script>
+  </body>
+</html>

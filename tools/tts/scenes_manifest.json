@@ -1,0 +1,39 @@
+{
+  "project": "TapKeyPass",
+  "author": "Ing. Heri Espinosa",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "language": "Spanish",
+  "sampleRateHz": 24000,
+  "scenes": [
+    {
+      "id": "00_apertura",
+      "title": "Introducción y propuesta de valor",
+      "text": "Hola. Bienvenidos a la presentación técnica de Tap Ki Pas, un sistema completo de gestión y sincronización instantánea de credenciales, diseñado bajo arquitectura limpia y cifrado híbrido post-cuántico de extremo a extremo. Tap Ki Pas separa el resguardo de secretos en el teléfono móvil y el acceso en el navegador sin sacrificar velocidad."
+    },
+    {
+      "id": "01_boveda_movil_2fa",
+      "title": "Bóveda móvil, catálogo SVG y 2FA TOTP",
+      "text": "En el dispositivo móvil, la clave maestra de doscientos cincuenta y seis bits vive exclusivamente en Keychain o Keystore protegida por biometría. La bóveda en disco permanece siempre cifrada con Equis Cha Cha veinte Poli trece cero cinco, incluye veinte logos vectoriales sin peticiones externas y genera códigos de dos factores bajo el estándar RFC seis mil doscientos treinta y ocho."
+    },
+    {
+      "id": "02_emparejamiento_pq",
+      "title": "Emparejamiento QR híbrido ML-KEM-768 y X25519",
+      "text": "Al vincular el navegador, la extensión genera un código QR compacto con vigencia de noventa segundos que incluye el resumen SHA dos cincuenta y seis de la clave pública Eme Ele Kem setecientos sesenta y ocho. El teléfono verifica ese compromiso en tiempo constante antes de completar el acuerdo híbrido, bloqueando cualquier ataque de intermediario."
+    },
+    {
+      "id": "03_deteccion_inyeccion_mv3",
+      "title": "Detección visual DOM, Shadow DOM e inyección en un toque",
+      "text": "Desde la extensión Mánifest uve tres, al pulsar Detectar y resaltar campos, el script analiza el documento y los Shadow DOM abiertos, marca visualmente usuario y contraseña y avisa al teléfono de forma cifrada. Al aprobar con biometría, el texto previo se elimina, los valores se inyectan mediante el descriptor nativo disparando eventos de React, Vue y Angular, y los secretos se limpian de memoria al instante."
+    },
+    {
+      "id": "04_antiphishing_antireplay",
+      "title": "Defensa anti-phishing, anti-replay y resiliencia",
+      "text": "Si el usuario abre un sitio clonado cuyo dominio no coincide con la cuenta guardada, Tap Ki Pas detiene la inyección y despliega una advertencia roja explícita. Además, un guardia anti-replay rechaza mensajes duplicados o con más de treinta segundos de antigüedad, incluso después de hibernar el Service Worker."
+    },
+    {
+      "id": "05_respaldos_devops_cierre",
+      "title": "Respaldos Argon2id, despliegue TLS 1.3 y cierre",
+      "text": "Para concluir, la bóveda admite respaldos cifrados punto te ka pe uve protegidos con Argon dos i de, el servidor relay se despliega en contenedor Docker endurecido detrás de Caddy con TLS uno punto tres, y todo el monorepo está respaldado por pruebas unitarias y pruebas de extremo a extremo reales en Chromium. Gracias por su atención. Proyecto desarrollado por el Ingeniero Heri Espinosa."
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+# ==============================================================================
+# TapKeyPass — Pipeline CI/CD (Calidad, Seguridad OWASP, E2E MV3 y Contenedor)
+# Autor: Ing. Heri Espinosa
+# ==============================================================================
+name: TapKeyPass CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-security:
+    name: Typecheck, Lint, Tests, Build y Auditoría
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - name: Configurar Node.js 24 con caché pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Instalar dependencias congeladas
+        run: pnpm install --frozen-lockfile
+
+      - name: Compilar monorepo y extensión MV3
+        run: pnpm build
+
+      - name: Verificación estricta de tipos (tsc --noEmit)
+        run: pnpm typecheck
+
+      - name: Análisis estático ESLint (cero any)
+        run: pnpm lint
+
+      - name: Pruebas unitarias e integración (Vitest)
+        run: pnpm test
+
+      - name: Verificación sintáctica de scripts UMD de presentación y sandbox
+        run: |
+          node --check tools/sandbox/server.mjs
+          node --check docs/presentacion/nav.js
+          node --check docs/presentacion/deck.js
+          node --check docs/presentacion/player.js
+          node --check docs/presentacion/presenter.js
+
+      - name: Gate de seguridad de dependencias (OWASP A06)
+        run: pnpm audit --audit-level=high
+
+      - name: Publicar artefacto compilado de Extensión MV3
+        uses: actions/upload-artifact@v4
+        with:
+          name: tapkeypass-extension-mv3
+          path: apps/extension/dist
+          retention-days: 14
+
+  e2e-mv3-playwright:
+    name: E2E Real en Chromium (Extensión MV3 + Relay + Sandbox)
+    needs: quality-and-security
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Instalar dependencias y Chromium
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Ejecutar pruebas E2E Playwright con extensión MV3 cargada
+        run: xvfb-run --auto-servernum pnpm test:e2e
+
+  docker-relay-build:
+    name: Verificación de imagen Docker Relay Zero-Knowledge
+    needs: quality-and-security
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Construir imagen multi-stage del Relay Server
+        run: docker build -f apps/relay-server/Dockerfile -t tapkeypass-relay:ci .

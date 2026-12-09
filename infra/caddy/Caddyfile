@@ -1,0 +1,28 @@
+# ==============================================================================
+# TapKeyPass — Reverse Proxy Caddy con Terminación TLS 1.3 automática (wss://)
+# Autor: Ing. Heri Espinosa
+# ==============================================================================
+# En producción define la variable de entorno RELAY_DOMAIN (ej. relay.tudominio.com).
+
+{$RELAY_DOMAIN:localhost} {
+	encode zstd gzip
+
+	tls {
+		protocols tls1.3
+	}
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	reverse_proxy relay-server:8787 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		flush_interval -1
+	}
+}

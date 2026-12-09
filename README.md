@@ -91,15 +91,45 @@ pnpm dev:mobile
 
 ---
 
-## 4. Pruebas y Verificación de Calidad
+## 4. Pruebas, Sandbox y Despliegue en Producción
+
+### Comandos principales
 
 ```powershell
 pnpm typecheck       # Verificación TypeScript estricta (cero `any`)
 pnpm lint            # ESLint 10 + typescript-eslint + react-hooks
-pnpm test            # Suite completa Vitest (cripto PQ, relay E2E, DOM/Shadow DOM y bóveda móvil)
+pnpm test            # Suite completa Vitest (cripto PQ, TOTP RFC 6238, relay E2E, DOM/Shadow DOM, móvil y nav.js)
+pnpm test:e2e        # E2E real en Chromium cargando la extensión MV3 compilada + Relay + Sandbox + Presentación
+pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login
 pnpm build           # Compilación total de paquetes, servidor y extensión MV3
 pnpm audit:security  # Auditoría de dependencias sin vulnerabilidades High/Critical
 ```
+
+### Despliegue en producción con Docker + Caddy TLS 1.3 (`wss://`)
+
+```powershell
+# Desarrollo en contenedor local (puerto 8787)
+docker compose up --build relay-server
+
+# Producción con terminación TLS 1.3 automática vía Caddy
+$env:RELAY_DOMAIN="relay.tudominio.com"
+docker compose --profile tls up -d --build
+```
+
+### Empaquetado móvil nativo (EAS Build)
+
+Perfiles configurados en `apps/mobile/eas.json` (`development`, `preview` APK y `production` AAB/iOS):
+
+```powershell
+cd apps/mobile
+npx eas build --profile preview --platform android
+npx eas build --profile production --platform all
+```
+
+### Demo Guiada y Narración IA (Qwen3-TTS)
+
+- **Presentación en vivo:** abre `docs/presentacion/index.html` con doble clic y presiona `P` para la vista del presentador tipo teleprompter.
+- **Pipeline Qwen3-TTS:** valida o sintetiza las escenas con `python tools/tts/generate_narration.py --dry-run`.
 
 ---
 
@@ -122,6 +152,7 @@ pnpm audit:security  # Auditoría de dependencias sin vulnerabilidades High/Crit
 - [Arquitectura del Sistema (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md)
 - [Especificación Técnica y Seguridad (docs/TECHNICAL.md)](docs/TECHNICAL.md)
 - [Manual de Usuario Final (docs/USER_MANUAL.md)](docs/USER_MANUAL.md)
+- [Guía de Presentación en Vivo y Teleprompter (docs/PRESENTATION_GUIDE.md)](docs/PRESENTATION_GUIDE.md)
 - [Guion Narrativo para Video IA — Qwen3-TTS (docs/VIDEO_SCRIPT_TTS.md)](docs/VIDEO_SCRIPT_TTS.md)
 
 ---

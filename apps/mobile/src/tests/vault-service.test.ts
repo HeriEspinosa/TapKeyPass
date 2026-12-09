@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { generateStrongPassword } from '../core/password-generator.js';
 import type { BiometricAuthPort, EncryptedStoragePort, KeyringPort } from '../core/ports.js';
 import { VaultService } from '../core/vault-service.js';
+import { MmkvEncryptedStorageAdapter } from '../infrastructure/mmkv-storage.adapter.js';
 
 function createTestDeps(authSuccess = true): {
   keyring: KeyringPort;
@@ -158,5 +159,45 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
     expect(/[a-z]/.test(password)).toBe(true);
     expect(/[0-9]/.test(password)).toBe(true);
     expect(/[!@#$%^&*()\-_=+[\]{}]/.test(password)).toBe(true);
+  });
+
+  it('funciona de forma transparente con MmkvEncryptedStorageAdapter y persiste secretos 2FA TOTP cifrados', async () => {
+    const mmkvMemory = new Map<string, string>();
+    const mmkvAdapter = new MmkvEncryptedStorageAdapter({
+      getString: (k) => mmkvMemory.get(k),
+      set: (k, v) => {
+        mmkvMemory.set(k, v);
+      },
+    });
+    const baseDeps = createTestDeps(true);
+    const service = new VaultService({
+      keyring: baseDeps.keyring,
+      storage: mmkvAdapter,
+      biometrics: baseDeps.biometrics,
+    });
+
+    await service.unlock();
+    const created = await service.addCredential({
+      serviceName: 'GitHub Enterprise',
+      iconKey: 'github',
+      accentColor: '#24292F',
+      domain: 'github.com',
+      username: 'heri@tapkeypass.dev',
+      password: 'PasswordWith2FA!2026',
+      totp: {
+        secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        algorithm: 'SHA1',
+        digits: 6,
+        period: 30,
+      },
+      tags: ['2fa'],
+      favorite: true,
+    });
+
+    expect(created.totp?.secret).toBe('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+    // En MMKV jamás se guarda el secreto TOTP ni la contraseña en texto plano
+    const rawMmkvDump = Array.from(mmkvMemory.values()).join('');
+    expect(rawMmkvDump).not.toContain('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+    expect(rawMmkvDump).not.toContain('PasswordWith2FA!2026');
   });
 });

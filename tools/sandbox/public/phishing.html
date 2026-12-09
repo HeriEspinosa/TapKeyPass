@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulación Phishing — Acceso Clonado</title>
+    <link rel="stylesheet" href="/sandbox.css" />
+  </head>
+  <body>
+    <nav class="sb-nav" aria-label="Escenarios del Sandbox">
+      <span class="sb-brand">TapKeyPass Sandbox · Ing. Heri Espinosa</span>
+      <div class="sb-links">
+        <a href="/login">Login clásico</a>
+        <a href="/register">Registro</a>
+        <a href="/shadow-dom">Shadow DOM</a>
+        <a href="/phishing" aria-current="page">Simulación Phishing</a>
+      </div>
+    </nav>
+
+    <main class="sb-main">
+      <section class="sb-card sb-card-danger">
+        <span class="sb-badge-warn">ENTORNO DE PRUEBA ANTI-PHISHING</span>
+        <h1 class="sb-title">Sitio clonado simulado</h1>
+        <p class="sb-subtitle">
+          Intenta enviar desde tu móvil una cuenta registrada para <strong>facebook.com</strong> o
+          <strong>github.com</strong> sobre este origen local. TapKeyPass bloqueará la inyección y
+          mostrará una alerta roja explícita.
+        </p>
+
+        <form id="phishing-form">
+          <div class="sb-field">
+            <label for="phish-email">Correo electrónico</label>
+            <input id="phish-email" name="email" type="email" autocomplete="username" />
+          </div>
+
+          <div class="sb-field">
+            <label for="phish-password">Contraseña</label>
+            <input id="phish-password" name="password" type="password" autocomplete="current-password" />
+          </div>
+
+          <button type="submit" class="sb-button">Continuar</button>
+        </form>
+      </section>
+
+      <section class="sb-card">
+        <h2 class="sb-title">Telemetría de eventos nativos DOM</h2>
+        <ul id="event-log" class="sb-log" aria-live="polite"></ul>
+      </section>
+    </main>
+
+    <script src="/sandbox.js"></script>
+  </body>
+</html>

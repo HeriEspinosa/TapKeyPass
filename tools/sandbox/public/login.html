@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TapKeyPass Sandbox — Inicio de Sesión</title>
+    <link rel="stylesheet" href="/sandbox.css" />
+  </head>
+  <body>
+    <nav class="sb-nav" aria-label="Escenarios del Sandbox">
+      <span class="sb-brand">TapKeyPass Sandbox · Ing. Heri Espinosa</span>
+      <div class="sb-links">
+        <a href="/login" aria-current="page">Login clásico</a>
+        <a href="/register">Registro</a>
+        <a href="/shadow-dom">Shadow DOM</a>
+        <a href="/phishing">Simulación Phishing</a>
+      </div>
+    </nav>
+
+    <main class="sb-main">
+      <section class="sb-card">
+        <h1 class="sb-title">Inicio de sesión (campos pre-llenados)</h1>
+        <p class="sb-subtitle">
+          Los campos contienen texto previo para comprobar que TapKeyPass limpia cualquier valor
+          anterior antes de inyectar la credencial PQ-E2EE.
+        </p>
+
+        <form id="classic-login-form">
+          <div class="sb-field">
+            <label for="login-email">Correo o usuario</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autocomplete="username"
+              value="usuario-viejo@ejemplo.test"
+            />
+          </div>
+
+          <div class="sb-field">
+            <label for="login-password">Contraseña</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              value="clave-previa-sucia"
+            />
+          </div>
+
+          <button type="submit" class="sb-button">Iniciar sesión</button>
+        </form>
+      </section>
+
+      <section class="sb-card">
+        <h2 class="sb-title">Telemetría de eventos nativos DOM</h2>
+        <p class="sb-subtitle">
+          Verifica la emisión de <code>focus</code>, <code>input</code>, <code>change</code> y
+          <code>blur</code> (requerido por React, Vue y Angular).
+        </p>
+        <ul id="event-log" class="sb-log" aria-live="polite"></ul>
+      </section>
+    </main>
+
+    <script src="/sandbox.js"></script>
+  </body>
+</html>

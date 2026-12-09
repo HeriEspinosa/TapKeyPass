@@ -141,6 +141,7 @@ export class VaultService {
       domain: input.domain,
       username: input.username,
       password: input.password,
+      totp: input.totp,
       notes: input.notes,
       tags: input.tags,
       favorite: input.favorite,

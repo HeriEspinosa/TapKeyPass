@@ -11,6 +11,26 @@ import { CRYPTO_ALGORITHMS, VAULT_BACKUP_FORMAT } from '../common/constants.js';
 import { SERVICE_ICON_KEYS } from './service-catalog.js';
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+const BASE32_SECRET_REGEX = /^[A-Za-z2-7=\s-]{16,128}$/;
+
+export const TotpAlgorithmSchema = z.enum(['SHA1', 'SHA256', 'SHA512']);
+export type TotpAlgorithm = z.infer<typeof TotpAlgorithmSchema>;
+
+/**
+ * Configuración 2FA TOTP (RFC 6238) opcional asociada a una credencial de la bóveda.
+ */
+export const TotpConfigSchema = z.object({
+  secret: z
+    .string()
+    .trim()
+    .regex(BASE32_SECRET_REGEX, 'El secreto TOTP debe estar codificado en Base32 válido.'),
+  algorithm: TotpAlgorithmSchema.default('SHA1'),
+  digits: z.union([z.literal(6), z.literal(8)]).default(6),
+  period: z.number().int().min(15).max(120).default(30),
+  issuer: z.string().trim().max(100).optional(),
+});
+
+export type TotpConfig = z.infer<typeof TotpConfigSchema>;
 
 export const CredentialEntrySchema = z.object({
   id: z.string().uuid(),
@@ -27,6 +47,7 @@ export const CredentialEntrySchema = z.object({
   domain: z.string().trim().min(1).max(255),
   username: z.string().trim().min(1).max(255),
   password: z.string().min(1).max(512),
+  totp: TotpConfigSchema.optional(),
   notes: z.string().max(2_000).optional(),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   favorite: z.boolean().default(false),
@@ -51,6 +72,7 @@ export const CreateCredentialInputSchema = z.object({
   domain: z.string().trim().min(1).max(255),
   username: z.string().trim().min(1).max(255),
   password: z.string().min(1).max(512),
+  totp: TotpConfigSchema.optional(),
   notes: z.string().max(2_000).optional(),
   tags: z.array(z.string().trim().min(1).max(32)).max(10).default([]),
   favorite: z.boolean().default(false),

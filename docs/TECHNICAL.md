@@ -86,4 +86,22 @@ Actualmente `RelaySessionHub` opera en memoria en un único nodo Fastify, ofreci
 
 ---
 
+## 5. Autenticación 2FA TOTP (RFC 6238), EAS Build y Despliegue TLS 1.3
+
+### 5.1. Generador 2FA TOTP sin dependencias externas
+Implementado en `packages/shared-crypto/src/core/totp.ts` directamente sobre `@noble/hashes` (`HMAC-SHA1`, `HMAC-SHA256`, `HMAC-SHA512`), con decodificador Base32 RFC 4648, analizador de enlaces `otpauth://totp/...`, borrado inmediato de la clave secreta en RAM (`zeroize`) y validación contra los vectores oficiales del **RFC 6238 Apéndice B**.
+
+### 5.2. Contenedor Endurecido, Terminación TLS 1.3 y CI/CD
+- **Imagen Docker multi-stage (`apps/relay-server/Dockerfile`):** ejecuta bajo usuario no-root `node`, solo dependencias de producción (`pnpm deploy --prod`), `HEALTHCHECK` nativo sobre `/health` y cero secretos en capas.
+- **Orquestación (`docker-compose.yml` + `infra/caddy/Caddyfile`):** `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, y perfil `--profile tls` con Caddy TLS 1.3 + HSTS preload para WebSockets `wss://`.
+- **Pipeline CI/CD (`.github/workflows/ci.yml`):** ejecuta en cada PR/push `build`, `typecheck`, `lint`, `vitest`, `node --check`, `pnpm audit --audit-level=high`, pruebas E2E Playwright con la extensión MV3 real en Chromium y verificación de construcción Docker.
+
+### 5.3. Estrategia de Rollback
+Ante una regresión en producción:
+1. Revertir el tag de la imagen `tapkeypass-relay` al SHA previo verificado en el registry.
+2. Reiniciar el servicio con `docker compose --profile tls up -d --no-build`.
+3. Verificar `/health` con `status: "ok"` y `zeroKnowledge: true`.
+
+---
+
 **Firmado por Ing. Heri Espinosa.**

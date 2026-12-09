@@ -3,6 +3,7 @@
  * Autor: Ing. Heri Espinosa
  */
 
+import { parseOtpAuthUri } from '@tapkeypass/shared-crypto';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
@@ -30,6 +31,25 @@ export default function QrScannerScreen(): React.ReactElement {
         return;
       }
       setScannedLock(true);
+
+      // Si el QR corresponde a un código 2FA estándar `otpauth://totp/...`, abre el formulario prellenado.
+      if (result.data.trim().toLowerCase().startsWith('otpauth://totp/')) {
+        try {
+          const parsedOtp = parseOtpAuthUri(result.data);
+          router.push({
+            pathname: '/credential/new',
+            params: {
+              prefillTotp: parsedOtp.config.secret,
+              prefillService: parsedOtp.issuer,
+              prefillUser: parsedOtp.accountName,
+            },
+          });
+        } finally {
+          setTimeout(() => setScannedLock(false), 1_500);
+        }
+        return;
+      }
+
       pairFromQrUri(result.data);
       setTimeout(() => {
         setScannedLock(false);
