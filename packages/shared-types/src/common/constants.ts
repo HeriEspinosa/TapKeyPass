@@ -16,6 +16,34 @@ export const PAIRING_URI_PREFIX = 'tkp://pair?d=' as const;
 
 export const VAULT_BACKUP_FORMAT = 'tapkeypass-vault-v1' as const;
 
+/** Formato `.tkpv` de la bóveda v2 (espacios + tipos de elemento). Los respaldos v1 se siguen importando. */
+export const VAULT_BACKUP_FORMAT_V2 = 'tapkeypass-vault-v2' as const;
+
+export const VAULT_BACKUP_FORMATS = [VAULT_BACKUP_FORMAT, VAULT_BACKUP_FORMAT_V2] as const;
+
+export type VaultBackupFormat = (typeof VAULT_BACKUP_FORMATS)[number];
+
+/** Formato del sobre local de la bóveda v2 (jerarquía Clave Raíz → Claves de Espacio → elementos). */
+export const SEALED_VAULT_V2_FORMAT = 'tapkeypass-sealed-vault-v2' as const;
+
+/**
+ * Límites de la bóveda v2. Acotan el tamaño del documento para que un archivo manipulado
+ * no pueda provocar consumo excesivo de memoria al descifrarlo.
+ */
+export const VAULT_LIMITS = {
+  MAX_WORKSPACES: 64,
+  MAX_ITEMS: 10_000,
+  WORKSPACE_KEY_BYTES: 32,
+} as const;
+
+/** Parámetros del panel de salud de la bóveda. */
+export const VAULT_HEALTH = {
+  /** Una contraseña sin cambios durante más días que este umbral se considera antigua. */
+  STALE_PASSWORD_DAYS: 365,
+  /** Puntuación zxcvbn (0–4) igual o inferior a este valor se considera débil. */
+  WEAK_SCORE_MAX: 2,
+} as const;
+
 /**
  * Registro de suites de intercambio de claves híbrido post-cuántico (patrón Strategy).
  *

@@ -20,6 +20,8 @@
 4. La credencial viaja cifrada extremo a extremo (**ML-KEM-1024 + X25519 + XChaCha20-Poly1305**) a través del servidor relay en menos de **300 ms**.
 5. La extensión verifica el origen (protección **anti-phishing**), valida la frescura y unicidad del mensaje (**anti-replay**), limpia cualquier texto previo en los inputs, inyecta las credenciales mediante el descriptor nativo `HTMLInputElement.prototype.value` (compatible con React, Vue, Angular y Web Components) y limpia los secretos de memoria al instante.
 
+**Bóveda v2 (Fase 3):** los secretos se organizan en **espacios** (por ejemplo «Personal» y uno por cliente), cada uno con su propia clave de cifrado. Además de cuentas web con TOTP, la bóveda guarda **notas seguras** y **secretos de API**. La pestaña **Salud** puntúa la bóveda de 0 a 100 en el propio teléfono y, si el usuario lo pide, comprueba filtraciones enviando solo 5 caracteres del hash de cada contraseña.
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -153,7 +155,11 @@ npx eas build --profile production --platform all
 - [x] **Cifrado Autenticado AEAD:** `XChaCha20-Poly1305` (nonce CSPRNG de 192 bits) con soporte `AES-256-GCM` y AAD obligatorio sobre `version`, `sessionId`, `msgId`, `timestamp`, `direction` y `algorithm`.
 - [x] **Protección Anti-Replay:** Caché acotada de `msgId` únicos + ventana temporal estricta de `±30 s` que persiste ante hibernaciones del Service Worker MV3.
 - [x] **Protección Anti-Phishing de Doble Capa:** Verificación normalizada de dominio registrable (`eTLD+1`) en el móvil, el Service Worker y el Content Script antes de escribir en cualquier `<input>`.
-- [x] **Respaldos `.tkpv` con Argon2id:** KDF resistente a ataques con GPU/ASIC y salt aleatorio de 256 bits.
+- [x] **Respaldos `.tkpv` con Argon2id:** KDF resistente a ataques con GPU/ASIC y salt aleatorio de 256 bits. Formatos v1 y v2, con el formato ligado al AAD.
+- [x] **Jerarquía de claves de la bóveda v2:** Clave Raíz en Keychain/Keystore → una Clave de Espacio por espacio → cada elemento cifrado por separado con AAD `vaultId|itemId|workspaceId|revision`. Un **MAC de manifiesto** (HMAC-SHA256) detecta el borrado o la mezcla de piezas antes de descifrar.
+- [x] **Migración verificada v1 → v2:** copia previa, verificación releyendo desde disco y reversión automática si algo falla.
+- [x] **Salud de la bóveda sin red:** contraseñas débiles (zxcvbn es/en), reutilizadas, antiguas y cuentas sin 2FA; puntuación de 0 a 100.
+- [x] **Filtraciones con anonimato k (opcional):** solo sale un prefijo SHA-1 de 5 caracteres, con relleno de respuesta; el resultado se guarda cifrado.
 - [x] **Custodia Hardware en Móvil (OWASP MASVS):** Clave maestra de 256 bits únicamente en Keychain/Keystore (`expo-secure-store`), bóveda en disco siempre cifrada y bloqueo biométrico (`expo-local-authentication`).
 - [x] **Principio de Privilegio Mínimo en MV3:** Permisos acotados (`activeTab`, `storage`, `scripting`), sin `<all_urls>`, sin `eval()` ni scripts remotos, claves efímeras únicamente en `chrome.storage.session` (RAM) y limpieza explícita de memoria tras inyectar.
 - [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.

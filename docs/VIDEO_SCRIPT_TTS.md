@@ -22,6 +22,10 @@
   - *ML-DSA-87*: «Eme Ele De Ese A ochenta y siete».
   - *Ed25519*: «E De veinticinco cinco diecinueve».
   - *WCAG*: «Doble u Cag».
+  - *zxcvbn*: «zeta equis ce uve be ene».
+  - *SHA-1*: «Sha uno».
+  - *HMAC*: «Ache Mac».
+  - *API*: «A Pe I».
 
 ---
 
@@ -135,3 +139,22 @@
 > Desde ese momento, cada vez que abres el navegador, ambos se encuentran solos. El navegador firma su oferta, el teléfono firma su respuesta, y se negocian claves nuevas para esa sesión. El servidor relay solo ve datos cifrados y no puede hacerse pasar por ninguno de los dos.
 >
 > Y si pierdes un equipo, lo revocas con un toque. Además, la app bloquea capturas de pantalla, pide tu huella para mostrar una contraseña y borra el portapapeles a los treinta segundos.
+
+---
+
+## Escena 8 — Bóveda v2: Espacios, Notas, Secretos de API y Salud (6:00 – 7:00)
+
+**Acción en pantalla:** En la pestaña Bóveda, deslizar la fila de espacios y tocar «Nuevo espacio». Crear «Cliente Acme» con color azul e icono de maletín. Tocar +, elegir «Secreto de API», guardar un token de producción. Abrir el secreto, tocar «Mostrar» y confirmar con la huella. Ir a la pestaña Salud, mostrar la puntuación y las acciones sugeridas, y tocar «Comprobar ahora» en la tarjeta de filtraciones.
+
+**Guion para Qwen3-TTS:**
+> Ahora la bóveda se organiza en espacios. Puedes tener uno personal y uno por cada cliente. Cada espacio tiene su propia clave de cifrado, creada en tu teléfono y protegida por la clave raíz que guarda el chip de seguridad.
+>
+> Además de cuentas web, puedes guardar notas seguras y secretos de A Pe I, con su entorno, su endpoint y su fecha de caducidad. Para ver o copiar cualquier secreto, el teléfono te pide la huella, y el portapapeles se borra a los treinta segundos.
+>
+> Cada elemento se cifra por separado y queda atado a su espacio. Y un sello de integridad, un Ache Mac sobre la lista completa, detecta si alguien borra o mezcla piezas del archivo, antes de descifrar nada.
+>
+> Si venías de la versión anterior, la actualización es automática. TapKeyPass guarda una copia, convierte la bóveda, la vuelve a leer para comprobar que todo coincide, y solo entonces borra la copia. Si algo falla, regresa a la versión anterior sin perder nada.
+>
+> La pestaña Salud revisa tus cuentas sin conexión y te da una puntuación de cero a cien. Te dice qué contraseñas son débiles, cuáles se repiten, cuáles llevan más de un año sin cambiar y dónde te falta la verificación en dos pasos.
+>
+> Y si quieres, comprueba filtraciones. Del teléfono solo salen cinco caracteres de la huella de cada contraseña. La comparación final ocurre aquí. Tus contraseñas nunca salen del teléfono.

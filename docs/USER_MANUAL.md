@@ -101,7 +101,58 @@ El icono de TapKeyPass es un **teléfono con dientes de llave** y un punto lima:
 - **Capturas de pantalla:** TapKeyPass las bloquea; en el selector de apps recientes la pantalla aparece difuminada.
 - **Bloqueo de pantalla obligatorio:** si tu teléfono no tiene PIN, patrón ni biometría, TapKeyPass no abrirá la bóveda. Configura uno en los ajustes del sistema.
 
-## 6. Protección Anti-Phishing
+## 6. Espacios y Tipos de Elemento
+
+Los **espacios** te permiten separar tus secretos: por ejemplo, «Personal» para lo tuyo y un espacio por cada cliente. Cada espacio tiene **su propia clave de cifrado**, creada en tu teléfono.
+
+### Paso 1: Crear un espacio
+1. En la pestaña **Bóveda**, desliza la fila de espacios que está bajo el buscador.
+2. Toca **«Nuevo espacio»**.
+3. Escribe el nombre, elige el tipo (Personal, Cliente o Equipo), un color y un icono.
+4. Toca **«Crear espacio»**. La bóveda pasa a mostrar ese espacio; toca **«Todos»** para ver todo de nuevo.
+
+### Paso 2: Guardar un elemento
+1. Toca el botón **+** de la bóveda.
+2. Arriba elige el tipo: **Cuenta web**, **Nota segura** o **Secreto de API**.
+3. Elige el espacio donde se guardará.
+4. Completa el formulario y toca **«Guardar»**.
+   - **Nota segura:** título y contenido libre (por ejemplo, claves de un router o códigos de recuperación).
+   - **Secreto de API:** nombre, secreto o token, entorno (Producción, Pruebas o Desarrollo), endpoint HTTPS opcional y fecha de caducidad opcional en formato AAAA-MM-DD.
+
+### Paso 3: Ver, copiar o mover
+- Al abrir una nota o un secreto, el contenido aparece oculto. **«Mostrar»** pide tu huella, rostro o PIN y se vuelve a ocultar a los 30 segundos.
+- **«Copiar»** usa el portapapeles seguro, que se borra solo a los 30 segundos.
+- En **«Mover a otro espacio»** eliges el destino; el elemento se vuelve a cifrar con la clave de ese espacio.
+- Un espacio solo se puede borrar cuando está vacío: así un toque accidental nunca elimina secretos.
+
+> **Actualización automática:** si venías de una versión anterior, la primera vez que desbloquees la bóveda TapKeyPass la convertirá al nuevo formato y pondrá todas tus cuentas en el espacio «Personal». Antes guarda una copia; si algo falla, restaura la versión anterior sin perder nada.
+
+---
+
+## 7. Salud de la Bóveda
+
+La pestaña **Salud** revisa tus cuentas web **en el propio teléfono, sin conexión**, y te da una puntuación de 0 a 100.
+
+### Paso 1: Leer la puntuación
+- **90 o más:** Excelente. **70 a 89:** Buena. **50 a 69:** Mejorable. **Menos de 50:** En riesgo.
+
+### Paso 2: Seguir las acciones sugeridas
+Las acciones aparecen de la más urgente a la menos urgente. Toca una cuenta de la lista para abrirla y corregirla:
+1. **Contraseña filtrada:** cámbiala cuanto antes.
+2. **Contraseña débil:** genera una nueva con el generador de TapKeyPass.
+3. **Contraseña repetida:** usa una contraseña distinta en cada cuenta.
+4. **Más de un año sin cambios:** renuévala, empezando por las cuentas importantes.
+5. **Sin verificación en dos pasos:** el servicio la ofrece; actívala y guarda el código TOTP en TapKeyPass.
+
+### Paso 3: Comprobar filtraciones (opcional)
+1. En la tarjeta **«Comprobar filtraciones»**, lee la explicación.
+2. Toca **«Comprobar ahora»**. Verás el progreso, por ejemplo «Comprobando… 3 de 10».
+3. Qué sale de tu teléfono: por cada contraseña, solo los **5 primeros caracteres** de su huella. La comparación final se hace en el teléfono, así que tus contraseñas nunca se envían.
+4. El resultado se guarda cifrado dentro de la bóveda. Si cambias una contraseña, su resultado anterior se descarta.
+
+---
+
+## 8. Protección Anti-Phishing
 
 Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa en tu navegador es un sitio clonado como `facebook.com.sitio-falso.net`:
 - El móvil te mostrará una alerta de confirmación antes de enviarla.
@@ -109,16 +160,17 @@ Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa 
 
 ---
 
-## 7. Respaldo y Restauración Cifrada (`.tkpv`)
+## 9. Respaldo y Restauración Cifrada (`.tkpv`)
 
 1. En la app móvil, abre la pestaña **Sincronía**.
 2. En la tarjeta **Respaldo cifrado (.tkpv — Argon2id)**, introduce una contraseña maestra de respaldo de al menos 8 caracteres.
 3. Pulsa **«Exportar respaldo .tkpv»** para guardar o compartir tu archivo completamente cifrado.
 4. Para restaurar tus cuentas en otro dispositivo, introduce la misma contraseña maestra y pulsa **«Importar respaldo .tkpv»**.
+5. Los respaldos nuevos incluyen tus espacios, notas y secretos de API. Los respaldos de versiones anteriores también se pueden importar: sus cuentas entran en el espacio «Personal».
 
 ---
 
-## 8. Solución de Problemas Frecuentes (Troubleshooting)
+## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
 | :--- | :--- | :--- |
@@ -130,6 +182,10 @@ Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa 
 | Los códigos de seguridad no coinciden | Alguien pudo interponerse en la conexión, o se escaneó un QR de otro navegador. | Toca «No coinciden», cierra la extensión y vuelve a generar el QR en una red de confianza. |
 | «Tu teléfono no tiene bloqueo de pantalla» | El sistema no tiene PIN, patrón ni biometría. | Configura un bloqueo de pantalla en los ajustes del teléfono y vuelve a desbloquear TapKeyPass. |
 | El navegador pide QR otra vez | Revocaste el vínculo o se borraron los datos de la extensión. | Es el comportamiento seguro: vuelve a vincular con el QR y confirma el código. |
+| «No se pudo actualizar la bóveda al nuevo formato» | La conversión al formato con espacios no pasó la verificación (por ejemplo, poco espacio en el teléfono). | Tus datos siguen intactos. Libera espacio y vuelve a desbloquear; la conversión se repite sola. |
+| «La bóveda guardada fue alterada y no se abrió» | El archivo cifrado de la bóveda fue modificado fuera de TapKeyPass. | No se abre a propósito. Restaura tu último respaldo `.tkpv`. |
+| «El espacio todavía tiene elementos» | Intentaste borrar un espacio que no está vacío. | Mueve o elimina sus elementos y vuelve a intentarlo. |
+| «No se pudo consultar el servicio de filtraciones» | Sin conexión a internet o el servicio no respondió. | Revisa tu conexión y toca «Comprobar ahora» de nuevo; lo ya revisado quedó guardado. |
 
 ---
 

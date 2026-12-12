@@ -9,7 +9,7 @@
  */
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
+import { SECURITY_LIMITS, isLoginItem } from '@tapkeypass/shared-types';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -27,10 +27,10 @@ export default function CredentialDetailScreen(): React.ReactElement {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [revealPassword, setRevealPassword] = useState<boolean>(false);
 
-  const entry = useMobileAppStore((s) => s.entries.find((item) => item.id === id));
+  const entry = useMobileAppStore((s) => s.items.filter(isLoginItem).find((item) => item.id === id));
   const syncState = useMobileAppStore((s) => s.syncState);
   const sendCredentialToBrowser = useMobileAppStore((s) => s.sendCredentialToBrowser);
-  const deleteCredential = useMobileAppStore((s) => s.deleteCredential);
+  const deleteItem = useMobileAppStore((s) => s.deleteItem);
   const authorizeReveal = useMobileAppStore((s) => s.authorizeReveal);
   const copySecret = useMobileAppStore((s) => s.copySecret);
 
@@ -84,12 +84,12 @@ export default function CredentialDetailScreen(): React.ReactElement {
           text: t('detail.deleteConfirm'),
           style: 'destructive',
           onPress: () => {
-            void deleteCredential(entry.id).then(() => router.back());
+            void deleteItem(entry.id).then(() => router.back());
           },
         },
       ],
     );
-  }, [deleteCredential, entry, t]);
+  }, [deleteItem, entry, t]);
 
   if (!entry) {
     return (

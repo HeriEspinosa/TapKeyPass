@@ -11,11 +11,15 @@ import {
   CRYPTO_ALGORITHMS,
   EncryptedVaultBackupSchema,
   VAULT_BACKUP_FORMAT,
+  VAULT_BACKUP_FORMAT_V2,
   ValidationError,
   VaultDocumentSchema,
+  VaultDocumentV2Schema,
   type AeadAlgorithm,
+  type AnyVaultDocument,
   type Argon2Params,
   type EncryptedVaultBackup,
+  type VaultBackupFormat,
   type VaultDocument,
 } from '@tapkeypass/shared-types';
 import { z } from 'zod';
@@ -101,18 +105,39 @@ export function unsealLocalVault(rawSealed: unknown, vaultKey: Uint8Array): Vaul
   }
 }
 
-function buildBackupAad(kdfParams: Argon2Params, saltB64: string, aead: AeadAlgorithm): Uint8Array {
+function buildBackupAad(
+  format: VaultBackupFormat,
+  kdfParams: Argon2Params,
+  saltB64: string,
+  aead: AeadAlgorithm,
+): Uint8Array {
   return utf8ToBytes(
-    `${VAULT_BACKUP_FORMAT}|${CRYPTO_ALGORITHMS.KDF_VAULT}|m=${kdfParams.memoryKiB}|t=${kdfParams.iterations}|p=${kdfParams.parallelism}|${aead}|${saltB64}`,
+    `${format}|${CRYPTO_ALGORITHMS.KDF_VAULT}|m=${kdfParams.memoryKiB}|t=${kdfParams.iterations}|p=${kdfParams.parallelism}|${aead}|${saltB64}`,
   );
+}
+
+/**
+ * Valida un documento de bóveda según su versión y devuelve el formato `.tkpv` que le corresponde.
+ */
+function validateBackupDocument(
+  vault: AnyVaultDocument,
+): { readonly format: VaultBackupFormat; readonly document: AnyVaultDocument } | null {
+  if (vault.version === 2) {
+    const validated = VaultDocumentV2Schema.safeParse(vault);
+    return validated.success ? { format: VAULT_BACKUP_FORMAT_V2, document: validated.data } : null;
+  }
+  const validated = VaultDocumentSchema.safeParse(vault);
+  return validated.success ? { format: VAULT_BACKUP_FORMAT, document: validated.data } : null;
 }
 
 /**
  * Exporta la bóveda completa a un paquete cifrado portátil `.tkpv` protegido por
  * contraseña maestra del usuario mediante Argon2id + XChaCha20-Poly1305.
+ * El formato (`tapkeypass-vault-v1` o `-v2`) se elige según la versión del documento
+ * y queda ligado al AAD, de modo que no se puede cambiar sin invalidar el respaldo.
  */
 export function exportEncryptedVaultBackup(
-  vault: VaultDocument,
+  vault: AnyVaultDocument,
   passphrase: string,
   options: {
     readonly kdfParams?: Argon2Params;
@@ -120,8 +145,8 @@ export function exportEncryptedVaultBackup(
     readonly exportedAt?: string;
   } = {},
 ): EncryptedVaultBackup {
-  const validated = VaultDocumentSchema.safeParse(vault);
-  if (!validated.success) {
+  const validated = validateBackupDocument(vault);
+  if (!validated) {
     throw new ValidationError('La bóveda a exportar contiene datos inválidos.');
   }
 
@@ -130,14 +155,14 @@ export function exportEncryptedVaultBackup(
   const salt = randomBytes(32);
   const saltB64 = encodeBase64Url(salt);
   const derivedKey = deriveVaultKeyArgon2id(passphrase, salt, kdfParams);
-  const plaintext = utf8ToBytes(JSON.stringify(validated.data));
+  const plaintext = utf8ToBytes(JSON.stringify(validated.document));
 
   try {
-    const aad = buildBackupAad(kdfParams, saltB64, algorithm);
+    const aad = buildBackupAad(validated.format, kdfParams, saltB64, algorithm);
     const sealed = encryptAead(derivedKey, plaintext, aad, algorithm);
 
     return {
-      format: VAULT_BACKUP_FORMAT,
+      format: validated.format,
       kdf: CRYPTO_ALGORITHMS.KDF_VAULT,
       kdfParams,
       saltB64,
@@ -154,11 +179,12 @@ export function exportEncryptedVaultBackup(
 /**
  * Importa y autentica un archivo de respaldo cifrado `.tkpv` verificando primero su esquema Zod,
  * derivando la clave vía Argon2id y validando la integridad AEAD + AAD.
+ * Devuelve el documento en su versión original (v1 o v2): migrarlo es responsabilidad del llamador.
  */
 export function importEncryptedVaultBackup(
   rawBackup: unknown,
   passphrase: string,
-): VaultDocument {
+): AnyVaultDocument {
   const parsed = EncryptedVaultBackupSchema.safeParse(rawBackup);
   if (!parsed.success) {
     throw new ValidationError('El archivo de respaldo .tkpv no tiene un formato válido.');
@@ -167,7 +193,7 @@ export function importEncryptedVaultBackup(
   const backup = parsed.data;
   const salt = decodeBase64Url(backup.saltB64);
   const derivedKey = deriveVaultKeyArgon2id(passphrase, salt, backup.kdfParams);
-  const aad = buildBackupAad(backup.kdfParams, backup.saltB64, backup.aead);
+  const aad = buildBackupAad(backup.format, backup.kdfParams, backup.saltB64, backup.aead);
 
   try {
     const plaintext = decryptAead(
@@ -180,7 +206,10 @@ export function importEncryptedVaultBackup(
 
     try {
       const json: unknown = JSON.parse(bytesToUtf8(plaintext));
-      const validatedVault = VaultDocumentSchema.safeParse(json);
+      const validatedVault =
+        backup.format === VAULT_BACKUP_FORMAT_V2
+          ? VaultDocumentV2Schema.safeParse(json)
+          : VaultDocumentSchema.safeParse(json);
       if (!validatedVault.success) {
         throw new ValidationError('El respaldo descifrado contiene una bóveda corrupta.');
       }

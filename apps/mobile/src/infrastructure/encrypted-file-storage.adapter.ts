@@ -2,39 +2,43 @@
  * Adaptador de almacenamiento cifrado en disco para la bóveda móvil.
  * Autor: Ing. Heri Espinosa
  *
- * Persiste únicamente el sobre autenticado `SealedLocalVault` (XChaCha20-Poly1305)
+ * Persiste únicamente sobres autenticados (v1 heredado o v2 con claves por espacio)
  * dentro del directorio sandbox privado de la aplicación utilizando la API moderna
- * de `expo-file-system` (Expo SDK 58).
+ * de `expo-file-system` (Expo SDK 58). Durante la migración v1 → v2 guarda además
+ * una copia previa del sobre v1 en un archivo aparte, que se borra al verificar la v2.
  */
 
-import { SealedLocalVaultSchema, type SealedLocalVault } from '@tapkeypass/shared-crypto';
+import type { SealedLocalVault } from '@tapkeypass/shared-crypto';
 import { File, Paths } from 'expo-file-system';
-import type { EncryptedStoragePort } from '../core/ports.js';
+import type { EncryptedStoragePort, StoredVaultEnvelope } from '../core/ports.js';
+import { parseLegacySnapshot, parseStoredVaultEnvelope } from './vault-envelope.js';
 
 const VAULT_FILE_NAME = 'tapkeypass.vault.enc.json';
+const MIGRATION_SNAPSHOT_FILE_NAME = 'tapkeypass.vault.premigration.enc.json';
 
 export class EncryptedFileStorageAdapter implements EncryptedStoragePort {
-  private getVaultFile(): File {
-    return new File(Paths.document, VAULT_FILE_NAME);
+  public async readSealedVault(): Promise<StoredVaultEnvelope | null> {
+    const file = new File(Paths.document, VAULT_FILE_NAME);
+    return file.exists ? parseStoredVaultEnvelope(await file.text(), 'el archivo local') : null;
   }
 
-  public async readSealedVault(): Promise<SealedLocalVault | null> {
-    const file = this.getVaultFile();
-    if (!file.exists) {
-      return null;
-    }
-
-    const content = await file.text();
-    const parsed: unknown = JSON.parse(content);
-    const validated = SealedLocalVaultSchema.safeParse(parsed);
-    if (!validated.success) {
-      throw new Error('El archivo local de bóveda cifrada presenta un formato inválido.');
-    }
-    return validated.data;
+  public async writeSealedVault(sealed: StoredVaultEnvelope): Promise<void> {
+    new File(Paths.document, VAULT_FILE_NAME).write(JSON.stringify(sealed));
   }
 
-  public async writeSealedVault(sealed: SealedLocalVault): Promise<void> {
-    const file = this.getVaultFile();
-    file.write(JSON.stringify(sealed));
+  public async readMigrationSnapshot(): Promise<SealedLocalVault | null> {
+    const file = new File(Paths.document, MIGRATION_SNAPSHOT_FILE_NAME);
+    return file.exists ? parseLegacySnapshot(await file.text(), 'el archivo local') : null;
+  }
+
+  public async writeMigrationSnapshot(sealed: SealedLocalVault): Promise<void> {
+    new File(Paths.document, MIGRATION_SNAPSHOT_FILE_NAME).write(JSON.stringify(sealed));
+  }
+
+  public async clearMigrationSnapshot(): Promise<void> {
+    const file = new File(Paths.document, MIGRATION_SNAPSHOT_FILE_NAME);
+    if (file.exists) {
+      file.delete();
+    }
   }
 }

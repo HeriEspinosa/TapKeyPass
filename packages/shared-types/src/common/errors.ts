@@ -24,7 +24,11 @@ export type TapKeyPassErrorCode =
   | 'UNAUTHORIZED_PEER'
   | 'IDENTITY_SIGNATURE_INVALID'
   | 'DEVICE_NOT_TRUSTED'
-  | 'DEVICE_NOT_SECURED';
+  | 'DEVICE_NOT_SECURED'
+  | 'VAULT_INTEGRITY_FAILED'
+  | 'VAULT_MIGRATION_FAILED'
+  | 'WORKSPACE_NOT_EMPTY'
+  | 'BREACH_CHECK_FAILED';
 
 export class TapKeyPassError extends Error {
   public readonly code: TapKeyPassErrorCode;
@@ -50,7 +54,8 @@ export class CryptoError extends TapKeyPassError {
       | 'DECRYPTION_FAILED'
       | 'PQ_KEY_PIN_MISMATCH'
       | 'KEY_CONFIRMATION_FAILED'
-      | 'IDENTITY_SIGNATURE_INVALID',
+      | 'IDENTITY_SIGNATURE_INVALID'
+      | 'VAULT_INTEGRITY_FAILED',
     message: string,
     details?: Record<string, string | number | boolean>,
   ) {

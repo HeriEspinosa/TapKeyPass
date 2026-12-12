@@ -1,10 +1,10 @@
 /**
- * Navegación inferior de pestañas (Bóveda, Escáner QR, Sincronía y Respaldos).
+ * Navegación inferior de pestañas (Bóveda, Salud, Escáner QR y Sincronía/Respaldos).
  * Autor: Ing. Heri Espinosa
  */
 
 import { Tabs } from 'expo-router';
-import { QrCode, RefreshCw, Shield } from 'lucide-react-native';
+import { Activity, QrCode, RefreshCw, Shield } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../src/common/hooks/use-app-theme.js';
@@ -34,6 +34,13 @@ export default function TabsLayout(): React.ReactElement {
         options={{
           title: t('tabs.vault'),
           tabBarIcon: ({ color, size }) => <Shield color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="health"
+        options={{
+          title: t('tabs.health'),
+          tabBarIcon: ({ color, size }) => <Activity color={color} size={size} />,
         }}
       />
       <Tabs.Screen

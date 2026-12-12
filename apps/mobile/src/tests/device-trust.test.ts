@@ -91,7 +91,13 @@ describe('Política de autenticación local', () => {
         saveVaultMasterKey: async () => undefined,
         deleteVaultMasterKey: async () => undefined,
       },
-      storage: { readSealedVault: async () => null, writeSealedVault: async () => undefined },
+      storage: {
+        readSealedVault: async () => null,
+        writeSealedVault: async () => undefined,
+        readMigrationSnapshot: async () => null,
+        writeMigrationSnapshot: async () => undefined,
+        clearMigrationSnapshot: async () => undefined,
+      },
       biometrics: {
         isAvailable: async () => false,
         authenticate: async () => ({ authenticated: false, method: 'unavailable', deviceNotSecured: true }),

@@ -1,11 +1,22 @@
 /**
- * Pantalla modal de creación de credenciales con catálogo de logos populares,
- * color de marca personalizable, favicon HTTPS opcional y generador CSPRNG.
+ * Pantalla modal de creación de elementos de la bóveda.
  * Autor: Ing. Heri Espinosa
+ *
+ * - Selector de tipo: credencial web, nota segura o secreto de API (Fase 3).
+ * - Selector de espacio: el elemento queda cifrado con la Clave de ese espacio.
+ * - Credencial web: catálogo de logos populares, color de marca personalizable,
+ *   favicon HTTPS opcional y generador CSPRNG.
  */
 
 import { parseOtpAuthUri } from '@tapkeypass/shared-crypto';
-import { SERVICE_CATALOG, type ServiceIconKey, type TotpConfig } from '@tapkeypass/shared-types';
+import {
+  SERVICE_CATALOG,
+  type CreateApiSecretInput,
+  type CreateSecureNoteInput,
+  type ServiceIconKey,
+  type TotpConfig,
+  type VaultItemType,
+} from '@tapkeypass/shared-types';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +28,10 @@ import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-the
 import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { ServiceLogo } from '../../src/components/atoms/ServiceLogo.js';
+import { ItemTypeSwitch } from '../../src/components/molecules/ItemTypeSwitch.js';
+import { WorkspacePicker } from '../../src/components/molecules/WorkspacePicker.js';
+import { ApiSecretForm } from '../../src/components/organisms/ApiSecretForm.js';
+import { SecureNoteForm } from '../../src/components/organisms/SecureNoteForm.js';
 import { noticeFromError } from '../../src/core/notices.js';
 import { generateStrongPassword } from '../../src/core/password-generator.js';
 
@@ -31,6 +46,15 @@ export default function NewCredentialScreen(): React.ReactElement {
     prefillUser?: string;
   }>();
   const addCredential = useMobileAppStore((s) => s.addCredential);
+  const addSecureNote = useMobileAppStore((s) => s.addSecureNote);
+  const addApiSecret = useMobileAppStore((s) => s.addApiSecret);
+  const workspaces = useMobileAppStore((s) => s.workspaces);
+  const activeWorkspaceId = useMobileAppStore((s) => s.activeWorkspaceId);
+
+  const [itemType, setItemType] = useState<VaultItemType>('login');
+  const [workspaceId, setWorkspaceId] = useState<string | null>(
+    activeWorkspaceId ?? workspaces.find((w) => w.kind === 'personal')?.id ?? workspaces[0]?.id ?? null,
+  );
 
   const [iconKey, setIconKey] = useState<ServiceIconKey>('google');
   const [accentColor, setAccentColor] = useState<string>('#4285F4');
@@ -78,19 +102,22 @@ export default function NewCredentialScreen(): React.ReactElement {
         }
       }
 
-      await addCredential({
-        serviceName: serviceName.trim(),
-        iconKey,
-        accentColor,
-        faviconUrl: faviconUrl.trim().length > 0 ? faviconUrl.trim() : undefined,
-        domain: domain.trim(),
-        username: username.trim(),
-        password,
-        totp,
-        notes: notes.trim().length > 0 ? notes.trim() : undefined,
-        tags: [],
-        favorite: false,
-      });
+      await addCredential(
+        {
+          serviceName: serviceName.trim(),
+          iconKey,
+          accentColor,
+          faviconUrl: faviconUrl.trim().length > 0 ? faviconUrl.trim() : undefined,
+          domain: domain.trim(),
+          username: username.trim(),
+          password,
+          totp,
+          notes: notes.trim().length > 0 ? notes.trim() : undefined,
+          tags: [],
+          favorite: false,
+        },
+        workspaceId ?? undefined,
+      );
       router.back();
     } catch (err: unknown) {
       Alert.alert(t('form.validationTitle'), noticeText(noticeFromError(err, 'error.VALIDATION_ERROR')));
@@ -100,6 +127,7 @@ export default function NewCredentialScreen(): React.ReactElement {
   }, [
     accentColor,
     addCredential,
+    workspaceId,
     domain,
     faviconUrl,
     iconKey,
@@ -112,97 +140,149 @@ export default function NewCredentialScreen(): React.ReactElement {
     username,
   ]);
 
+  /** Guarda una nota o un secreto de API con el mismo manejo de errores que la credencial. */
+  const saveOtherItem = useCallback(
+    async (save: () => Promise<unknown>) => {
+      setSaving(true);
+      try {
+        await save();
+        router.back();
+      } catch (err: unknown) {
+        Alert.alert(t('form.validationTitle'), noticeText(noticeFromError(err, 'error.VALIDATION_ERROR')));
+      } finally {
+        setSaving(false);
+      }
+    },
+    [noticeText, t],
+  );
+
+  const handleSaveNote = useCallback(
+    (input: CreateSecureNoteInput) => void saveOtherItem(() => addSecureNote(input, workspaceId ?? undefined)),
+    [addSecureNote, saveOtherItem, workspaceId],
+  );
+
+  const handleSaveApiSecret = useCallback(
+    (input: CreateApiSecretInput) => void saveOtherItem(() => addApiSecret(input, workspaceId ?? undefined)),
+    [addApiSecret, saveOtherItem, workspaceId],
+  );
+
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.label}>{t('form.selectBrand')}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catalogRow}>
-          {SERVICE_CATALOG.map((preset) => {
-            const selected = preset.key === iconKey;
-            return (
-              <Pressable
-                key={preset.key}
-                onPress={() => handleSelectPreset(preset.key)}
-                style={[styles.presetItem, selected && styles.presetItemSelected]}
-              >
-                <ServiceLogo iconKey={preset.key} accentColor={preset.accentColor} size={42} />
-                <Text style={styles.presetText} numberOfLines={1}>
-                  {preset.displayName}
-                </Text>
+        <ItemTypeSwitch
+          value={itemType}
+          onChange={setItemType}
+          accessibilityLabel={t('items.typeLabel')}
+          options={[
+            { type: 'login', label: t('items.types.login') },
+            { type: 'secure_note', label: t('items.types.secure_note') },
+            { type: 'api_secret', label: t('items.types.api_secret') },
+          ]}
+        />
+
+        <Text style={styles.label}>{t('workspaces.label')}</Text>
+        <WorkspacePicker
+          workspaces={workspaces}
+          selectedId={workspaceId}
+          onSelect={(id) => setWorkspaceId(id)}
+          accessibilityLabel={t('workspaces.label')}
+        />
+
+        {itemType === 'secure_note' ? <SecureNoteForm saving={saving} onSubmit={handleSaveNote} /> : null}
+        {itemType === 'api_secret' ? <ApiSecretForm saving={saving} onSubmit={handleSaveApiSecret} /> : null}
+
+        {itemType === 'login' ? (
+          <>
+            <Text style={styles.label}>{t('form.selectBrand')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catalogRow}>
+              {SERVICE_CATALOG.map((preset) => {
+                const selected = preset.key === iconKey;
+                return (
+                  <Pressable
+                    key={preset.key}
+                    onPress={() => handleSelectPreset(preset.key)}
+                    style={[styles.presetItem, selected && styles.presetItemSelected]}
+                  >
+                    <ServiceLogo iconKey={preset.key} accentColor={preset.accentColor} size={42} />
+                    <Text style={styles.presetText} numberOfLines={1}>
+                      {preset.displayName}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <Text style={styles.label}>{t('form.serviceName')}</Text>
+            <TextInput value={serviceName} onChangeText={setServiceName} style={styles.input} />
+
+            <Text style={styles.label}>{t('form.domain')}</Text>
+            <TextInput
+              value={domain}
+              onChangeText={setDomain}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.input}
+            />
+
+            <Text style={styles.label}>{t('form.username')}</Text>
+            <TextInput
+              value={username}
+              onChangeText={setUsername}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              style={styles.input}
+            />
+
+            <View style={styles.passwordHeader}>
+              <Text style={styles.label}>{t('form.password')}</Text>
+              <Pressable onPress={handleGenerate}>
+                <Text style={styles.generateLink}>{t('form.generatePassword')}</Text>
               </Pressable>
-            );
-          })}
-        </ScrollView>
+            </View>
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              style={styles.input}
+            />
 
-        <Text style={styles.label}>{t('form.serviceName')}</Text>
-        <TextInput value={serviceName} onChangeText={setServiceName} style={styles.input} />
+            <Text style={styles.label}>{t('form.totpSecret')}</Text>
+            <TextInput
+              value={totpInput}
+              onChangeText={setTotpInput}
+              placeholder={t('form.totpPlaceholder')}
+              placeholderTextColor={theme.colors.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.input}
+            />
 
-        <Text style={styles.label}>{t('form.domain')}</Text>
-        <TextInput
-          value={domain}
-          onChangeText={setDomain}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.input}
-        />
+            <Text style={styles.label}>{t('form.favicon')}</Text>
+            <TextInput
+              value={faviconUrl}
+              onChangeText={setFaviconUrl}
+              placeholder="https://example.com/favicon.ico"
+              placeholderTextColor={theme.colors.muted}
+              autoCapitalize="none"
+              style={styles.input}
+            />
 
-        <Text style={styles.label}>{t('form.username')}</Text>
-        <TextInput
-          value={username}
-          onChangeText={setUsername}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          style={styles.input}
-        />
+            <Text style={styles.label}>{t('form.notes')}</Text>
+            <TextInput
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              numberOfLines={3}
+              style={[styles.input, styles.multiline]}
+            />
 
-        <View style={styles.passwordHeader}>
-          <Text style={styles.label}>{t('form.password')}</Text>
-          <Pressable onPress={handleGenerate}>
-            <Text style={styles.generateLink}>{t('form.generatePassword')}</Text>
-          </Pressable>
-        </View>
-        <TextInput
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-          style={styles.input}
-        />
-
-        <Text style={styles.label}>{t('form.totpSecret')}</Text>
-        <TextInput
-          value={totpInput}
-          onChangeText={setTotpInput}
-          placeholder={t('form.totpPlaceholder')}
-          placeholderTextColor={theme.colors.muted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.input}
-        />
-
-        <Text style={styles.label}>{t('form.favicon')}</Text>
-        <TextInput
-          value={faviconUrl}
-          onChangeText={setFaviconUrl}
-          placeholder="https://example.com/favicon.ico"
-          placeholderTextColor={theme.colors.muted}
-          autoCapitalize="none"
-          style={styles.input}
-        />
-
-        <Text style={styles.label}>{t('form.notes')}</Text>
-        <TextInput
-          value={notes}
-          onChangeText={setNotes}
-          multiline
-          numberOfLines={3}
-          style={[styles.input, styles.multiline]}
-        />
-
-        <View style={styles.submitWrapper}>
-          <PrimaryButton label={t('form.save')} disabled={saving} onPress={() => void handleSave()} />
-        </View>
+            <View style={styles.submitWrapper}>
+              <PrimaryButton label={t('form.save')} disabled={saving} onPress={() => void handleSave()} />
+            </View>
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

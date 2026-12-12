@@ -37,6 +37,11 @@ export interface ServicePreset {
   readonly aliases: readonly string[];
   readonly accentColor: string;
   readonly badgeText: string;
+  /**
+   * `true` si el servicio ofrece segundo factor TOTP (RFC 6238). Alimenta el panel de salud:
+   * una cuenta de un servicio con 2FA disponible y sin TOTP guardado se marca como mejorable.
+   */
+  readonly supports2fa: boolean;
 }
 
 export const SERVICE_CATALOG: readonly ServicePreset[] = [
@@ -47,6 +52,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['google.com', 'gmail.com', 'youtube.com'],
     accentColor: '#4285F4',
     badgeText: 'G',
+    supports2fa: true,
   },
   {
     key: 'aws',
@@ -55,6 +61,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['aws.amazon.com', 'console.aws.amazon.com', 'amazon.com'],
     accentColor: '#FF9900',
     badgeText: 'AWS',
+    supports2fa: true,
   },
   {
     key: 'github',
@@ -63,6 +70,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['github.com'],
     accentColor: '#24292F',
     badgeText: 'GH',
+    supports2fa: true,
   },
   {
     key: 'facebook',
@@ -71,6 +79,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['facebook.com', 'fb.com', 'messenger.com'],
     accentColor: '#1877F2',
     badgeText: 'f',
+    supports2fa: true,
   },
   {
     key: 'outlook',
@@ -79,6 +88,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['outlook.com', 'outlook.live.com', 'outlook.office.com'],
     accentColor: '#0078D4',
     badgeText: 'O',
+    supports2fa: true,
   },
   {
     key: 'hotmail',
@@ -87,6 +97,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['hotmail.com', 'live.com'],
     accentColor: '#0F6CBD',
     badgeText: 'H',
+    supports2fa: true,
   },
   {
     key: 'microsoft',
@@ -95,6 +106,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['microsoft.com', 'microsoftonline.com', 'office.com'],
     accentColor: '#00A4EF',
     badgeText: 'MS',
+    supports2fa: true,
   },
   {
     key: 'apple',
@@ -103,6 +115,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['apple.com', 'icloud.com'],
     accentColor: '#1D1D1F',
     badgeText: 'AP',
+    supports2fa: true,
   },
   {
     key: 'cloudflare',
@@ -111,6 +124,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['cloudflare.com'],
     accentColor: '#F38020',
     badgeText: 'CF',
+    supports2fa: true,
   },
   {
     key: 'stripe',
@@ -119,6 +133,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['stripe.com'],
     accentColor: '#635BFF',
     badgeText: 'S',
+    supports2fa: true,
   },
   {
     key: 'slack',
@@ -127,6 +142,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['slack.com'],
     accentColor: '#4A154B',
     badgeText: 'SL',
+    supports2fa: true,
   },
   {
     key: 'discord',
@@ -135,6 +151,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['discord.com', 'discordapp.com'],
     accentColor: '#5865F2',
     badgeText: 'DC',
+    supports2fa: true,
   },
   {
     key: 'linkedin',
@@ -143,6 +160,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['linkedin.com'],
     accentColor: '#0A66C2',
     badgeText: 'in',
+    supports2fa: true,
   },
   {
     key: 'notion',
@@ -151,6 +169,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['notion.so', 'notion.site'],
     accentColor: '#191919',
     badgeText: 'N',
+    supports2fa: true,
   },
   {
     key: 'netflix',
@@ -159,6 +178,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['netflix.com'],
     accentColor: '#E50914',
     badgeText: 'NF',
+    supports2fa: false,
   },
   {
     key: 'spotify',
@@ -167,6 +187,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['spotify.com'],
     accentColor: '#1DB954',
     badgeText: 'SP',
+    supports2fa: false,
   },
   {
     key: 'x',
@@ -175,6 +196,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['x.com', 'twitter.com'],
     accentColor: '#0F1419',
     badgeText: 'X',
+    supports2fa: true,
   },
   {
     key: 'instagram',
@@ -183,6 +205,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['instagram.com'],
     accentColor: '#E1306C',
     badgeText: 'IG',
+    supports2fa: true,
   },
   {
     key: 'paypal',
@@ -191,6 +214,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: ['paypal.com'],
     accentColor: '#003087',
     badgeText: 'PP',
+    supports2fa: true,
   },
   {
     key: 'custom',
@@ -199,6 +223,7 @@ export const SERVICE_CATALOG: readonly ServicePreset[] = [
     aliases: [],
     accentColor: '#0D9488',
     badgeText: 'TK',
+    supports2fa: false,
   },
 ] as const;
 

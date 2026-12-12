@@ -10,20 +10,26 @@
  */
 
 import type { SealedLocalVault } from '@tapkeypass/shared-crypto';
-import { TapKeyPassError } from '@tapkeypass/shared-types';
+import { TapKeyPassError, isLoginItem } from '@tapkeypass/shared-types';
 import { describe, expect, it } from 'vitest';
 import { generateStrongPassword } from '../core/password-generator.js';
-import type { BiometricAuthPort, EncryptedStoragePort, KeyringPort } from '../core/ports.js';
+import type {
+  BiometricAuthPort,
+  EncryptedStoragePort,
+  KeyringPort,
+  StoredVaultEnvelope,
+} from '../core/ports.js';
 import { VaultService } from '../core/vault-service.js';
 import { MmkvEncryptedStorageAdapter } from '../infrastructure/mmkv-storage.adapter.js';
 
 function createTestDeps(authSuccess = true): {
   keyring: KeyringPort;
-  storage: EncryptedStoragePort & { getRawWritten: () => SealedLocalVault | null };
+  storage: EncryptedStoragePort & { getRawWritten: () => StoredVaultEnvelope | null };
   biometrics: BiometricAuthPort;
 } {
   let savedKey: Uint8Array | null = null;
-  let sealedVault: SealedLocalVault | null = null;
+  let sealedVault: StoredVaultEnvelope | null = null;
+  let migrationSnapshot: SealedLocalVault | null = null;
 
   return {
     keyring: {
@@ -39,6 +45,13 @@ function createTestDeps(authSuccess = true): {
       readSealedVault: async () => sealedVault,
       writeSealedVault: async (sealed) => {
         sealedVault = sealed;
+      },
+      readMigrationSnapshot: async () => migrationSnapshot,
+      writeMigrationSnapshot: async (sealed) => {
+        migrationSnapshot = sealed;
+      },
+      clearMigrationSnapshot: async () => {
+        migrationSnapshot = null;
       },
       getRawWritten: () => sealedVault,
     },
@@ -89,8 +102,9 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
     service.lock();
     expect(service.isUnlocked()).toBe(false);
     const reopened = await service.unlock(UNLOCK_PROMPT);
-    expect(reopened.entries).toHaveLength(1);
-    expect(reopened.entries[0]?.username).toBe('devops@tapkeypass.dev');
+    const reopenedLogins = reopened.items.filter(isLoginItem);
+    expect(reopenedLogins).toHaveLength(1);
+    expect(reopenedLogins[0]?.username).toBe('devops@tapkeypass.dev');
   });
 
   it('prioriza en búsqueda las cuentas que coinciden con el dominio activo del navegador', async () => {
@@ -148,8 +162,9 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
     const vaultB = new VaultService(depsB);
     await vaultB.unlock(UNLOCK_PROMPT);
     const merged = await vaultB.importBackup(backup, 'RespaldoMaestro#2026', 'merge');
-    expect(merged.entries).toHaveLength(1);
-    expect(merged.entries[0]?.serviceName).toBe('Outlook');
+    const mergedLogins = merged.items.filter(isLoginItem);
+    expect(mergedLogins).toHaveLength(1);
+    expect(mergedLogins[0]?.serviceName).toBe('Outlook');
   });
 
   it('rechaza desbloqueo si la autenticación biométrica falla y genera contraseñas fuertes CSPRNG', async () => {
@@ -170,6 +185,9 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
       getString: (k) => mmkvMemory.get(k),
       set: (k, v) => {
         mmkvMemory.set(k, v);
+      },
+      remove: (k) => {
+        mmkvMemory.delete(k);
       },
     });
     const baseDeps = createTestDeps(true);

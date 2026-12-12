@@ -7,7 +7,10 @@
  * garantizando pruebas unitarias deterministas y facilitando futuros adaptadores (por ejemplo MMKV).
  */
 
-import type { SealedLocalVault } from '@tapkeypass/shared-crypto';
+import type { SealedLocalVault, SealedVaultV2 } from '@tapkeypass/shared-crypto';
+
+/** Sobre cifrado guardado en disco: v1 (bóveda heredada) o v2 (espacios + claves por espacio). */
+export type StoredVaultEnvelope = SealedLocalVault | SealedVaultV2;
 
 export interface KeyringPort {
   /** Obtiene la clave maestra de 256 bits desde Keychain/Keystore o devuelve `null` si aún no existe. */
@@ -20,9 +23,16 @@ export interface KeyringPort {
 
 export interface EncryptedStoragePort {
   /** Lee el sobre cifrado AEAD almacenado en disco; devuelve `null` si la bóveda está vacía. */
-  readSealedVault: () => Promise<SealedLocalVault | null>;
+  readSealedVault: () => Promise<StoredVaultEnvelope | null>;
   /** Escribe únicamente el sobre cifrado (jamás texto plano) en almacenamiento persistente. */
-  writeSealedVault: (sealed: SealedLocalVault) => Promise<void>;
+  writeSealedVault: (sealed: StoredVaultEnvelope) => Promise<void>;
+  /**
+   * Copia del sobre v1 que se conserva mientras dura la migración a v2. Sigue cifrada con la
+   * Clave Raíz; si la app se cierra a mitad de camino, el siguiente desbloqueo la restaura.
+   */
+  readMigrationSnapshot: () => Promise<SealedLocalVault | null>;
+  writeMigrationSnapshot: (sealed: SealedLocalVault) => Promise<void>;
+  clearMigrationSnapshot: () => Promise<void>;
 }
 
 export interface BiometricAuthResult {
@@ -62,4 +72,17 @@ export interface ClipboardPort {
 /** Temporizador inyectable para poder probar el borrado diferido sin esperar en tiempo real. */
 export interface TimerPort {
   setTimeout: (callback: () => void, delayMs: number) => unknown;
+}
+
+/** Estimador de fortaleza de contraseñas (0 = muy débil … 4 = muy fuerte). */
+export interface PasswordStrengthPort {
+  score: (password: string, userInputs: readonly string[]) => 0 | 1 | 2 | 3 | 4;
+}
+
+/**
+ * Consulta de filtraciones con anonimato k: la implementación solo puede enviar
+ * el prefijo del hash, nunca la contraseña ni el hash completo.
+ */
+export interface BreachCheckPort {
+  countBreaches: (password: string) => Promise<number>;
 }

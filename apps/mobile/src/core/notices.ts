@@ -39,7 +39,12 @@ export type FlowNoticeCode =
   | 'trust.revoked'
   | 'trust.revokedByBrowser'
   | 'privacy.copied'
-  | 'privacy.revealCancelled';
+  | 'privacy.revealCancelled'
+  | 'workspace.created'
+  | 'workspace.deleted'
+  | 'item.moved'
+  | 'breach.done'
+  | 'breach.partial';
 
 /** Códigos de error de dominio traducibles (`notices.error.<TapKeyPassErrorCode>`). */
 export type ErrorNoticeCode = `error.${TapKeyPassErrorCode}`;

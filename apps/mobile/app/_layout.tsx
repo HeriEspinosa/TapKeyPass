@@ -84,6 +84,11 @@ export default function RootLayout(): React.ReactElement {
           name="credential/[id]"
           options={{ title: t('detail.title') }}
         />
+        <Stack.Screen name="item/[id]" options={{ title: t('items.detailTitle') }} />
+        <Stack.Screen
+          name="workspace/new"
+          options={{ title: t('workspaces.newTitle'), presentation: 'modal' }}
+        />
       </Stack>
       <SafetyCodeSheet />
     </SafeAreaProvider>

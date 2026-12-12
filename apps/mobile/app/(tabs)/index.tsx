@@ -2,10 +2,20 @@
  * Pantalla principal de la Bóveda Cifrada TapKeyPass con FlashList a 60/120 fps,
  * desbloqueo biométrico, coincidencia en vivo con la pestaña del navegador y anti-phishing.
  * Autor: Ing. Heri Espinosa
+ *
+ * Fase 3: filtro por espacio de trabajo y lista con los tres tipos de elemento. Las
+ * credenciales web van primero (son las que se envían al navegador con un toque).
  */
 
 import { FlashList } from '@shopify/flash-list';
-import { evaluateDomainMatch, type CredentialEntry } from '@tapkeypass/shared-types';
+import {
+  evaluateDomainMatch,
+  isLoginItem,
+  type ApiSecretItem,
+  type LoginItem,
+  type SecureNoteItem,
+  type VaultItem,
+} from '@tapkeypass/shared-types';
 import { router } from 'expo-router';
 import { Lock, Plus, Search, ShieldCheck } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
@@ -18,6 +28,21 @@ import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-the
 import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { CredentialRow } from '../../src/components/molecules/CredentialRow.js';
+import { VaultItemRow } from '../../src/components/molecules/VaultItemRow.js';
+import { WorkspacePicker } from '../../src/components/molecules/WorkspacePicker.js';
+
+function matchesQuery(item: VaultItem, query: string): boolean {
+  if (query.length === 0) {
+    return true;
+  }
+  const haystack =
+    item.type === 'login'
+      ? `${item.serviceName} ${item.domain} ${item.username}`
+      : item.type === 'secure_note'
+        ? item.title
+        : `${item.name} ${item.endpoint ?? ''}`;
+  return `${haystack} ${item.tags.join(' ')}`.toLowerCase().includes(query);
+}
 
 export default function VaultHomeScreen(): React.ReactElement {
   const { t } = useTranslation();
@@ -25,7 +50,10 @@ export default function VaultHomeScreen(): React.ReactElement {
   const styles = useThemedStyles(createStyles);
   const noticeText = useNoticeText();
   const unlocked = useMobileAppStore((s) => s.unlocked);
-  const entries = useMobileAppStore((s) => s.entries);
+  const items = useMobileAppStore((s) => s.items);
+  const workspaces = useMobileAppStore((s) => s.workspaces);
+  const activeWorkspaceId = useMobileAppStore((s) => s.activeWorkspaceId);
+  const setActiveWorkspace = useMobileAppStore((s) => s.setActiveWorkspace);
   const syncState = useMobileAppStore((s) => s.syncState);
   const readyTab = useMobileAppStore((s) => s.readyTab);
   const statusBanner = useMobileAppStore((s) => s.statusBanner);
@@ -39,18 +67,12 @@ export default function VaultHomeScreen(): React.ReactElement {
   const isPaired = syncState === 'paired';
   const activeBrowserHost = readyTab?.tabHostname ?? null;
 
-  const filteredEntries = useMemo(() => {
+  const visibleItems = useMemo((): VaultItem[] => {
     const q = query.trim().toLowerCase();
-    const list =
-      q.length === 0
-        ? [...entries]
-        : entries.filter((item) =>
-            `${item.serviceName} ${item.domain} ${item.username} ${item.tags.join(' ')}`
-              .toLowerCase()
-              .includes(q),
-          );
-
-    return list.sort((a, b) => {
+    const inScope = items.filter(
+      (item) => (activeWorkspaceId === null || item.workspaceId === activeWorkspaceId) && matchesQuery(item, q),
+    );
+    const logins = inScope.filter(isLoginItem).sort((a, b) => {
       if (activeBrowserHost) {
         const matchA = evaluateDomainMatch(a.domain, activeBrowserHost).isSafeForAutoInject ? 1 : 0;
         const matchB = evaluateDomainMatch(b.domain, activeBrowserHost).isSafeForAutoInject ? 1 : 0;
@@ -63,14 +85,24 @@ export default function VaultHomeScreen(): React.ReactElement {
       }
       return b.updatedAt.localeCompare(a.updatedAt);
     });
-  }, [entries, query, activeBrowserHost]);
+    const others = inScope
+      .filter((item) => !isLoginItem(item))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return [...logins, ...others];
+  }, [items, query, activeBrowserHost, activeWorkspaceId]);
 
-  const handleOpenDetail = useCallback((entry: CredentialEntry) => {
+  const workspaceById = useMemo(() => new Map(workspaces.map((w) => [w.id, w])), [workspaces]);
+
+  const handleOpenItem = useCallback((itemId: string) => {
+    router.push({ pathname: '/item/[id]', params: { id: itemId } });
+  }, []);
+
+  const handleOpenDetail = useCallback((entry: LoginItem) => {
     router.push({ pathname: '/credential/[id]', params: { id: entry.id } });
   }, []);
 
   const handleSend = useCallback(
-    (entry: CredentialEntry) => {
+    (entry: LoginItem) => {
       if (activeBrowserHost) {
         const match = evaluateDomainMatch(entry.domain, activeBrowserHost);
         if (!match.isSafeForAutoInject) {
@@ -99,8 +131,30 @@ export default function VaultHomeScreen(): React.ReactElement {
     [activeBrowserHost, sendCredentialToBrowser, t],
   );
 
+  const otherItemSubtitle = useCallback(
+    (item: SecureNoteItem | ApiSecretItem): string => {
+      const workspaceName = workspaceById.get(item.workspaceId)?.name ?? '';
+      if (item.type === 'secure_note') {
+        return `${t('items.types.secure_note')} · ${workspaceName}`;
+      }
+      const environment = item.environment ? ` · ${t(`items.environments.${item.environment}`)}` : '';
+      return `${t('items.types.api_secret')}${environment} · ${workspaceName}`;
+    },
+    [t, workspaceById],
+  );
+
   const renderItem = useCallback(
-    ({ item }: { item: CredentialEntry }) => {
+    ({ item }: { item: VaultItem }) => {
+      if (item.type !== 'login') {
+        return (
+          <VaultItemRow
+            item={item}
+            workspace={workspaceById.get(item.workspaceId)}
+            subtitle={otherItemSubtitle(item)}
+            onOpen={handleOpenItem}
+          />
+        );
+      }
       const matches = Boolean(
         activeBrowserHost &&
           evaluateDomainMatch(item.domain, activeBrowserHost).isSafeForAutoInject,
@@ -117,10 +171,11 @@ export default function VaultHomeScreen(): React.ReactElement {
         />
       );
     },
-    [activeBrowserHost, handleOpenDetail, handleSend, isPaired, t],
+    [activeBrowserHost, handleOpenDetail, handleOpenItem, handleSend, isPaired, otherItemSubtitle, t, workspaceById],
   );
 
-  const keyExtractor = useCallback((item: CredentialEntry) => item.id, []);
+  const keyExtractor = useCallback((item: VaultItem) => item.id, []);
+  const getItemType = useCallback((item: VaultItem) => item.type, []);
 
   if (!unlocked) {
     return (
@@ -175,8 +230,20 @@ export default function VaultHomeScreen(): React.ReactElement {
         />
       </View>
 
+      <View style={styles.workspaceRow}>
+        <WorkspacePicker
+          workspaces={workspaces}
+          selectedId={activeWorkspaceId}
+          onSelect={setActiveWorkspace}
+          allLabel={t('workspaces.all')}
+          createLabel={t('workspaces.create')}
+          onCreate={() => router.push('/workspace/new')}
+          accessibilityLabel={t('workspaces.label')}
+        />
+      </View>
+
       <View style={styles.listWrapper}>
-        {filteredEntries.length === 0 ? (
+        {visibleItems.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyTitle}>{t('vault.emptyTitle')}</Text>
             <Text style={styles.emptySubtitle}>{t('vault.emptySubtitle')}</Text>
@@ -187,9 +254,10 @@ export default function VaultHomeScreen(): React.ReactElement {
           </View>
         ) : (
           <FlashList
-            data={filteredEntries}
+            data={visibleItems}
             renderItem={renderItem}
             keyExtractor={keyExtractor}
+            getItemType={getItemType}
             contentContainerStyle={styles.listContent}
           />
         )}
@@ -308,6 +376,9 @@ const createStyles = (theme: MobileTheme) =>
     flex: 1,
     color: theme.colors.ink,
     fontSize: 15,
+  },
+  workspaceRow: {
+    marginBottom: theme.spacing.md,
   },
   listWrapper: {
     flex: 1,

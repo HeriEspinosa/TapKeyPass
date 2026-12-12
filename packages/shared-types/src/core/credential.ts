@@ -7,10 +7,10 @@
  */
 
 import { z } from 'zod';
-import { CRYPTO_ALGORITHMS, VAULT_BACKUP_FORMAT } from '../common/constants.js';
+import { CRYPTO_ALGORITHMS, VAULT_BACKUP_FORMATS } from '../common/constants.js';
 import { SERVICE_ICON_KEYS } from './service-catalog.js';
 
-const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+export const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 const BASE32_SECRET_REGEX = /^[A-Za-z2-7=\s-]{16,128}$/;
 
 export const TotpAlgorithmSchema = z.enum(['SHA1', 'SHA256', 'SHA512']);
@@ -104,9 +104,11 @@ export type Argon2Params = z.infer<typeof Argon2ParamsSchema>;
 
 /**
  * Formato de respaldo cifrado portátil `.tkpv` (Argon2id + XChaCha20-Poly1305).
+ * `format` indica la versión del documento que viaja cifrado: v1 (solo credenciales) o v2
+ * (espacios y tipos de elemento). Ambos se aceptan al importar.
  */
 export const EncryptedVaultBackupSchema = z.object({
-  format: z.literal(VAULT_BACKUP_FORMAT),
+  format: z.enum(VAULT_BACKUP_FORMATS),
   kdf: z.literal(CRYPTO_ALGORITHMS.KDF_VAULT),
   kdfParams: Argon2ParamsSchema,
   saltB64: z.string().min(32),

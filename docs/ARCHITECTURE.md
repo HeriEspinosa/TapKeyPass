@@ -83,9 +83,9 @@ flowchart LR
 - **`src/components/`**: UI del Popup siguiendo **Atomic Design** (`atoms/`, `molecules/`, `organisms/`), Tailwind CSS v4 basado en CSS variables (cero estilos inline) y accesibilidad **WCAG AA**.
 
 ### 2.5. `apps/mobile` (Cliente Móvil React Native Expo)
-- **`src/core/`**: `ports.ts` (`KeyringPort`, `EncryptedStoragePort`, `BiometricAuthPort`), `notices.ts` (avisos tipados `AppNotice` independientes del idioma; la interfaz los traduce con el hook `useNoticeText`), `vault-service.ts` (desbloqueo, CRUD cifrado, ranking inteligente por dominio del navegador, exportación/importación `.tkpv`) y `password-generator.ts` (CSPRNG sin sesgo de módulo).
+- **`src/core/`**: `ports.ts` (`KeyringPort`, `EncryptedStoragePort`, `BiometricAuthPort`, `PasswordStrengthPort`, `BreachCheckPort`), `vault-health.ts` y `breach-scan.ts` (salud de la bóveda, módulos puros), `notices.ts` (avisos tipados `AppNotice` independientes del idioma; la interfaz los traduce con el hook `useNoticeText`), `vault-service.ts` (desbloqueo, CRUD cifrado, ranking inteligente por dominio del navegador, exportación/importación `.tkpv`) y `password-generator.ts` (CSPRNG sin sesgo de módulo).
 - **`src/infrastructure/`**: Adaptadores nativos sobre `expo-crypto`, `expo-secure-store`, `expo-file-system`, `expo-local-authentication`, `expo-sharing`, `expo-document-picker` y `MobileRelaySyncClient`.
-- **`app/`**: Rutas file-based con Expo Router (`(tabs)/index`, `(tabs)/scanner`, `(tabs)/sync`, `credential/new`, `credential/[id]`).
+- **`app/`**: Rutas file-based con Expo Router (`(tabs)/index`, `(tabs)/health`, `(tabs)/scanner`, `(tabs)/sync`, `credential/new`, `credential/[id]`, `item/[id]`, `workspace/new`).
 - **Tema:** `src/common/tokens.ts` adapta `@tapkeypass/design-tokens` a React Native (un objeto congelado por esquema). Cada componente declara `createStyles(theme)` fuera del render y obtiene sus estilos con `useThemedStyles(createStyles)`; `useAppTheme()` sigue el modo claro u oscuro del sistema (`userInterfaceStyle: 'automatic'`).
 
 ### 2.6. `@tapkeypass/design-tokens` (Sistema de Diseño)
@@ -153,7 +153,58 @@ sequenceDiagram
 
 ---
 
-## 4. Flujo Completo de Operación en Tiempo Real
+## 4. Bóveda v2: Espacios, Jerarquía de Claves y Salud (Fase 3)
+
+La bóveda deja de ser una lista de credenciales y pasa a organizarse en **espacios** (por ejemplo, «Personal» y uno por cada cliente). Cada elemento es de uno de tres tipos: **cuenta web** (`login`, con TOTP opcional), **nota segura** (`secure_note`) o **secreto de API** (`api_secret`).
+
+### 4.1. Jerarquía de claves
+
+```mermaid
+flowchart TD
+    KS["Keychain / Keystore"] --> ROOT["Clave Raíz (32 bytes)"]
+    ROOT -- "AEAD, AAD ws-key|vaultId|wsId" --> WK1["Clave del espacio «Personal»"]
+    ROOT -- "AEAD, AAD ws-key|vaultId|wsId" --> WK2["Clave del espacio «Cliente Acme»"]
+    ROOT -- "HKDF → HMAC-SHA256" --> MAC["MAC del manifiesto"]
+    WK1 -- "AEAD, AAD item|vaultId|itemId|wsId|revisión" --> I1["Cuentas, notas y secretos de «Personal»"]
+    WK2 -- "AEAD, AAD item|vaultId|itemId|wsId|revisión" --> I2["Cuentas, notas y secretos de «Cliente Acme»"]
+    MAC -. "cubre la lista completa de piezas cifradas" .-> I1
+    MAC -. "cubre la lista completa de piezas cifradas" .-> I2
+```
+
+- **`packages/shared-types/src/core/vault-v2.ts`**: modelo Zod (`WorkspaceSchema`, unión discriminada `VaultItemSchema`, `VaultDocumentV2Schema` con integridad referencial) y la migración pura `migrateVaultV1ToV2`.
+- **`packages/shared-crypto/src/protocol/vault-v2-cipher.ts`**: `WorkspaceKeyring` (llavero en memoria con `syncWith`, `rotate` y `zeroizeAll`), `sealVaultV2` y `unsealVaultV2`. Al abrir, primero se verifica el MAC del manifiesto en tiempo constante y solo después se descifra.
+- **`packages/shared-crypto/src/core/password-range.ts`**: prefijo y sufijo SHA-1 para la consulta de filtraciones por rango.
+
+### 4.2. Migración v1 → v2 al desbloquear
+
+```mermaid
+flowchart TD
+    A["Desbloqueo biométrico"] --> B{"¿Quedó una copia previa?"}
+    B -- "sí y la v2 abre" --> C["Borrar copia previa"]
+    B -- "sí y la v2 no abre" --> D["Restaurar la v1 desde la copia"]
+    B -- "no" --> E{"¿Formato del archivo?"}
+    C --> E
+    D --> E
+    E -- "v2" --> OPEN["Abrir v2"]
+    E -- "vacío" --> NEW["Crear bóveda v2 con espacio Personal"]
+    E -- "v1" --> M1["Descifrar v1"]
+    M1 --> M2["Guardar copia previa (sobre v1 intacto)"]
+    M2 --> M3["Convertir al espacio Personal y sellar v2"]
+    M3 --> M4["Releer desde disco, abrir y comparar contenido"]
+    M4 -- "coincide" --> M5["Borrar copia previa"]
+    M4 -- "no coincide o falla" --> M6["Restaurar v1 y avisar VAULT_MIGRATION_FAILED"]
+```
+
+### 4.3. Salud de la bóveda y filtraciones
+
+- **`apps/mobile/src/core/vault-health.ts`** (puro): marca contraseñas filtradas, débiles (zxcvbn ≤ 2), reutilizadas (huella SHA-256 en memoria), con más de 365 días sin cambio y cuentas sin TOTP en servicios que ofrecen 2FA (`supports2fa` del catálogo). Calcula una puntuación de 0 a 100 y la lista de acciones por gravedad.
+- **`apps/mobile/src/core/breach-scan.ts`**: consulta una sola vez por contraseña distinta, en serie, y conserva lo obtenido si el servicio falla.
+- **Adaptadores:** `ZxcvbnStrengthAdapter` (diccionarios común, inglés y español, todo local) y `HibpRangeBreachAdapter` (solo envía 5 caracteres del hash, con `Add-Padding: true`, URL fija y tiempo límite de 10 s).
+- **Interfaz:** selector de espacios en la bóveda y en el formulario, formularios por tipo, detalle de notas y secretos con revelado biométrico, pantalla «Nuevo espacio» y pestaña **Salud**.
+
+---
+
+## 5. Flujo Completo de Operación en Tiempo Real
 
 ```mermaid
 sequenceDiagram
@@ -184,7 +235,7 @@ sequenceDiagram
 
 ---
 
-## 5. Ciclo de Vida del Service Worker en Manifest V3
+## 6. Ciclo de Vida del Service Worker en Manifest V3
 
 ```mermaid
 stateDiagram-v2

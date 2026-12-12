@@ -90,13 +90,43 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 - **Portapapeles seguro:** `SecureClipboard` borra a los 30 s (`SECURITY_LIMITS.CLIPBOARD_CLEAR_MS`) **solo si** el portapapeles aún contiene el secreto.
 - **Capturas:** `usePreventScreenCapture` en toda la app (FLAG_SECURE en Android) y `enableAppSwitcherProtectionAsync` en iOS.
 
+### 1.7. Bóveda v2: Clave Raíz, Claves de Espacio y Manifiesto Autenticado (ADR-008)
+
+**Contexto.** La bóveda v1 era un único bloque cifrado con la clave maestra. Para organizar secretos por cliente, y más adelante compartir un espacio o rotar su clave sin recifrar todo, hace falta una jerarquía.
+
+**Decisión.**
+1. **Clave Raíz:** la clave maestra de 32 bytes que ya custodia Keychain/Keystore. No cambia de lugar ni de protección.
+2. **Clave de Espacio:** 32 bytes aleatorios por espacio, guardados envueltos con la Raíz (`XChaCha20-Poly1305`, AAD `tapkeypass:vault-v2:ws-key|vaultId|workspaceId`). Los metadatos del espacio (nombre, color, icono, tipo) se cifran con su propia clave.
+3. **Elementos:** cada uno se cifra por separado con la clave de su espacio y el AAD `tapkeypass:vault-v2:item|vaultId|itemId|workspaceId|revision`. Mover un elemento cifrado a otro espacio, o reutilizarlo en otra revisión, rompe la autenticación.
+4. **Manifiesto autenticado:** `HMAC-SHA256` con una subclave `HKDF(Raíz, salt = vaultId, info = tapkeypass:vault-v2:manifest)` sobre la lista canónica de todas las piezas cifradas. Detecta borrados, reordenamientos y mezclas **antes** de descifrar nada (`VAULT_INTEGRITY_FAILED`).
+5. **Rotación:** `WorkspaceKeyring.rotate(id)` sustituye la clave de un espacio; en el siguiente sellado solo cambian las piezas de ese espacio y la clave anterior se borra de memoria.
+6. **Migración v1 → v2** al desbloquear, en cuatro pasos: descifrar v1, guardar una **copia previa** del sobre v1, sellar v2 y **verificarla releyéndola desde disco** (comparación canónica del contenido), y solo entonces borrar la copia. Si algo falla se restaura la v1 (`VAULT_MIGRATION_FAILED`). Si la app se cierra a mitad de camino, el siguiente desbloqueo detecta la copia y la restaura o la descarta según la v2 abra o no.
+
+**Desviación respecto al plan.** El plan pedía un `.tkpv` automático antes de migrar. Un `.tkpv` necesita una contraseña que el usuario no da al desbloquear con biometría; por eso la copia previa es el sobre v1 original, cifrado con la misma Clave Raíz. Ofrece la misma garantía de reversión sin pedir nada nuevo.
+
+**Respaldos.** `.tkpv` admite `tapkeypass-vault-v1` y `tapkeypass-vault-v2`; el formato forma parte del AAD, así que no se puede relabelar un respaldo. Al importar un v1 en una bóveda v2, sus credenciales entran al espacio por defecto.
+
+**Límite conocido.** Sustituir el archivo completo por una copia antigua íntegra (rollback total) no se detecta en local: requiere un contador externo y se resolverá con el buzón de la Fase 4.
+
+### 1.8. Salud de la Bóveda y Consulta de Filtraciones con Anonimato k (ADR-009)
+
+- **Fortaleza:** `@zxcvbn-ts/core@4.3.0` con diccionarios `language-common`, `language-en` y `language-es-es`. Todo ocurre en el teléfono; los datos de la propia cuenta (servicio, dominio, usuario) se pasan como `userInputs` para penalizarlos.
+- **Reutilización:** se agrupan las credenciales por `SHA-256(contraseña)` en memoria; nunca se guarda ni se muestra esa huella.
+- **Puntuación:** cada cuenta parte de 100 y resta 50 (filtrada), 30 (débil), 25 (reutilizada), 10 (más de 365 días) y 10 (sin 2FA disponible). La nota es el promedio redondeado.
+- **Filtraciones (opcional, lo inicia el usuario):** se calcula `SHA-1(contraseña)` en el teléfono; solo sale el prefijo de 5 caracteres hexadecimales hacia `https://api.pwnedpasswords.com/range/{prefijo}` con `Add-Padding: true`. El sufijo se compara en local. SHA-1 aquí no protege nada: es el identificador que exige ese protocolo; la privacidad la da el diseño por rango. El resultado (`breach.count`, `breach.checkedAt`) se guarda **dentro de la bóveda cifrada** y se descarta al cambiar la contraseña.
+- **Errores:** si el servicio falla, se guarda lo revisado y se avisa (`BREACH_CHECK_FAILED`). La URL es una constante (sin SSRF).
+
 ## 2. Modelos de Datos Canónicos (Zod)
 
 | Entidad | Ubicación | Propósito |
 | :--- | :--- | :--- |
 | `CredentialEntrySchema` | `packages/shared-types/src/core/credential.ts` | Credencial individual con `id` UUID, `serviceName`, `iconKey`, `accentColor`, `faviconUrl` HTTPS opcional, `domain`, `username`, `password`, `notes`, `tags`, `favorite` y timestamps ISO-8601. |
-| `VaultDocumentSchema` | `packages/shared-types/src/core/credential.ts` | Contenedor versionado de la bóveda (`version: 1`, `vaultId`, `revision`, `entries`). |
-| `EncryptedVaultBackupSchema` | `packages/shared-types/src/core/credential.ts` | Archivo `.tkpv` cifrado con Argon2id + AEAD. |
+| `VaultDocumentSchema` | `packages/shared-types/src/core/credential.ts` | Bóveda heredada (`version: 1`, `vaultId`, `revision`, `entries`); solo se lee para migrar o importar. |
+| `WorkspaceSchema` | `packages/shared-types/src/core/vault-v2.ts` | Espacio: `id`, `name`, `color`, `icon`, `kind` (`personal`, `client`, `team`) y fechas. |
+| `VaultItemSchema` | `packages/shared-types/src/core/vault-v2.ts` | Unión discriminada por `type`: `login` (campos de `CredentialEntry` + `workspaceId`, `passwordChangedAt`, `breach`), `secure_note` (`title`, `body`) y `api_secret` (`name`, `secret`, `environment`, `endpoint` HTTPS, `expiresAt`, `notes`). |
+| `VaultDocumentV2Schema` | `packages/shared-types/src/core/vault-v2.ts` | `version: 2`, `vaultId`, `revision`, `workspaces` (1–64) e `items` (hasta 10 000), con identificadores únicos y sin elementos huérfanos. |
+| `SealedVaultV2Schema` | `packages/shared-crypto/src/protocol/vault-v2-cipher.ts` | Sobre en disco: claves de espacio envueltas, metadatos y elementos cifrados por separado, y `manifestMacB64`. |
+| `EncryptedVaultBackupSchema` | `packages/shared-types/src/core/credential.ts` | Archivo `.tkpv` (v1 o v2) cifrado con Argon2id + AEAD. |
 | `PairingQrPayloadSchema` | `packages/shared-types/src/protocol/pairing.ts` | Contrato estricto del código QR efímero con TTL máximo de 120 s. |
 | `EncryptedFrameSchema` | `packages/shared-types/src/protocol/messages.ts` | Envoltorio cifrado opaco que atraviesa el relay. |
 | `DecryptedChannelMessageSchema` | `packages/shared-types/src/protocol/messages.ts` | Unión discriminada de comandos internos (`ready_for_credential`, `credential_inject`, `injection_ack`, `ping`, etc.; la bóveda nunca viaja por este canal, ver ADR-004). |
@@ -114,9 +144,9 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 | **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`). |
 | **A06 Vulnerable Components** | Versiones exactas fijadas en todos los `package.json`, lockfile verificado con políticas de cadena de suministro `pnpm` y auditoría `pnpm audit --audit-level=high`. |
 | **A07 Identification & Auth Failures** | Desbloqueo, envío, revelado y copia protegidos por biometría o PIN del sistema; un teléfono sin bloqueo de pantalla se rechaza (`DEVICE_NOT_SECURED`). Autenticación mutua de dispositivos con firmas híbridas ML-DSA-87 + Ed25519 y código de seguridad confirmado por el usuario. |
-| **A08 Software & Data Integrity** | Etiqueta Poly1305/GCM sobre ciphertext + AAD + validación estricta de esquemas Zod antes y después del descifrado. |
+| **A08 Software & Data Integrity** | Etiqueta Poly1305/GCM sobre ciphertext + AAD + validación estricta de esquemas Zod antes y después del descifrado. En la bóveda v2, MAC del manifiesto (HMAC-SHA256) contra borrado o mezcla de piezas y migración verificada con reversión. |
 | **A09 Logging & Monitoring Failures** | Logging estructurado Pino con redacción explícita de `authorization`, `cookie`, `ciphertextB64`, `password` y `username`. |
-| **A10 SSRF** | El relay no realiza peticiones HTTP salientes; favicons opcionales restringidos a `https://` y catálogo principal 100% SVG offline. |
+| **A10 SSRF** | El relay no realiza peticiones HTTP salientes; favicons opcionales restringidos a `https://` y catálogo principal 100% SVG offline. La única petición saliente del móvil (consulta de filtraciones, opcional) va a una URL constante y solo lleva 5 caracteres de un hash. |
 | **OWASP MASVS (Móvil)** | Clave maestra y semilla de identidad únicamente en Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), lista de confianza sellada, cero uso de `AsyncStorage`, CSPRNG nativo con `expo-crypto`, borrado de RAM al bloquear, bloqueo de capturas (MASVS-PLATFORM) y portapapeles con borrado automático (MASVS-STORAGE). |
 
 ---

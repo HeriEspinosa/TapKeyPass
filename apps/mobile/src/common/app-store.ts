@@ -7,26 +7,41 @@
  *
  * Fase 2: identidad del teléfono, navegadores de confianza (código de seguridad, reconexión sin
  * QR y revocación), revelado de contraseñas con biometría y copia con borrado a los 30 s.
+ *
+ * Fase 3: bóveda v2 con espacios (`workspaces`), elementos tipados (`items`), panel de salud
+ * y consulta opcional de filtraciones por rango.
  */
 
-import type {
-  CreateCredentialInput,
-  CredentialEntry,
-  TrustedDeviceRecord,
-  UpdateCredentialInput,
+import {
+  isLoginItem,
+  type ApiSecretItem,
+  type CreateApiSecretInput,
+  type CreateCredentialInput,
+  type CreateSecureNoteInput,
+  type CreateWorkspaceInput,
+  type LoginItem,
+  type SecureNoteItem,
+  type TrustedDeviceRecord,
+  type UpdateCredentialInput,
+  type VaultDocumentV2,
+  type VaultItem,
+  type Workspace,
 } from '@tapkeypass/shared-types';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { scanLoginsForBreaches } from '../core/breach-scan.js';
 import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
+import { evaluateVaultHealth, type VaultHealthReport } from '../core/vault-health.js';
 import { VaultService } from '../core/vault-service.js';
 import { pickEncryptedBackupFile, shareEncryptedBackupFile } from '../infrastructure/backup-file.adapter.js';
 import { ExpoBiometricAuthAdapter } from '../infrastructure/biometric.adapter.js';
 import { ExpoClipboardAdapter, systemTimers } from '../infrastructure/clipboard.adapter.js';
 import { ensureMobileCryptoBootstrap } from '../infrastructure/crypto-bootstrap.js';
 import { EncryptedFileStorageAdapter } from '../infrastructure/encrypted-file-storage.adapter.js';
+import { HibpRangeBreachAdapter } from '../infrastructure/hibp-breach.adapter.js';
 import {
   MobileRelaySyncClient,
   type InjectionResultNotice,
@@ -39,6 +54,7 @@ import {
   ExpoSecureKeyringAdapter,
 } from '../infrastructure/secure-keyring.adapter.js';
 import { TrustedDeviceFileAdapter } from '../infrastructure/trusted-device-file.adapter.js';
+import { ZxcvbnStrengthAdapter } from '../infrastructure/zxcvbn-strength.adapter.js';
 import i18n from './i18n.js';
 
 ensureMobileCryptoBootstrap();
@@ -54,11 +70,23 @@ const trustService = new DeviceTrustService({
   storage: new TrustedDeviceFileAdapter(),
 });
 const secureClipboard = new SecureClipboard(new ExpoClipboardAdapter(), systemTimers);
+const passwordStrength = new ZxcvbnStrengthAdapter();
+const breachCheck = new HibpRangeBreachAdapter();
+
+export interface BreachScanProgress {
+  readonly running: boolean;
+  readonly done: number;
+  readonly total: number;
+}
 
 interface MobileAppStore {
   unlocked: boolean;
-  entries: CredentialEntry[];
+  items: VaultItem[];
+  workspaces: Workspace[];
+  /** Espacio que se muestra en la bóveda; `null` = todos. */
+  activeWorkspaceId: string | null;
   revision: number;
+  breachScan: BreachScanProgress;
   syncState: MobileSyncState;
   syncNotice: AppNotice | null;
   peerOnline: boolean;
@@ -72,9 +100,19 @@ interface MobileAppStore {
   connectedTrustedId: string | null;
   unlockVault: () => Promise<void>;
   lockVault: () => void;
-  addCredential: (input: CreateCredentialInput) => Promise<CredentialEntry>;
-  updateCredential: (id: string, patch: UpdateCredentialInput) => Promise<CredentialEntry>;
-  deleteCredential: (id: string) => Promise<void>;
+  setActiveWorkspace: (workspaceId: string | null) => void;
+  createWorkspace: (input: CreateWorkspaceInput) => Promise<Workspace>;
+  deleteWorkspace: (workspaceId: string) => Promise<void>;
+  addCredential: (input: CreateCredentialInput, workspaceId?: string) => Promise<LoginItem>;
+  updateCredential: (id: string, patch: UpdateCredentialInput) => Promise<LoginItem>;
+  addSecureNote: (input: CreateSecureNoteInput, workspaceId?: string) => Promise<SecureNoteItem>;
+  addApiSecret: (input: CreateApiSecretInput, workspaceId?: string) => Promise<ApiSecretItem>;
+  moveItem: (id: string, workspaceId: string) => Promise<void>;
+  deleteItem: (id: string) => Promise<void>;
+  /** Informe de salud calculado en el teléfono (sin red) para los elementos indicados. */
+  evaluateHealth: (items: readonly VaultItem[]) => VaultHealthReport;
+  /** Consulta opcional de filtraciones por rango; la inicia siempre el usuario. */
+  checkBreaches: () => Promise<void>;
   pairFromQrUri: (rawUri: string) => Promise<void>;
   confirmTrust: (approved: boolean) => Promise<void>;
   loadTrustedDevices: () => Promise<void>;
@@ -85,16 +123,18 @@ interface MobileAppStore {
   /** Copia un secreto y lo borra del portapapeles a los 30 s. */
   copySecret: (secret: string) => Promise<void>;
   disconnectRelay: () => void;
-  sendCredentialToBrowser: (
-    credential: CredentialEntry,
-    allowDomainOverride?: boolean,
-  ) => Promise<void>;
+  sendCredentialToBrowser: (credential: LoginItem, allowDomainOverride?: boolean) => Promise<void>;
   exportVaultBackup: (passphrase: string) => Promise<string>;
   importVaultBackup: (passphrase: string, mode?: 'merge' | 'replace') => Promise<number>;
   clearBanner: () => void;
 }
 
 let relayClient: MobileRelaySyncClient | null = null;
+
+/** Estado derivado del documento descifrado que necesita la interfaz. */
+function vaultState(vault: VaultDocumentV2): Pick<MobileAppStore, 'items' | 'workspaces' | 'revision'> {
+  return { items: vault.items, workspaces: vault.workspaces, revision: vault.revision };
+}
 
 function getRelayClient(): MobileRelaySyncClient {
   if (!relayClient) {
@@ -165,8 +205,11 @@ function getRelayClient(): MobileRelaySyncClient {
 
 export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   unlocked: false,
-  entries: [],
+  items: [],
+  workspaces: [],
+  activeWorkspaceId: null,
   revision: 0,
+  breachScan: { running: false, done: 0, total: 0 },
   syncState: 'disconnected',
   syncNotice: null,
   peerOnline: false,
@@ -181,13 +224,10 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   unlockVault: async () => {
     set({ busy: true, statusBanner: null });
     try {
-      const vault = await vaultService.unlock(i18n.t('biometric.unlockPrompt'));
-      set({
-        unlocked: true,
-        entries: vault.entries,
-        revision: vault.revision,
-        busy: false,
+      const vault = await vaultService.unlock(i18n.t('biometric.unlockPrompt'), {
+        personalWorkspaceName: i18n.t('workspaces.personalDefault'),
       });
+      set({ unlocked: true, ...vaultState(vault), busy: false });
       // Con la bóveda abierta, el teléfono vuelve a encontrarse solo con el último navegador
       // de confianza (sin QR).
       await get().loadTrustedDevices();
@@ -207,18 +247,39 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     vaultService.lock();
     set({
       unlocked: false,
-      entries: [],
+      items: [],
+      workspaces: [],
+      activeWorkspaceId: null,
       readyTab: null,
       statusBanner: createNotice('vault.locked'),
     });
   },
 
-  addCredential: async (input) => {
-    const created = await vaultService.addCredential(input);
-    const snap = vaultService.getVaultSnapshot();
+  setActiveWorkspace: (workspaceId) => set({ activeWorkspaceId: workspaceId }),
+
+  createWorkspace: async (input) => {
+    const workspace = await vaultService.createWorkspace(input);
     set({
-      entries: snap.entries,
-      revision: snap.revision,
+      ...vaultState(vaultService.getVaultSnapshot()),
+      activeWorkspaceId: workspace.id,
+      statusBanner: createNotice('workspace.created', { workspace: workspace.name }),
+    });
+    return workspace;
+  },
+
+  deleteWorkspace: async (workspaceId) => {
+    await vaultService.deleteWorkspace(workspaceId);
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
+      activeWorkspaceId: null,
+      statusBanner: createNotice('workspace.deleted'),
+    });
+  },
+
+  addCredential: async (input, workspaceId) => {
+    const created = await vaultService.addCredential(input, workspaceId);
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
       statusBanner: createNotice('vault.saved', { service: created.serviceName }),
     });
     return created;
@@ -226,23 +287,77 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
 
   updateCredential: async (id, patch) => {
     const updated = await vaultService.updateCredential(id, patch);
-    const snap = vaultService.getVaultSnapshot();
     set({
-      entries: snap.entries,
-      revision: snap.revision,
+      ...vaultState(vaultService.getVaultSnapshot()),
       statusBanner: createNotice('vault.updated', { service: updated.serviceName }),
     });
     return updated;
   },
 
-  deleteCredential: async (id) => {
-    await vaultService.deleteCredential(id);
-    const snap = vaultService.getVaultSnapshot();
+  addSecureNote: async (input, workspaceId) => {
+    const created = await vaultService.addSecureNote(input, workspaceId);
     set({
-      entries: snap.entries,
-      revision: snap.revision,
+      ...vaultState(vaultService.getVaultSnapshot()),
+      statusBanner: createNotice('vault.saved', { service: created.title }),
+    });
+    return created;
+  },
+
+  addApiSecret: async (input, workspaceId) => {
+    const created = await vaultService.addApiSecret(input, workspaceId);
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
+      statusBanner: createNotice('vault.saved', { service: created.name }),
+    });
+    return created;
+  },
+
+  moveItem: async (id, workspaceId) => {
+    await vaultService.moveItem(id, workspaceId);
+    const workspace = vaultService.listWorkspaces().find((w) => w.id === workspaceId);
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
+      statusBanner: createNotice('item.moved', { workspace: workspace?.name ?? '' }),
+    });
+  },
+
+  deleteItem: async (id) => {
+    await vaultService.deleteItem(id);
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
       statusBanner: createNotice('vault.deleted'),
     });
+  },
+
+  evaluateHealth: (items) =>
+    evaluateVaultHealth(items.filter(isLoginItem), { strength: passwordStrength, now: new Date() }),
+
+  checkBreaches: async () => {
+    if (get().breachScan.running) {
+      return;
+    }
+    const logins = get().items.filter(isLoginItem);
+    set({ breachScan: { running: true, done: 0, total: logins.length } });
+    try {
+      const result = await scanLoginsForBreaches(logins, breachCheck, (done, total) => {
+        set({ breachScan: { running: true, done, total } });
+      });
+      // Los resultados obtenidos se guardan cifrados aunque la consulta se haya cortado.
+      if (result.counts.size > 0) {
+        await vaultService.recordBreachResults(result.counts);
+      }
+      const found = Array.from(result.counts.values()).filter((count) => count > 0).length;
+      set({
+        ...vaultState(vaultService.getVaultSnapshot()),
+        statusBanner: result.failed
+          ? noticeFromError(result.failed, 'breach.partial')
+          : createNotice('breach.done', { count: found }),
+      });
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'breach.partial') });
+    } finally {
+      set({ breachScan: { running: false, done: 0, total: 0 } });
+    }
   },
 
   pairFromQrUri: async (rawUri) => {
@@ -337,10 +452,8 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     await vaultService.markCredentialUsed(credential.id);
-    const snap = vaultService.getVaultSnapshot();
     set({
-      entries: snap.entries,
-      revision: snap.revision,
+      ...vaultState(vaultService.getVaultSnapshot()),
       statusBanner: createNotice('send.sent', { service: credential.serviceName }),
     });
   },
@@ -359,11 +472,10 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     }
     const updatedVault = await vaultService.importBackup(raw, passphrase, mode);
     set({
-      entries: updatedVault.entries,
-      revision: updatedVault.revision,
-      statusBanner: createNotice('backup.imported', { count: updatedVault.entries.length }),
+      ...vaultState(updatedVault),
+      statusBanner: createNotice('backup.imported', { count: updatedVault.items.length }),
     });
-    return updatedVault.entries.length;
+    return updatedVault.items.length;
   },
 
   clearBanner: () => set({ statusBanner: null }),

@@ -3,7 +3,7 @@
  * Autor: Ing. Heri Espinosa
  */
 
-import type { CredentialEntry } from '@tapkeypass/shared-types';
+import type { LoginItem } from '@tapkeypass/shared-types';
 import { Send, Star } from 'lucide-react-native';
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -12,13 +12,13 @@ import { type MobileTheme } from '../../common/tokens.js';
 import { ServiceLogo } from '../atoms/ServiceLogo.js';
 
 interface CredentialRowProps {
-  readonly entry: CredentialEntry;
+  readonly entry: LoginItem;
   readonly matchesActiveBrowser: boolean;
   readonly isPaired: boolean;
   readonly matchBadgeText: string;
   readonly sendLabel: string;
-  readonly onOpenDetail: (entry: CredentialEntry) => void;
-  readonly onSendToBrowser: (entry: CredentialEntry) => void;
+  readonly onOpenDetail: (entry: LoginItem) => void;
+  readonly onSendToBrowser: (entry: LoginItem) => void;
 }
 
 export const CredentialRow: React.FC<CredentialRowProps> = React.memo(
