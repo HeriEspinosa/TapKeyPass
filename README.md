@@ -4,7 +4,9 @@
 
 **Autor:** Ing. Heri Espinosa  
 **Licencia:** MIT  
-**Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-1024` / `ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · React Native + Expo SDK 58 + Expo Router · Zod · Vitest
+**Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-1024` / `ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · React Native + Expo SDK 58 + Expo Router · Zod · Vitest · Tokens de diseño DTCG propios (`@tapkeypass/design-tokens`, WCAG AA)
+
+**Marca:** Dirección B · «Llave» — *tu teléfono es la llave*. Ver [design-app/BRAND.md](design-app/BRAND.md).
 
 ---
 
@@ -26,11 +28,14 @@
 Tap_key_pass/
 ├── packages/
 │   ├── shared-types/      # Contratos TypeScript estrictos, entidades, catálogo de servicios, anti-phishing y esquemas Zod
-│   └── shared-crypto/     # Motor híbrido post-cuántico con agilidad criptográfica: ML-KEM-1024/768 + X25519, HKDF, XChaCha20-Poly1305, Argon2id, QR y Anti-Replay
+│   ├── shared-crypto/     # Motor híbrido post-cuántico con agilidad criptográfica: ML-KEM-1024/768 + X25519, HKDF, XChaCha20-Poly1305, Argon2id, QR y Anti-Replay
+│   └── design-tokens/     # Tokens DTCG de la marca: tokens.css (extensión/web), tema TS (móvil) y auditoría de contraste WCAG AA
 ├── apps/
 │   ├── relay-server/      # Servidor Relay WebSocket Zero-Knowledge (Fastify 5 + Helmet + Rate Limit + Pino redaction)
 │   ├── extension/         # Extensión Chrome/Edge/Brave Manifest V3 (Vite 8 + React 19 + Tailwind 4 + SW resiliente + Content Script)
 │   └── mobile/            # App Móvil React Native Expo SDK 58 (Expo Router, FlashList, Biometría, SecureStore, QR Camera, .tkpv)
+├── design-app/            # Referencia de diseño: BRAND.md y logos SVG fuente (design-app/logo/)
+├── tools/brand/           # Generador de iconos PNG a partir de los SVG de la marca
 ├── docs/
 │   ├── ARCHITECTURE.md    # Arquitectura Clean/Hexagonal y diagramas Mermaid
 │   ├── TECHNICAL.md       # Protocolo PQ-E2EE, decisiones ADRs, OWASP Top 10/MASVS y escalabilidad
@@ -103,6 +108,7 @@ pnpm test:e2e        # E2E real en Chromium cargando la extensión MV3 compilada
 pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login
 pnpm build           # Compilación total de paquetes, servidor y extensión MV3
 pnpm audit:security  # Auditoría de dependencias sin vulnerabilidades High/Critical
+pnpm brand:assets    # Regenera los iconos PNG de la extensión y la app desde design-app/logo/*.svg
 ```
 
 ### Despliegue en producción con Docker + Caddy TLS 1.3 (`wss://`)
@@ -151,6 +157,7 @@ npx eas build --profile production --platform all
 
 ## 6. Documentación Adicional
 
+- [Marca y Guía de Estilo (design-app/BRAND.md)](design-app/BRAND.md)
 - [Arquitectura del Sistema (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md)
 - [Especificación Técnica y Seguridad (docs/TECHNICAL.md)](docs/TECHNICAL.md)
 - [Manual de Usuario Final (docs/USER_MANUAL.md)](docs/USER_MANUAL.md)

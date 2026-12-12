@@ -12,21 +12,21 @@ interface StatusBadgeProps {
 }
 
 const STATUS_STYLE_MAP: Record<PairingStatus, string> = {
-  paired: 'bg-success/20 text-emerald-300 border-emerald-500/40',
-  awaiting_scan: 'bg-accent/20 text-blue-300 border-blue-500/40',
-  connecting: 'bg-warning/20 text-amber-300 border-amber-500/40',
-  handshaking: 'bg-brand/20 text-teal-300 border-teal-500/40',
+  paired: 'bg-success-soft text-success-ink border-success',
+  awaiting_scan: 'bg-info-soft text-info-ink border-info',
+  connecting: 'bg-warning-soft text-warning-ink border-warning',
+  handshaking: 'bg-brand-soft text-brand-ink border-brand',
   disconnected: 'bg-panel-elevated text-muted border-line',
-  error: 'bg-danger/20 text-red-300 border-red-500/40',
+  error: 'bg-danger-soft text-danger-ink border-danger',
 };
 
 const DOT_STYLE_MAP: Record<PairingStatus, string> = {
-  paired: 'bg-emerald-400',
-  awaiting_scan: 'bg-blue-400 animate-pulse',
-  connecting: 'bg-amber-400 animate-pulse',
-  handshaking: 'bg-teal-400 animate-pulse',
-  disconnected: 'bg-slate-400',
-  error: 'bg-red-400',
+  paired: 'bg-success',
+  awaiting_scan: 'bg-info motion-safe:animate-pulse',
+  connecting: 'bg-warning motion-safe:animate-pulse',
+  handshaking: 'bg-brand motion-safe:animate-pulse',
+  disconnected: 'bg-muted',
+  error: 'bg-danger',
 };
 
 export const StatusBadge: React.FC<StatusBadgeProps> = React.memo(({ status, label }) => {

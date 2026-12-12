@@ -4,37 +4,43 @@
  * Sin estilos inline; soporta tema oscuro (defecto) y claro (`data-theme="light"`).
  * ============================================================================ */
 
+/* Paleta de la marca TapKeyPass · Dirección B «Llave».
+ * Valores copiados de @tapkeypass/design-tokens (THEME.color.dark / THEME.color.light):
+ * el deck es estático y no pasa por el build, por eso no importa tokens.css.
+ * Si cambia la fuente DTCG, actualizar también este bloque. */
 :root {
-  --bg: #0b1120;
-  --panel: #111c33;
-  --panel-alt: #172542;
-  --border: #253659;
-  --ink: #f8fafc;
-  --muted: #cbd5e1;
-  --brand: #0d9488;
-  --brand-ink: #ffffff;
-  --brand-soft: #134e4a;
-  --accent: #38bdf8;
-  --warning: #f59e0b;
-  --highlight-bg: rgba(13, 148, 136, 0.24);
-  --highlight-border: #2dd4bf;
+  --bg: #0e1f1b;
+  --panel: #14302a;
+  --panel-alt: #1d3b33;
+  --border: #2e4e45;
+  --ink: #eaf5ef;
+  --muted: #9db8ae;
+  --brand: #c8f03c;
+  --brand-ink: #0e1f1b;
+  --brand-soft: #263a16;
+  --accent: #9fd3f5;
+  --warning: #f5c96e;
+  --highlight-bg: #263a16;
+  --highlight-border: #c8f03c;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --presenter-scale: 115%;
 }
 
 [data-theme="light"] {
-  --bg: #f8fafc;
+  --bg: #f3f7f4;
   --panel: #ffffff;
-  --panel-alt: #f1f5f9;
-  --border: #cbd5e1;
-  --ink: #0f172a;
-  --muted: #334155;
-  --brand: #0f766e;
+  --panel-alt: #e7efea;
+  --border: #c5d6cc;
+  --ink: #0e1f1b;
+  --muted: #4e6660;
+  --brand: #1f6b4a;
   --brand-ink: #ffffff;
-  --brand-soft: #ccfbf1;
-  --accent: #0369a1;
-  --warning: #b45309;
-  --highlight-bg: #ccfbf1;
-  --highlight-border: #0f766e;
+  --brand-soft: #e6f5c4;
+  --accent: #155a88;
+  --warning: #7a4e00;
+  --highlight-bg: #e6f5c4;
+  --highlight-border: #1f6b4a;
 }
 
 * {
@@ -48,7 +54,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body);
 }
 
 :focus-visible {
@@ -110,6 +116,7 @@ body {
 }
 
 .slide-title {
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 3.2vw, 2.75rem);
   line-height: 1.15;
   margin: 0 0 1.75rem;
@@ -433,6 +440,7 @@ body {
 }
 
 .side-card h2 {
+  font-family: var(--font-display);
   margin: 0 0 0.5rem;
   font-size: 0.9rem;
   text-transform: uppercase;

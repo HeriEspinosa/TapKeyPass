@@ -73,7 +73,7 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 | `EncryptedVaultBackupSchema` | `packages/shared-types/src/core/credential.ts` | Archivo `.tkpv` cifrado con Argon2id + AEAD. |
 | `PairingQrPayloadSchema` | `packages/shared-types/src/protocol/pairing.ts` | Contrato estricto del código QR efímero con TTL máximo de 120 s. |
 | `EncryptedFrameSchema` | `packages/shared-types/src/protocol/messages.ts` | Envoltorio cifrado opaco que atraviesa el relay. |
-| `DecryptedChannelMessageSchema` | `packages/shared-types/src/protocol/messages.ts` | Unión discriminada de comandos internos (`ready_for_credential`, `credential_inject`, `injection_ack`, `vault_sync_snapshot`, etc.). |
+| `DecryptedChannelMessageSchema` | `packages/shared-types/src/protocol/messages.ts` | Unión discriminada de comandos internos (`ready_for_credential`, `credential_inject`, `injection_ack`, `ping`, etc.; la bóveda nunca viaja por este canal, ver ADR-004). |
 
 ---
 
@@ -120,6 +120,36 @@ Ante una regresión en producción:
 1. Revertir el tag de la imagen `tapkeypass-relay` al SHA previo verificado en el registry.
 2. Reiniciar el servicio con `docker compose --profile tls up -d --no-build`.
 3. Verificar `/health` con `status: "ok"` y `zeroKnowledge: true`.
+
+---
+
+## 6. Sistema de Diseño y Tokens DTCG (ADR-005)
+
+**Contexto.** La extensión y el móvil tenían paletas copiadas a mano en cada app (y clases sueltas de Tailwind como `text-teal-300`), sin modo claro y sin forma de comprobar el contraste. La marca elegida (Dirección B · «Llave») necesitaba una fuente única.
+
+**Decisión.** Crear `packages/design-tokens` con:
+1. **Fuente DTCG** en `tokens/` (paleta privada + tokens semánticos por esquema + fundamentos). Los componentes solo conocen nombres semánticos (`surface`, `brand`, `onBrand`, `dangerInk`…), nunca la paleta.
+2. **Contrato cerrado**: `token-names.ts` enumera cada nombre y el esquema Zod es estricto; un token faltante o sobrante rompe el build.
+3. **Auditoría WCAG AA en el build**: 48 combinaciones por esquema (texto 4.5:1, indicadores y foco 3:1). Si una falla, no se genera nada.
+4. **Codegen versionado**: `src/generated/theme.ts` se versiona en git y una prueba verifica que coincide con la fuente DTCG (evita olvidos al regenerar).
+5. **Sin dependencias nuevas**: el lector DTCG y los emisores son propios (unas 700 líneas con comentarios); Style Dictionary o Terrazzo habrían añadido una cadena de dependencias para un caso pequeño.
+
+**Convención de sufijos.** Sin sufijo = relleno o indicador; `Soft` = fondo tintado; `Ink` = texto del mismo matiz; `on*` = texto sobre el relleno.
+
+**Consecuencias.**
+- Cambiar la marca es editar JSON y ejecutar `pnpm build`; la extensión, el móvil y los resaltados en la página cambian a la vez.
+- El deck (`docs/presentacion/player.css`) es estático y copia los valores con un comentario de sincronización.
+- **Tipografías pendientes:** Space Grotesk, IBM Plex Sans e IBM Plex Mono (SIL OFL) se declaran en los tokens con caída a la fuente del sistema. Empaquetarlas requiere aprobar `@fontsource/*` (extensión) y `@expo-google-fonts/*` + `expo-font` (móvil).
+
+| Grupo | Tokens |
+|---|---|
+| `color.{light,dark}` | 29 colores semánticos por esquema |
+| `font` | `display`, `body`, `mono` |
+| `fontSize` | 11, 13, 15, 17, 20, 24, 32 px |
+| `space` | 4, 8, 12, 16, 24, 32 px |
+| `radius` | 6, 10, 12, 16, 9999 px |
+| `duration` / `easing` | 120/200/320 ms · `standard`, `emphasized` |
+| `touchTarget.min` | 44 px |
 
 ---
 

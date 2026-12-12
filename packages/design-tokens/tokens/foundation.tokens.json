@@ -1,0 +1,57 @@
+{
+  "$description": "Fundamentos no cromáticos: tipografía, espaciado (base 4), radios y movimiento.",
+  "font": {
+    "$type": "fontFamily",
+    "display": { "$value": ["Space Grotesk", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"], "$description": "Titulares y marca." },
+    "body": { "$value": ["IBM Plex Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"], "$description": "Texto e interfaz." },
+    "mono": { "$value": ["IBM Plex Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"], "$description": "Códigos de seguridad, huellas y TOTP." }
+  },
+  "fontWeight": {
+    "$type": "fontWeight",
+    "regular": { "$value": 400 },
+    "semibold": { "$value": 600 },
+    "bold": { "$value": 700 }
+  },
+  "fontSize": {
+    "$type": "dimension",
+    "xs": { "$value": { "value": 11, "unit": "px" } },
+    "sm": { "$value": { "value": 13, "unit": "px" } },
+    "md": { "$value": { "value": 15, "unit": "px" } },
+    "lg": { "$value": { "value": 17, "unit": "px" } },
+    "xl": { "$value": { "value": 20, "unit": "px" } },
+    "xxl": { "$value": { "value": 24, "unit": "px" } },
+    "display": { "$value": { "value": 32, "unit": "px" } }
+  },
+  "space": {
+    "$type": "dimension",
+    "xs": { "$value": { "value": 4, "unit": "px" } },
+    "sm": { "$value": { "value": 8, "unit": "px" } },
+    "md": { "$value": { "value": 12, "unit": "px" } },
+    "lg": { "$value": { "value": 16, "unit": "px" } },
+    "xl": { "$value": { "value": 24, "unit": "px" } },
+    "xxl": { "$value": { "value": 32, "unit": "px" } }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": { "$value": { "value": 6, "unit": "px" } },
+    "md": { "$value": { "value": 10, "unit": "px" } },
+    "lg": { "$value": { "value": 12, "unit": "px" } },
+    "xl": { "$value": { "value": 16, "unit": "px" } },
+    "full": { "$value": { "value": 9999, "unit": "px" } }
+  },
+  "duration": {
+    "$type": "duration",
+    "fast": { "$value": { "value": 120, "unit": "ms" } },
+    "base": { "$value": { "value": 200, "unit": "ms" } },
+    "slow": { "$value": { "value": 320, "unit": "ms" } }
+  },
+  "easing": {
+    "$type": "cubicBezier",
+    "standard": { "$value": [0.2, 0, 0, 1] },
+    "emphasized": { "$value": [0.3, 0, 0, 1] }
+  },
+  "touchTarget": {
+    "$type": "dimension",
+    "min": { "$value": { "value": 44, "unit": "px" }, "$description": "Tamaño táctil mínimo WCAG 2.2 (2.5.8 AA recomienda 24; la marca exige 44)." }
+  }
+}

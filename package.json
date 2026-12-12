@@ -17,6 +17,7 @@
     "test": "turbo run test",
     "test:e2e": "playwright test",
     "sandbox": "node tools/sandbox/server.mjs",
+    "brand:assets": "node tools/brand/render-brand-assets.mjs",
     "dev:relay": "pnpm --filter @tapkeypass/relay-server dev",
     "dev:extension": "pnpm --filter @tapkeypass/extension dev",
     "dev:mobile": "pnpm --filter @tapkeypass/mobile start",

@@ -7,7 +7,8 @@ import type { CredentialEntry } from '@tapkeypass/shared-types';
 import { Send, Star } from 'lucide-react-native';
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MOBILE_TOKENS } from '../../common/tokens.js';
+import { useAppTheme, useThemedStyles } from '../../common/hooks/use-app-theme.js';
+import { type MobileTheme } from '../../common/tokens.js';
 import { ServiceLogo } from '../atoms/ServiceLogo.js';
 
 interface CredentialRowProps {
@@ -30,6 +31,8 @@ export const CredentialRow: React.FC<CredentialRowProps> = React.memo(
     onOpenDetail,
     onSendToBrowser,
   }) => {
+    const theme = useAppTheme();
+    const styles = useThemedStyles(createStyles);
     const handleDetail = useCallback(() => onOpenDetail(entry), [entry, onOpenDetail]);
     const handleSend = useCallback(() => onSendToBrowser(entry), [entry, onSendToBrowser]);
 
@@ -53,7 +56,7 @@ export const CredentialRow: React.FC<CredentialRowProps> = React.memo(
               {entry.serviceName}
             </Text>
             {entry.favorite ? (
-              <Star size={14} color="#FBBF24" fill="#FBBF24" />
+              <Star size={14} color={theme.colors.warning} fill={theme.colors.warning} />
             ) : null}
           </View>
 
@@ -80,7 +83,7 @@ export const CredentialRow: React.FC<CredentialRowProps> = React.memo(
             onPress={handleSend}
             style={({ pressed }) => [styles.sendButton, pressed && styles.cardPressed]}
           >
-            <Send size={18} color="#FFFFFF" />
+            <Send size={18} color={theme.colors.onBrand} />
           </Pressable>
         ) : null}
       </Pressable>
@@ -90,21 +93,22 @@ export const CredentialRow: React.FC<CredentialRowProps> = React.memo(
 
 CredentialRow.displayName = 'CredentialRow';
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MobileTheme) =>
+  StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: MOBILE_TOKENS.spacing.md,
-    backgroundColor: MOBILE_TOKENS.colors.panel,
-    borderColor: MOBILE_TOKENS.colors.border,
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.panel,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.lg,
-    padding: MOBILE_TOKENS.spacing.md,
-    marginBottom: MOBILE_TOKENS.spacing.sm,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   cardMatched: {
-    borderColor: MOBILE_TOKENS.colors.brand,
-    backgroundColor: MOBILE_TOKENS.colors.panelElevated,
+    borderColor: theme.colors.brand,
+    backgroundColor: theme.colors.panelElevated,
   },
   cardPressed: {
     opacity: 0.85,
@@ -119,13 +123,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   serviceName: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 16,
     fontWeight: '700',
     flexShrink: 1,
   },
   username: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 13,
   },
   metaRow: {
@@ -135,26 +139,26 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   domain: {
-    color: '#64748B',
+    color: theme.colors.muted,
     fontSize: 12,
     flexShrink: 1,
   },
   matchPill: {
-    backgroundColor: MOBILE_TOKENS.colors.brandSoft,
+    backgroundColor: theme.colors.brandSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: MOBILE_TOKENS.radius.full,
+    borderRadius: theme.radius.full,
   },
   matchPillText: {
-    color: '#5EEAD4',
+    color: theme.colors.brandInk,
     fontSize: 11,
     fontWeight: '700',
   },
   sendButton: {
     width: 44,
     height: 44,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    backgroundColor: MOBILE_TOKENS.colors.brand,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },

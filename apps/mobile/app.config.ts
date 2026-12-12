@@ -16,8 +16,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     version: '1.0.0',
     scheme: 'tapkeypass',
     orientation: 'portrait',
-    userInterfaceStyle: 'dark',
-    backgroundColor: '#0B1120',
+    // Claro u oscuro según el sistema; los colores llegan de @tapkeypass/design-tokens.
+    userInterfaceStyle: 'automatic',
+    // Pino (#0E1F1B) = THEME.color.dark.surface: fondo nocturno de la marca mientras carga la app.
+    backgroundColor: '#0E1F1B',
     icon: './assets/icon.png',
     ios: {
       supportsTablet: false,
@@ -33,7 +35,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       package: `dev.tapkeypass.mobile${suffix.replace(/-/g, '')}`,
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
-        backgroundColor: '#0B1120',
+        backgroundColor: '#0E1F1B',
       },
       permissions: ['CAMERA', 'USE_BIOMETRIC', 'USE_FINGERPRINT'],
     },

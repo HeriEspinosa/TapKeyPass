@@ -14,12 +14,15 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
 import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
-import { MOBILE_TOKENS } from '../../src/common/tokens.js';
+import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
+import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { CredentialRow } from '../../src/components/molecules/CredentialRow.js';
 
 export default function VaultHomeScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const theme = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const noticeText = useNoticeText();
   const unlocked = useMobileAppStore((s) => s.unlocked);
   const entries = useMobileAppStore((s) => s.entries);
@@ -123,7 +126,7 @@ export default function VaultHomeScreen(): React.ReactElement {
     return (
       <SafeAreaView style={styles.lockContainer}>
         <View style={styles.lockBadge}>
-          <Lock size={42} color="#5EEAD4" />
+          <Lock size={42} color={theme.colors.brandInk} />
         </View>
         <Text style={styles.lockTitle}>{t('unlock.title')}</Text>
         <Text style={styles.lockSubtitle}>{t('unlock.subtitle')}</Text>
@@ -143,7 +146,7 @@ export default function VaultHomeScreen(): React.ReactElement {
     <SafeAreaView style={styles.screen} edges={['left', 'right']}>
       {readyTab ? (
         <View style={styles.readyBanner}>
-          <ShieldCheck size={20} color="#5EEAD4" />
+          <ShieldCheck size={20} color={theme.colors.brandInk} />
           <View style={styles.readyBannerText}>
             <Text style={styles.readyTitle}>
               {t('vault.readyBannerTitle')}: {readyTab.tabHostname}
@@ -160,12 +163,12 @@ export default function VaultHomeScreen(): React.ReactElement {
       ) : null}
 
       <View style={styles.searchBox}>
-        <Search size={18} color={MOBILE_TOKENS.colors.muted} />
+        <Search size={18} color={theme.colors.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder={t('vault.searchPlaceholder')}
-          placeholderTextColor={MOBILE_TOKENS.colors.muted}
+          placeholderTextColor={theme.colors.muted}
           style={styles.searchInput}
           autoCapitalize="none"
           autoCorrect={false}
@@ -198,53 +201,54 @@ export default function VaultHomeScreen(): React.ReactElement {
         onPress={() => router.push('/credential/new')}
         style={styles.fab}
       >
-        <Plus size={26} color="#FFFFFF" />
+        <Plus size={26} color={theme.colors.onBrand} />
       </Pressable>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MobileTheme) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: MOBILE_TOKENS.colors.surface,
-    paddingHorizontal: MOBILE_TOKENS.spacing.lg,
-    paddingTop: MOBILE_TOKENS.spacing.md,
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
   },
   lockContainer: {
     flex: 1,
-    backgroundColor: MOBILE_TOKENS.colors.surface,
+    backgroundColor: theme.colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: MOBILE_TOKENS.spacing.xl,
-    gap: MOBILE_TOKENS.spacing.md,
+    padding: theme.spacing.xl,
+    gap: theme.spacing.md,
   },
   lockBadge: {
     width: 86,
     height: 86,
     borderRadius: 28,
-    backgroundColor: MOBILE_TOKENS.colors.brandSoft,
+    backgroundColor: theme.colors.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   lockTitle: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 22,
     fontWeight: '800',
     textAlign: 'center',
   },
   lockSubtitle: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
   },
   lockActions: {
     width: '100%',
-    marginTop: MOBILE_TOKENS.spacing.md,
+    marginTop: theme.spacing.md,
   },
   lockNotice: {
-    color: '#FCD34D',
+    color: theme.colors.warningInk,
     fontSize: 13,
     textAlign: 'center',
   },
@@ -252,52 +256,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: MOBILE_TOKENS.colors.brandSoft,
-    borderColor: MOBILE_TOKENS.colors.brand,
+    backgroundColor: theme.colors.brandSoft,
+    borderColor: theme.colors.brand,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    padding: MOBILE_TOKENS.spacing.md,
-    marginBottom: MOBILE_TOKENS.spacing.sm,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   readyBannerText: {
     flex: 1,
   },
   readyTitle: {
-    color: '#CCFBF1',
+    color: theme.colors.ink,
     fontSize: 14,
     fontWeight: '700',
   },
   readySubtitle: {
-    color: '#99F6E4',
+    color: theme.colors.brandInk,
     fontSize: 12,
   },
   toastBanner: {
-    backgroundColor: MOBILE_TOKENS.colors.panelElevated,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.panelElevated,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    padding: MOBILE_TOKENS.spacing.sm,
-    marginBottom: MOBILE_TOKENS.spacing.sm,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
   },
   toastText: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 12,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: MOBILE_TOKENS.colors.panel,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.panel,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    paddingHorizontal: MOBILE_TOKENS.spacing.md,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
     height: 46,
-    marginBottom: MOBILE_TOKENS.spacing.md,
+    marginBottom: theme.spacing.md,
   },
   searchInput: {
     flex: 1,
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 15,
   },
   listWrapper: {
@@ -309,16 +313,16 @@ const styles = StyleSheet.create({
   emptyBox: {
     marginTop: 48,
     alignItems: 'center',
-    gap: MOBILE_TOKENS.spacing.md,
-    paddingHorizontal: MOBILE_TOKENS.spacing.lg,
+    gap: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
   },
   emptyTitle: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 18,
     fontWeight: '700',
   },
   emptySubtitle: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 14,
     textAlign: 'center',
   },
@@ -329,7 +333,7 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: MOBILE_TOKENS.colors.brand,
+    backgroundColor: theme.colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,

@@ -12,7 +12,6 @@ import {
   Globe,
   KeyRound,
   QrCode,
-  Shield,
   Smartphone,
   Unlink,
 } from 'lucide-react';
@@ -22,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { usePopupStore } from '../../common/popup-store.js';
 import type { ExtensionPublicState } from '../../core/internal-messages.js';
 import { ActionButton } from '../atoms/ActionButton.js';
+import { BrandMark } from '../atoms/BrandMark.js';
 import { StatusBadge } from '../atoms/StatusBadge.js';
 import { PhishingWarningCard } from '../molecules/PhishingWarningCard.js';
 import { QrPairingCard } from '../molecules/QrPairingCard.js';
@@ -91,11 +91,11 @@ export const ExtensionPopup: React.FC = () => {
     <div className="flex min-h-[480px] flex-col gap-4 bg-surface p-4 text-ink">
       <header className="flex items-center justify-between border-b border-line pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand/20 text-teal-300 ring-1 ring-teal-500/40">
-            <Shield className="h-5 w-5" aria-hidden="true" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-panel ring-1 ring-line">
+            <BrandMark className="h-7 w-7" />
           </div>
           <div>
-            <h1 className="text-base font-bold tracking-tight">{t('appTitle')}</h1>
+            <h1 className="font-display text-base font-bold tracking-tight">{t('appTitle')}</h1>
             <p className="text-[11px] text-muted">{t('subtitle', { suite: suiteName })}</p>
           </div>
         </div>
@@ -105,7 +105,7 @@ export const ExtensionPopup: React.FC = () => {
             type="button"
             onClick={toggleLanguage}
             aria-label="Cambiar idioma / Switch language"
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel px-2 py-1 text-xs font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-teal-400"
+            className="inline-flex items-center gap-1 rounded-lg border border-line bg-panel px-2 py-1 text-xs font-semibold text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
           >
             <Globe className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{i18n.language.toUpperCase()}</span>
@@ -118,7 +118,7 @@ export const ExtensionPopup: React.FC = () => {
           <StatusBadge status={status} label={t(`status.${status}`)} />
           {state?.pairedDeviceLabel ? (
             <div className="flex items-center gap-1.5 text-xs text-muted">
-              <Smartphone className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+              <Smartphone className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
               <span className="max-w-[140px] truncate font-medium text-ink">
                 {state.pairedDeviceLabel}
               </span>
@@ -153,7 +153,7 @@ export const ExtensionPopup: React.FC = () => {
           {state?.lastPreparedTab ? (
             <div className="mt-1 flex flex-col gap-2 rounded-xl bg-panel-elevated p-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-teal-300">{t('labels.activePage')}</span>
+                <span className="font-semibold text-brand-ink">{t('labels.activePage')}</span>
                 <span className="truncate font-mono text-[11px] text-ink">
                   {state.lastPreparedTab.hostname}
                 </span>
@@ -161,22 +161,22 @@ export const ExtensionPopup: React.FC = () => {
 
               <div className="flex flex-wrap gap-1.5">
                 {state.lastPreparedTab.fields.hasUsernameField ? (
-                  <span className="rounded-md bg-teal-500/20 px-2 py-0.5 text-[11px] font-medium text-teal-200">
+                  <span className="rounded-md bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-ink">
                     {t('labels.usernameField')}
                   </span>
                 ) : null}
                 {state.lastPreparedTab.fields.hasPasswordField ? (
-                  <span className="rounded-md bg-blue-500/20 px-2 py-0.5 text-[11px] font-medium text-blue-200">
+                  <span className="rounded-md bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info-ink">
                     {t('labels.passwordField')}
                   </span>
                 ) : null}
                 {state.lastPreparedTab.fields.isRegistrationForm ? (
-                  <span className="rounded-md bg-purple-500/20 px-2 py-0.5 text-[11px] font-medium text-purple-200">
+                  <span className="rounded-md bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success-ink">
                     {t('labels.registrationBadge')}
                   </span>
                 ) : null}
                 {state.lastPreparedTab.fields.shadowDomUsed ? (
-                  <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                  <span className="rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-ink">
                     {t('labels.shadowDomBadge')}
                   </span>
                 ) : null}
@@ -204,13 +204,13 @@ export const ExtensionPopup: React.FC = () => {
             onRegenerate={() => void startPairing(relayDraft.trim())}
           />
         ) : status === 'paired' ? (
-          <section className="flex flex-col gap-2.5 rounded-2xl border border-emerald-500/30 bg-panel p-3.5">
+          <section className="flex flex-col gap-2.5 rounded-2xl border border-success bg-panel p-3.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-emerald-300">
+              <span className="flex items-center gap-1.5 font-semibold text-success-ink">
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
                 <span>{t('labels.pairedWith')}</span>
               </span>
-              <span className={state?.peerOnline ? 'text-emerald-300' : 'text-amber-300'}>
+              <span className={state?.peerOnline ? 'text-success-ink' : 'text-warning-ink'}>
                 {state?.peerOnline ? t('labels.online') : t('labels.offline')}
               </span>
             </div>
@@ -251,7 +251,7 @@ export const ExtensionPopup: React.FC = () => {
               type="url"
               value={relayDraft}
               onChange={(e) => setRelayDraft(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-teal-400"
+              className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-focus"
             />
             <ActionButton type="submit" variant="ghost" disabled={busy}>
               {t('actions.saveRelay')}
@@ -260,7 +260,7 @@ export const ExtensionPopup: React.FC = () => {
         </form>
 
         {error ? (
-          <p role="alert" className="rounded-xl border border-red-500/40 bg-red-950/50 p-2.5 text-xs text-red-200">
+          <p role="alert" className="rounded-xl border border-danger bg-danger-soft p-2.5 text-xs text-danger-ink">
             {t(`errors.${error}`)}
           </p>
         ) : state?.lastEvent ? (

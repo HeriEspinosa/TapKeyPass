@@ -9,7 +9,8 @@ import { ShieldCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
-import { MOBILE_TOKENS } from '../../common/tokens.js';
+import { useAppTheme, useThemedStyles } from '../../common/hooks/use-app-theme.js';
+import { type MobileTheme } from '../../common/tokens.js';
 
 interface TotpCodeCardProps {
   readonly config: TotpConfig;
@@ -23,6 +24,8 @@ function formatCodeGroups(code: string): string {
 
 export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config }) => {
   const { t } = useTranslation();
+  const theme = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const [snapshot, setSnapshot] = useState(() => generateTotpToken(config));
 
   useEffect(() => {
@@ -47,7 +50,7 @@ export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config })
     >
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <ShieldCheck size={16} color="#5EEAD4" />
+          <ShieldCheck size={16} color={theme.colors.brandInk} />
           <Text style={styles.title}>{t('totp.title', { algorithm: config.algorithm })}</Text>
         </View>
         <Text style={[styles.timerText, urgent && styles.timerUrgent]}>
@@ -74,14 +77,15 @@ export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config })
 
 TotpCodeCard.displayName = 'TotpCodeCard';
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MobileTheme) =>
+  StyleSheet.create({
   card: {
-    backgroundColor: MOBILE_TOKENS.colors.panelElevated,
-    borderColor: MOBILE_TOKENS.colors.brand,
+    backgroundColor: theme.colors.panelElevated,
+    borderColor: theme.colors.brand,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.lg,
-    padding: MOBILE_TOKENS.spacing.lg,
-    gap: MOBILE_TOKENS.spacing.sm,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
   header: {
     flexDirection: 'row',
@@ -94,20 +98,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    color: '#99F6E4',
+    color: theme.colors.brandInk,
     fontSize: 12,
     fontWeight: '700',
   },
   timerText: {
-    color: '#5EEAD4',
+    color: theme.colors.brandInk,
     fontSize: 13,
     fontWeight: '800',
   },
   timerUrgent: {
-    color: '#FCA5A5',
+    color: theme.colors.dangerInk,
   },
   code: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 30,
     fontWeight: '800',
     letterSpacing: 4,
@@ -116,16 +120,16 @@ const styles = StyleSheet.create({
   },
   track: {
     height: 6,
-    borderRadius: MOBILE_TOKENS.radius.full,
-    backgroundColor: MOBILE_TOKENS.colors.surface,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
     overflow: 'hidden',
   },
   bar: {
     height: '100%',
-    backgroundColor: MOBILE_TOKENS.colors.brand,
-    borderRadius: MOBILE_TOKENS.radius.full,
+    backgroundColor: theme.colors.brand,
+    borderRadius: theme.radius.full,
   },
   barUrgent: {
-    backgroundColor: MOBILE_TOKENS.colors.danger,
+    backgroundColor: theme.colors.danger,
   },
 });

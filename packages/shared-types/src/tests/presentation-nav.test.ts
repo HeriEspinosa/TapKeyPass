@@ -116,7 +116,7 @@ describe('Demo Guiada — Lógica pura de navegación UMD (nav.js)', () => {
   it('estima duración hablada positiva y proporcional al texto', () => {
     const shortMs = nav.estimateSpeechMs('Hola');
     const longMs = nav.estimateSpeechMs(
-      'TapKeyPass utiliza criptografía híbrida post-cuántica con ML-KEM-768 y X25519 para proteger cada sesión.',
+      'TapKeyPass utiliza criptografía híbrida post-cuántica con ML-KEM-1024 y X25519 para proteger cada sesión.',
     );
     expect(shortMs).toBeGreaterThanOrEqual(1500);
     expect(longMs).toBeGreaterThan(shortMs);

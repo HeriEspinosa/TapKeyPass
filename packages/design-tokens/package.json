@@ -1,0 +1,29 @@
+{
+  "name": "@tapkeypass/design-tokens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Ing. Heri Espinosa",
+  "description": "Tokens de diseño DTCG de la marca TapKeyPass (Dirección B · Llave): fuente única para la extensión (CSS/Tailwind), la web (CSS/MUI) y el móvil (TypeScript), con auditoría de contraste WCAG AA.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./tokens.css": {
+      "style": "./dist/tokens.css",
+      "default": "./dist/tokens.css"
+    }
+  },
+  "scripts": {
+    "generate": "tsc -p tsconfig.json && node dist/cli/generate.js",
+    "build": "pnpm run generate && tsc -p tsconfig.json && node dist/cli/emit-css.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

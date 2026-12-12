@@ -13,12 +13,15 @@ import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
 import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
-import { MOBILE_TOKENS } from '../../src/common/tokens.js';
+import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
+import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { noticeFromError } from '../../src/core/notices.js';
 
 export default function SyncAndBackupScreen(): React.ReactElement {
   const { t, i18n } = useTranslation();
+  const theme = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const noticeText = useNoticeText();
   const [passphrase, setPassphrase] = useState<string>('');
   const [working, setWorking] = useState<boolean>(false);
@@ -105,7 +108,7 @@ export default function SyncAndBackupScreen(): React.ReactElement {
             value={passphrase}
             onChangeText={setPassphrase}
             placeholder={t('sync.passphrasePlaceholder')}
-            placeholderTextColor={MOBILE_TOKENS.colors.muted}
+            placeholderTextColor={theme.colors.muted}
             secureTextEntry
             autoCapitalize="none"
             style={styles.input}
@@ -147,53 +150,54 @@ export default function SyncAndBackupScreen(): React.ReactElement {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MobileTheme) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: MOBILE_TOKENS.colors.surface,
+    backgroundColor: theme.colors.surface,
   },
   scrollContent: {
-    padding: MOBILE_TOKENS.spacing.lg,
-    gap: MOBILE_TOKENS.spacing.md,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
     paddingBottom: 40,
   },
   heading: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 20,
     fontWeight: '800',
   },
   card: {
-    backgroundColor: MOBILE_TOKENS.colors.panel,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.panel,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.lg,
-    padding: MOBILE_TOKENS.spacing.lg,
-    gap: MOBILE_TOKENS.spacing.md,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
   },
   cardTitle: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 15,
     fontWeight: '700',
   },
   metaText: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 13,
   },
   input: {
-    backgroundColor: MOBILE_TOKENS.colors.surface,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    color: MOBILE_TOKENS.colors.ink,
-    paddingHorizontal: MOBILE_TOKENS.spacing.md,
+    borderRadius: theme.radius.md,
+    color: theme.colors.ink,
+    paddingHorizontal: theme.spacing.md,
     height: 46,
     fontSize: 14,
   },
   buttonStack: {
-    gap: MOBILE_TOKENS.spacing.sm,
+    gap: theme.spacing.sm,
   },
   footer: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 11,
     textAlign: 'center',
     marginTop: 8,

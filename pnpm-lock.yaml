@@ -196,6 +196,9 @@ importers:
 
   apps/extension:
     dependencies:
+      '@tapkeypass/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       '@tapkeypass/shared-crypto':
         specifier: workspace:*
         version: link:../../packages/shared-crypto
@@ -260,6 +263,9 @@ importers:
       '@shopify/flash-list':
         specifier: 2.3.3
         version: 2.3.3(@babel/runtime@7.29.17)(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
+      '@tapkeypass/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       '@tapkeypass/shared-crypto':
         specifier: workspace:*
         version: link:../../packages/shared-crypto
@@ -376,6 +382,12 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  packages/design-tokens:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/shared-crypto:
     dependencies:

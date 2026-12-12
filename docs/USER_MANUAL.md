@@ -43,6 +43,11 @@ TapKeyPass te permite guardar las credenciales de todos tus servicios web (como 
    ```
 2. Escanea el código QR de Expo con tu dispositivo (o presiona `a` para emulador Android / `i` para simulador iOS).
 
+### 2.4. Apariencia: modo claro u oscuro
+TapKeyPass sigue la apariencia de tu sistema. Si tu computadora o tu teléfono están en modo oscuro, verás el fondo verde pino con el acento lima; en modo claro, el fondo niebla con el acento verde bosque. No hay que configurar nada: cambia la apariencia del sistema y la extensión y la app se adaptan solas. Ambos modos cumplen el contraste WCAG AA.
+
+El icono de TapKeyPass es un **teléfono con dientes de llave** y un punto lima: búscalo en la barra de extensiones del navegador (fíjalo con el icono de la pieza de rompecabezas) y en la pantalla de inicio del teléfono.
+
 ---
 
 ## 3. Uso Diario — Flujo Completo

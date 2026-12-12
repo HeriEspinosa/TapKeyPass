@@ -1,0 +1,184 @@
+{
+  "$description": "Tokens semánticos por esquema de color. Los componentes consumen SOLO estos nombres; cada par texto/fondo se audita contra WCAG AA en el build.",
+  "color": {
+    "$type": "color",
+    "dark": {
+      "surface": {
+        "$value": "{palette.pino-950}"
+      },
+      "panel": {
+        "$value": "{palette.pino-900}"
+      },
+      "panelElevated": {
+        "$value": "{palette.pino-850}"
+      },
+      "border": {
+        "$value": "{palette.pino-800}"
+      },
+      "ink": {
+        "$value": "{palette.menta-50}"
+      },
+      "muted": {
+        "$value": "{palette.salvia-300}"
+      },
+      "brand": {
+        "$value": "{palette.lima-400}"
+      },
+      "brandHover": {
+        "$value": "{palette.lima-500}"
+      },
+      "onBrand": {
+        "$value": "{palette.pino-950}"
+      },
+      "brandSoft": {
+        "$value": "{palette.lima-900}"
+      },
+      "brandInk": {
+        "$value": "{palette.lima-400}"
+      },
+      "signal": {
+        "$value": "{palette.lima-400}"
+      },
+      "info": {
+        "$value": "{palette.cielo-400}"
+      },
+      "infoSoft": {
+        "$value": "{palette.cielo-900}"
+      },
+      "infoInk": {
+        "$value": "{palette.cielo-300}"
+      },
+      "success": {
+        "$value": "{palette.brote-400}"
+      },
+      "successSoft": {
+        "$value": "{palette.brote-900}"
+      },
+      "successInk": {
+        "$value": "{palette.brote-300}"
+      },
+      "warning": {
+        "$value": "{palette.miel-400}"
+      },
+      "warningSoft": {
+        "$value": "{palette.miel-900}"
+      },
+      "warningInk": {
+        "$value": "{palette.miel-300}"
+      },
+      "danger": {
+        "$value": "{palette.brasa-400}"
+      },
+      "dangerHover": {
+        "$value": "{palette.brasa-350}"
+      },
+      "onDanger": {
+        "$value": "{palette.pino-950}"
+      },
+      "dangerSoft": {
+        "$value": "{palette.brasa-900}"
+      },
+      "dangerInk": {
+        "$value": "{palette.brasa-300}"
+      },
+      "focus": {
+        "$value": "{palette.lima-400}"
+      },
+      "qrInk": {
+        "$value": "{palette.pino-950}"
+      },
+      "qrPaper": {
+        "$value": "{palette.blanco}"
+      }
+    },
+    "light": {
+      "surface": {
+        "$value": "{palette.niebla-50}"
+      },
+      "panel": {
+        "$value": "{palette.blanco}"
+      },
+      "panelElevated": {
+        "$value": "{palette.niebla-100}"
+      },
+      "border": {
+        "$value": "{palette.niebla-300}"
+      },
+      "ink": {
+        "$value": "{palette.pino-950}"
+      },
+      "muted": {
+        "$value": "{palette.musgo-600}"
+      },
+      "brand": {
+        "$value": "{palette.bosque-600}"
+      },
+      "brandHover": {
+        "$value": "{palette.bosque-700}"
+      },
+      "onBrand": {
+        "$value": "{palette.blanco}"
+      },
+      "brandSoft": {
+        "$value": "{palette.lima-100}"
+      },
+      "brandInk": {
+        "$value": "{palette.bosque-600}"
+      },
+      "signal": {
+        "$value": "{palette.lima-400}"
+      },
+      "info": {
+        "$value": "{palette.cielo-600}"
+      },
+      "infoSoft": {
+        "$value": "{palette.cielo-100}"
+      },
+      "infoInk": {
+        "$value": "{palette.cielo-700}"
+      },
+      "success": {
+        "$value": "{palette.brote-600}"
+      },
+      "successSoft": {
+        "$value": "{palette.brote-100}"
+      },
+      "successInk": {
+        "$value": "{palette.brote-700}"
+      },
+      "warning": {
+        "$value": "{palette.miel-600}"
+      },
+      "warningSoft": {
+        "$value": "{palette.miel-100}"
+      },
+      "warningInk": {
+        "$value": "{palette.miel-800}"
+      },
+      "danger": {
+        "$value": "{palette.brasa-600}"
+      },
+      "dangerHover": {
+        "$value": "{palette.brasa-700}"
+      },
+      "onDanger": {
+        "$value": "{palette.blanco}"
+      },
+      "dangerSoft": {
+        "$value": "{palette.brasa-100}"
+      },
+      "dangerInk": {
+        "$value": "{palette.brasa-700}"
+      },
+      "focus": {
+        "$value": "{palette.bosque-600}"
+      },
+      "qrInk": {
+        "$value": "{palette.pino-950}"
+      },
+      "qrPaper": {
+        "$value": "{palette.blanco}"
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@
  *    la cadena completa de eventos nativos (`focus`, `input`, `change`, `keyup`, `blur`).
  */
 
+import { THEME } from '@tapkeypass/design-tokens';
 import {
   SECURITY_LIMITS,
   evaluateDomainMatch,
@@ -27,6 +28,20 @@ interface ReactTrackedInput extends HTMLInputElement {
 }
 
 const OVERLAY_HOST_ID = 'tapkeypass-highlight-overlay-host';
+
+/**
+ * Colores de los resaltados dentro de la página visitada. Se toman del esquema claro de la
+ * marca porque deben leerse igual sobre cualquier sitio, sin depender del tema del sistema.
+ * Todos superan 4.5:1 con texto blanco (`onBrand`), verificado en las pruebas de tokens.
+ */
+const PAGE_HIGHLIGHT = {
+  username: THEME.color.light.brand,
+  password: THEME.color.light.infoInk,
+  confirmPassword: THEME.color.light.warningInk,
+  text: THEME.color.light.onBrand,
+  shadow: THEME.color.light.ink,
+  fontFamily: THEME.font.body.map((family) => (family.includes(' ') ? `"${family}"` : family)).join(', '),
+} as const;
 const HIGHLIGHT_ATTR = 'data-tapkeypass-highlighted';
 
 let autoClearTimer: ReturnType<typeof setTimeout> | null = null;
@@ -79,14 +94,14 @@ function renderHighlightBadges(
   styleEl.textContent = `
     .tkp-badge {
       position: fixed;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: ${PAGE_HIGHLIGHT.fontFamily};
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.02em;
-      color: #ffffff;
+      color: ${PAGE_HIGHLIGHT.text};
       padding: 3px 8px;
       border-radius: 9999px;
-      box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35);
+      box-shadow: 0 4px 12px color-mix(in srgb, ${PAGE_HIGHLIGHT.shadow} 35%, transparent);
       pointer-events: none;
       white-space: nowrap;
       line-height: 1.2;
@@ -124,21 +139,21 @@ export function highlightDetectedFields(doc: Document = document): {
     targets.push({
       element: detected.usernameInput,
       label: 'TapKeyPass · Usuario / Correo',
-      accent: '#0D9488',
+      accent: PAGE_HIGHLIGHT.username,
     });
   }
   if (detected.passwordInput) {
     targets.push({
       element: detected.passwordInput,
       label: 'TapKeyPass · Contraseña',
-      accent: '#2563EB',
+      accent: PAGE_HIGHLIGHT.password,
     });
   }
   if (detected.confirmPasswordInput && detected.summary.isRegistrationForm) {
     targets.push({
       element: detected.confirmPasswordInput,
       label: 'TapKeyPass · Confirmar contraseña',
-      accent: '#7C3AED',
+      accent: PAGE_HIGHLIGHT.confirmPassword,
     });
   }
 

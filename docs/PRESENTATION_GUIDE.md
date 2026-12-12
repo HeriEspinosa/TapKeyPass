@@ -28,7 +28,7 @@
 | :---: | :--- | :--- | :--- | :---: |
 | `00` | Apertura | TapKeyPass en una mirada | *(Sin flujo — apertura directa)* | 3 min |
 | `01` | App Móvil | Bóveda móvil, catálogo de servicios y 2FA TOTP | Seguridad en el dispositivo y emparejamiento post-cuántico | 4 min |
-| `02` | Criptografía PQ-E2EE | Emparejamiento QR híbrido ML-KEM-768 + X25519 | Seguridad en el dispositivo y emparejamiento post-cuántico *(cierra con preguntas)* | 5 min |
+| `02` | Criptografía PQ-E2EE | Emparejamiento QR híbrido ML-KEM-1024 + X25519 | Seguridad en el dispositivo y emparejamiento post-cuántico *(cierra con preguntas)* | 5 min |
 | `03` | Extensión MV3 | Detección visual DOM/Shadow DOM y llenado en un toque | Operación diaria en el navegador y defensa anti-phishing | 5 min |
 | `04` | Defensa en Profundidad | Anti-phishing, anti-replay y resiliencia MV3 | Operación diaria en el navegador y defensa anti-phishing *(cierra con preguntas)* | 4 min |
 | `05` | Operación y DevOps | Respaldos `.tkpv`, despliegue TLS 1.3 y CI/CD | Operación, respaldos y despliegue en producción *(cierra con preguntas)* | 4 min |

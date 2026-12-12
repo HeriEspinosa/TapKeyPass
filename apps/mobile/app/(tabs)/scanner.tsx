@@ -13,11 +13,14 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
 import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
-import { MOBILE_TOKENS } from '../../src/common/tokens.js';
+import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
+import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 
 export default function QrScannerScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const theme = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const noticeText = useNoticeText();
   const [permission, requestPermission] = useCameraPermissions();
   const [scannedLock, setScannedLock] = useState<boolean>(false);
@@ -94,7 +97,7 @@ export default function QrScannerScreen(): React.ReactElement {
       </View>
 
       <View style={styles.statusCard}>
-        <ShieldCheck size={18} color="#5EEAD4" />
+        <ShieldCheck size={18} color={theme.colors.brandInk} />
         <Text style={styles.statusText}>
           {t(`status.${syncState}`)}
           {syncNotice ? ` · ${noticeText(syncNotice)}` : ''}
@@ -106,7 +109,7 @@ export default function QrScannerScreen(): React.ReactElement {
           value={manualUri}
           onChangeText={setManualUri}
           placeholder={t('scanner.manualPlaceholder')}
-          placeholderTextColor={MOBILE_TOKENS.colors.muted}
+          placeholderTextColor={theme.colors.muted}
           autoCapitalize="none"
           autoCorrect={false}
           style={styles.input}
@@ -121,29 +124,30 @@ export default function QrScannerScreen(): React.ReactElement {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MobileTheme) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: MOBILE_TOKENS.colors.surface,
-    padding: MOBILE_TOKENS.spacing.lg,
-    gap: MOBILE_TOKENS.spacing.md,
+    backgroundColor: theme.colors.surface,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
   },
   title: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 20,
     fontWeight: '800',
   },
   subtitle: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 13,
   },
   cameraFrame: {
     height: 290,
-    borderRadius: MOBILE_TOKENS.radius.xl,
+    borderRadius: theme.radius.xl,
     overflow: 'hidden',
     borderWidth: 2,
-    borderColor: MOBILE_TOKENS.colors.brand,
-    backgroundColor: MOBILE_TOKENS.colors.panel,
+    borderColor: theme.colors.brand,
+    backgroundColor: theme.colors.panel,
   },
   camera: {
     flex: 1,
@@ -152,11 +156,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: MOBILE_TOKENS.spacing.lg,
-    gap: MOBILE_TOKENS.spacing.md,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
   },
   permissionText: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     textAlign: 'center',
     fontSize: 14,
   },
@@ -164,27 +168,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: MOBILE_TOKENS.colors.panel,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.panel,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    padding: MOBILE_TOKENS.spacing.md,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
   },
   statusText: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 12,
     flex: 1,
   },
   manualBox: {
-    gap: MOBILE_TOKENS.spacing.sm,
+    gap: theme.spacing.sm,
   },
   input: {
-    backgroundColor: MOBILE_TOKENS.colors.panel,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.panel,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    color: MOBILE_TOKENS.colors.ink,
-    paddingHorizontal: MOBILE_TOKENS.spacing.md,
+    borderRadius: theme.radius.md,
+    color: theme.colors.ink,
+    paddingHorizontal: theme.spacing.md,
     height: 46,
     fontSize: 13,
   },

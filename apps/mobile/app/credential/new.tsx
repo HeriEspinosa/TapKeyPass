@@ -13,7 +13,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
 import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
-import { MOBILE_TOKENS } from '../../src/common/tokens.js';
+import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
+import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { ServiceLogo } from '../../src/components/atoms/ServiceLogo.js';
 import { noticeFromError } from '../../src/core/notices.js';
@@ -21,6 +22,8 @@ import { generateStrongPassword } from '../../src/core/password-generator.js';
 
 export default function NewCredentialScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const theme = useAppTheme();
+  const styles = useThemedStyles(createStyles);
   const noticeText = useNoticeText();
   const params = useLocalSearchParams<{
     prefillTotp?: string;
@@ -172,7 +175,7 @@ export default function NewCredentialScreen(): React.ReactElement {
           value={totpInput}
           onChangeText={setTotpInput}
           placeholder={t('form.totpPlaceholder')}
-          placeholderTextColor={MOBILE_TOKENS.colors.muted}
+          placeholderTextColor={theme.colors.muted}
           autoCapitalize="none"
           autoCorrect={false}
           style={styles.input}
@@ -183,7 +186,7 @@ export default function NewCredentialScreen(): React.ReactElement {
           value={faviconUrl}
           onChangeText={setFaviconUrl}
           placeholder="https://example.com/favicon.ico"
-          placeholderTextColor={MOBILE_TOKENS.colors.muted}
+          placeholderTextColor={theme.colors.muted}
           autoCapitalize="none"
           style={styles.input}
         />
@@ -205,18 +208,19 @@ export default function NewCredentialScreen(): React.ReactElement {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MobileTheme) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: MOBILE_TOKENS.colors.surface,
+    backgroundColor: theme.colors.surface,
   },
   content: {
-    padding: MOBILE_TOKENS.spacing.lg,
-    gap: MOBILE_TOKENS.spacing.sm,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
     paddingBottom: 40,
   },
   label: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 12,
     fontWeight: '700',
     marginTop: 6,
@@ -230,26 +234,26 @@ const styles = StyleSheet.create({
     gap: 4,
     padding: 6,
     marginRight: 8,
-    borderRadius: MOBILE_TOKENS.radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: MOBILE_TOKENS.colors.border,
-    backgroundColor: MOBILE_TOKENS.colors.panel,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.panel,
   },
   presetItemSelected: {
-    borderColor: MOBILE_TOKENS.colors.brand,
-    backgroundColor: MOBILE_TOKENS.colors.panelElevated,
+    borderColor: theme.colors.brand,
+    backgroundColor: theme.colors.panelElevated,
   },
   presetText: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 11,
   },
   input: {
-    backgroundColor: MOBILE_TOKENS.colors.panel,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.panel,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.md,
-    color: MOBILE_TOKENS.colors.ink,
-    paddingHorizontal: MOBILE_TOKENS.spacing.md,
+    borderRadius: theme.radius.md,
+    color: theme.colors.ink,
+    paddingHorizontal: theme.spacing.md,
     minHeight: 46,
     fontSize: 15,
   },
@@ -264,11 +268,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   generateLink: {
-    color: '#5EEAD4',
+    color: theme.colors.brandInk,
     fontSize: 12,
     fontWeight: '700',
   },
   submitWrapper: {
-    marginTop: MOBILE_TOKENS.spacing.md,
+    marginTop: theme.spacing.md,
   },
 });

@@ -14,11 +14,11 @@ interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-brand text-white hover:bg-brand-hover border-transparent shadow-sm',
+    'bg-brand text-on-brand hover:bg-brand-hover border-transparent shadow-sm',
   secondary:
-    'bg-panel-elevated text-ink hover:bg-slate-700/80 border-line',
+    'bg-panel-elevated text-ink hover:bg-brand-soft border-line',
   danger:
-    'bg-danger text-white hover:bg-red-700 border-transparent',
+    'bg-danger text-on-danger hover:bg-danger-hover border-transparent',
   ghost:
     'bg-transparent text-muted hover:text-ink hover:bg-panel-elevated border-line',
 };
@@ -28,7 +28,7 @@ export const ActionButton: React.FC<ActionButtonProps> = React.memo(
     return (
       <button
         type="button"
-        className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-400 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
+        className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
         {...rest}
       >
         {children}

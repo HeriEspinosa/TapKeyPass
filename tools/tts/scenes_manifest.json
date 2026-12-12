@@ -17,7 +17,7 @@
     },
     {
       "id": "02_emparejamiento_pq",
-      "title": "Emparejamiento QR híbrido ML-KEM-768 y X25519",
+      "title": "Emparejamiento QR híbrido ML-KEM-1024 y X25519",
       "text": "Al vincular el navegador, la extensión genera un código QR compacto con vigencia de noventa segundos que incluye el resumen SHA dos cincuenta y seis de la clave pública Eme Ele Kem setecientos sesenta y ocho. El teléfono verifica ese compromiso en tiempo constante antes de completar el acuerdo híbrido, bloqueando cualquier ataque de intermediario."
     },
     {

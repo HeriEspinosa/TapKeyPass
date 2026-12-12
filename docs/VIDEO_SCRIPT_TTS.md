@@ -18,12 +18,14 @@
   - *XChaCha20-Poly1305*: «Equis Cha Cha veinte, Poli trece cero cinco».
   - *Argon2id*: «Argon dos i de».
   - *Zero-Knowledge*: «Cero conocimiento».
+  - *DTCG*: «De Te Ce Ge».
+  - *WCAG*: «Doble u Cag».
 
 ---
 
 ## Escena 1 — Introducción y Propuesta de Valor (0:00 – 0:40)
 
-**Acción en pantalla:** Mostrar el diagrama general de arquitectura en `docs/ARCHITECTURE.md` y el logo de TapKeyPass.
+**Acción en pantalla:** Mostrar el diagrama general de arquitectura en `docs/ARCHITECTURE.md` y el logotipo de TapKeyPass (`design-app/logo/logotipo.svg`): el teléfono con dientes de llave y el punto lima.
 
 **Guion para Qwen3-TTS:**
 > Hola. Bienvenidos a la presentación técnica de TapKeyPass, un sistema completo de gestión y sincronización instantánea de credenciales, diseñado bajo arquitectura limpia y cifrado híbrido post-cuántico de extremo a extremo.
@@ -101,3 +103,18 @@
 > Todas las capas cuentan con pruebas automatizadas verificando la criptografía post-cuántica, ataques de repetición, manipulación de claves, enrutamiento real por WebSockets e inyección segura en el DOM.
 >
 > Gracias por acompañarnos en esta demostración técnica de TapKeyPass, desarrollada por el Ingeniero Heri Espinosa.
+
+---
+
+## Escena 6 — Identidad de Marca «Llave» y Sistema de Diseño (4:30 – 5:10)
+
+**Acción en pantalla:** Mostrar `design-app/BRAND.md`, el isotipo ampliado, la ventana de la extensión cambiando entre modo claro y oscuro, y la salida de `pnpm --filter @tapkeypass/design-tokens build` con «noventa y seis de noventa y seis pares cumplen».
+
+**Guion para Qwen3-TTS:**
+> La identidad de TapKeyPass nace de una idea sencilla: tu teléfono es la llave.
+>
+> El isotipo es el contorno de un teléfono cuyo costado tiene los dientes de una llave. El punto lima es la pantalla que se enciende cuando apruebas un inicio de sesión.
+>
+> Todos los colores, tipografías y espacios viven en un solo paquete de tokens en formato De Te Ce Ge. De ahí salen las variables de la extensión y el tema de la aplicación móvil, en modo claro y en modo oscuro.
+>
+> Antes de generar nada, el build mide el contraste de noventa y seis combinaciones de texto y fondo. Si una sola no cumple el nivel doble A de Doble u Cag, el build se detiene. Así, la accesibilidad no depende de la memoria de nadie.

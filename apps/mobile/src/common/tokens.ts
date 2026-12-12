@@ -1,37 +1,45 @@
 /**
- * Design Tokens compartidos para TapKeyPass Mobile (coherentes con la extensión MV3 y WCAG AA).
+ * Tema de TapKeyPass Mobile (marca Dirección B · Llave).
  * Autor: Ing. Heri Espinosa
+ *
+ * Los valores llegan de @tapkeypass/design-tokens (fuente DTCG auditada contra WCAG AA),
+ * la misma fuente que alimenta la extensión y la web. Aquí solo se adaptan a React Native:
+ * un objeto por esquema de color, precalculado una vez para que los componentes memoizados
+ * reciban siempre la misma referencia mientras el esquema no cambie.
  */
 
-export const MOBILE_TOKENS = {
-  colors: {
-    surface: '#0B1120',
-    panel: '#111C33',
-    panelElevated: '#172542',
-    border: '#253659',
-    ink: '#F8FAFC',
-    muted: '#94A3B8',
-    brand: '#0D9488',
-    brandSoft: '#134E4A',
-    accent: '#2563EB',
-    danger: '#DC2626',
-    dangerSoft: '#450A0A',
-    warning: '#D97706',
-    success: '#059669',
-    successSoft: '#064E3B',
-  },
-  spacing: {
-    xs: 4,
-    sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 24,
-  },
-  radius: {
-    sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 22,
-    full: 999,
-  },
-} as const;
+import { THEME, type ColorScheme, type SemanticColors } from '@tapkeypass/design-tokens';
+
+export interface MobileTheme {
+  readonly scheme: ColorScheme;
+  readonly colors: SemanticColors;
+  readonly spacing: typeof THEME.space;
+  readonly radius: typeof THEME.radius;
+  readonly fontSize: typeof THEME.fontSize;
+  /** Tamaño táctil mínimo de la marca (WCAG 2.5.8). */
+  readonly touchTarget: number;
+}
+
+function createMobileTheme(scheme: ColorScheme): MobileTheme {
+  return Object.freeze({
+    scheme,
+    colors: THEME.color[scheme],
+    spacing: THEME.space,
+    radius: THEME.radius,
+    fontSize: THEME.fontSize,
+    touchTarget: THEME.touchTarget.min,
+  });
+}
+
+export const MOBILE_THEMES: Readonly<Record<ColorScheme, MobileTheme>> = Object.freeze({
+  light: createMobileTheme('light'),
+  dark: createMobileTheme('dark'),
+});
+
+/**
+ * Traduce el esquema que reporta el sistema al tema de la marca. La marca es nocturna:
+ * si el sistema no informa preferencia, se usa el modo oscuro.
+ */
+export function resolveMobileTheme(systemScheme: string | null | undefined): MobileTheme {
+  return systemScheme === 'light' ? MOBILE_THEMES.light : MOBILE_THEMES.dark;
+}

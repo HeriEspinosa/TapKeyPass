@@ -23,16 +23,16 @@ export const PhishingWarningCard: React.FC<PhishingWarningCardProps> = React.mem
       <section
         role="alertdialog"
         aria-labelledby="phishing-warning-title"
-        className="flex flex-col gap-3 rounded-2xl border border-red-500/60 bg-red-950/60 p-4"
+        className="flex flex-col gap-3 rounded-2xl border border-danger bg-danger-soft p-4"
       >
-        <div className="flex items-center gap-2 text-red-300">
+        <div className="flex items-center gap-2 text-danger-ink">
           <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
           <h2 id="phishing-warning-title" className="text-sm font-bold">
             {t('labels.phishingTitle')}
           </h2>
         </div>
 
-        <p className="text-xs leading-relaxed text-red-100">
+        <p className="text-xs leading-relaxed text-ink">
           {t('labels.phishingBody', {
             expected: alert.credentialDomain,
             active: alert.activeHostname,

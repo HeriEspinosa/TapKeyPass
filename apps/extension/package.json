@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@tapkeypass/design-tokens": "workspace:*",
     "@tapkeypass/shared-crypto": "workspace:*",
     "@tapkeypass/shared-types": "workspace:*",
     "i18next": "27.2.11",

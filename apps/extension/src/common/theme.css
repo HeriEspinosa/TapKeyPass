@@ -1,38 +1,49 @@
 /**
- * Tokens de diseño DTCG y utilidades Tailwind CSS v4 para TapKeyPass MV3.
+ * Tema de la extensión TapKeyPass MV3 — marca Dirección B · Llave.
  * Autor: Ing. Heri Espinosa
- * Garantiza contraste WCAG AA (>= 4.5:1), foco visible y cero estilos inline.
+ *
+ * Los valores NO viven aquí: llegan como variables `--tkp-*` desde @tapkeypass/design-tokens
+ * (fuente DTCG auditada contra WCAG AA). Este archivo solo los expone como utilidades
+ * de Tailwind v4 (`bg-panel`, `text-brand-ink`, `font-display`…). Modo claro u oscuro según
+ * `prefers-color-scheme` del sistema. Cero estilos inline.
  */
 @import "tailwindcss";
+@import "@tapkeypass/design-tokens/tokens.css";
 
-:root {
-  --tkp-surface: #0b1120;
-  --tkp-panel: #111c33;
-  --tkp-panel-elevated: #172542;
-  --tkp-border: #253659;
-  --tkp-ink: #f8fafc;
-  --tkp-ink-muted: #94a3b8;
-  --tkp-brand: #0d9488;
-  --tkp-brand-hover: #0f766e;
-  --tkp-accent: #2563eb;
-  --tkp-danger: #dc2626;
-  --tkp-warning: #d97706;
-  --tkp-success: #059669;
-}
+@theme inline {
+  --color-surface: var(--tkp-color-surface);
+  --color-panel: var(--tkp-color-panel);
+  --color-panel-elevated: var(--tkp-color-panel-elevated);
+  --color-line: var(--tkp-color-border);
+  --color-ink: var(--tkp-color-ink);
+  --color-muted: var(--tkp-color-muted);
+  --color-brand: var(--tkp-color-brand);
+  --color-brand-hover: var(--tkp-color-brand-hover);
+  --color-on-brand: var(--tkp-color-on-brand);
+  --color-brand-soft: var(--tkp-color-brand-soft);
+  --color-brand-ink: var(--tkp-color-brand-ink);
+  --color-signal: var(--tkp-color-signal);
+  --color-info: var(--tkp-color-info);
+  --color-info-soft: var(--tkp-color-info-soft);
+  --color-info-ink: var(--tkp-color-info-ink);
+  --color-success: var(--tkp-color-success);
+  --color-success-soft: var(--tkp-color-success-soft);
+  --color-success-ink: var(--tkp-color-success-ink);
+  --color-warning: var(--tkp-color-warning);
+  --color-warning-soft: var(--tkp-color-warning-soft);
+  --color-warning-ink: var(--tkp-color-warning-ink);
+  --color-danger: var(--tkp-color-danger);
+  --color-danger-hover: var(--tkp-color-danger-hover);
+  --color-on-danger: var(--tkp-color-on-danger);
+  --color-danger-soft: var(--tkp-color-danger-soft);
+  --color-danger-ink: var(--tkp-color-danger-ink);
+  --color-focus: var(--tkp-color-focus);
+  --color-qr-ink: var(--tkp-color-qr-ink);
+  --color-qr-paper: var(--tkp-color-qr-paper);
 
-@theme {
-  --color-surface: var(--tkp-surface);
-  --color-panel: var(--tkp-panel);
-  --color-panel-elevated: var(--tkp-panel-elevated);
-  --color-line: var(--tkp-border);
-  --color-ink: var(--tkp-ink);
-  --color-muted: var(--tkp-ink-muted);
-  --color-brand: var(--tkp-brand);
-  --color-brand-hover: var(--tkp-brand-hover);
-  --color-accent: var(--tkp-accent);
-  --color-danger: var(--tkp-danger);
-  --color-warning: var(--tkp-warning);
-  --color-success: var(--tkp-success);
+  --font-display: var(--tkp-font-display);
+  --font-sans: var(--tkp-font-body);
+  --font-mono: var(--tkp-font-mono);
 }
 
 html,
@@ -41,7 +52,17 @@ body {
   min-height: 480px;
   margin: 0;
   padding: 0;
-  background-color: var(--tkp-surface);
-  color: var(--tkp-ink);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--tkp-color-surface);
+  color: var(--tkp-color-ink);
+  font-family: var(--tkp-font-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -28,7 +28,7 @@
               say: 'TapKeyPass traslada el almacenamiento de credenciales al teléfono móvil, custodiando la clave maestra en Keychain de iOS o Keystore de Android y exigiendo biometría antes de cada desbloqueo o envío.',
             },
             {
-              text: 'Emparejamiento QR con cifrado híbrido post-cuántico ML-KEM-768 y X25519.',
+              text: 'Emparejamiento QR con cifrado híbrido post-cuántico ML-KEM-1024 y X25519.',
               say: 'La vinculación con la extensión del navegador combina criptografía resistente a computación cuántica con curvas elípticas clásicas, evitando ataques de captura hoy para descifrado futuro.',
             },
             {
@@ -128,7 +128,7 @@
       {
         id: '02',
         module: 'Criptografía PQ-E2EE',
-        title: 'Emparejamiento QR híbrido ML-KEM-768 + X25519',
+        title: 'Emparejamiento QR híbrido ML-KEM-1024 + X25519',
         subtitle: 'Código QR compacto con compromiso SHA-256 anti-MITM y servidor Zero-Knowledge.',
         flow: 'Seguridad en el dispositivo y emparejamiento post-cuántico',
         estimatedMinutes: 5,
@@ -137,7 +137,7 @@
           points: [
             {
               text: 'QR compacto (~225 caracteres) con expiración estricta de 90 segundos.',
-              say: 'En lugar de saturar el código QR con los 1 184 bytes de la clave pública ML-KEM-768, incrustamos su resumen SHA-256 para que la cámara enfoque en milisegundos.',
+              say: 'En lugar de saturar el código QR con los 1 568 bytes de la clave pública ML-KEM-1024, incrustamos su resumen SHA-256 para que la cámara enfoque en milisegundos.',
             },
             {
               text: 'Verificación anti-MITM en tiempo constante antes de encapsular el secreto.',
@@ -145,7 +145,7 @@
             },
             {
               text: 'Derivación HKDF-SHA256 con subclaves separadas por dirección de tráfico.',
-              say: 'Combinamos el secreto ML-KEM-768 y el secreto X25519 para derivar cinco subclaves independientes: envío extensión a móvil, móvil a extensión, confirmaciones mutuas HMAC y sincronización.',
+              say: 'Combinamos el secreto ML-KEM-1024 y el secreto X25519 para derivar cinco subclaves independientes: envío extensión a móvil, móvil a extensión, confirmaciones mutuas HMAC y sincronización.',
             },
             {
               text: 'Servidor Relay Zero-Knowledge limitado a exactamente dos participantes.',
@@ -161,7 +161,7 @@
           ],
           faq: [
             {
-              q: '¿Por qué usar ML-KEM-768 combinado con X25519 y no solo uno de los dos?',
+              q: '¿Por qué usar ML-KEM-1024 combinado con X25519 y no solo uno de los dos?',
               a: 'El diseño híbrido asegura defensa en profundidad: la sesión permanece confidencial mientras al menos uno de los dos esquemas resista ataques clásicos o cuánticos.',
             },
             {
@@ -178,7 +178,7 @@
             visualBadge: 'tkp://pair?v=1&sid=...&p=<SHA256-MLKEM>',
             visualLines: [
               'La librería qrcode dibuja el código localmente en el navegador.',
-              'El Service Worker publica la oferta ML-KEM-768 en el relay.',
+              'El Service Worker publica la oferta ML-KEM-1024 en el relay.',
               'El contador regresivo muestra el tiempo restante de 90 segundos.',
             ],
             lines: [
@@ -190,7 +190,7 @@
             title: 'Escaneo y confirmación mutua HMAC',
             note: 'Pinning PQ + confirmación bilateral',
             visualTitle: 'Handshake Híbrido Completado',
-            visualBadge: 'Estado: Emparejado (ML-KEM-768 + X25519)',
+            visualBadge: 'Estado: Emparejado (ML-KEM-1024 + X25519)',
             visualLines: [
               '1. Móvil verifica SHA-256(mlKemPublicKey) === pqHash del QR.',
               '2. Móvil encapsula secreto PQ + ECDH y envía keyConfirmMac.',

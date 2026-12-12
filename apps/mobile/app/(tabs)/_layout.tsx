@@ -7,25 +7,26 @@ import { Tabs } from 'expo-router';
 import { QrCode, RefreshCw, Shield } from 'lucide-react-native';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { MOBILE_TOKENS } from '../../src/common/tokens.js';
+import { useAppTheme } from '../../src/common/hooks/use-app-theme.js';
 
 export default function TabsLayout(): React.ReactElement {
   const { t } = useTranslation();
+  const theme = useAppTheme();
 
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: MOBILE_TOKENS.colors.surface },
-        headerTintColor: MOBILE_TOKENS.colors.ink,
+        headerStyle: { backgroundColor: theme.colors.surface },
+        headerTintColor: theme.colors.ink,
         tabBarStyle: {
-          backgroundColor: MOBILE_TOKENS.colors.panel,
-          borderTopColor: MOBILE_TOKENS.colors.border,
+          backgroundColor: theme.colors.panel,
+          borderTopColor: theme.colors.border,
           height: 62,
           paddingBottom: 8,
           paddingTop: 6,
         },
-        tabBarActiveTintColor: MOBILE_TOKENS.colors.brand,
-        tabBarInactiveTintColor: MOBILE_TOKENS.colors.muted,
+        tabBarActiveTintColor: theme.colors.brandInk,
+        tabBarInactiveTintColor: theme.colors.muted,
       }}
     >
       <Tabs.Screen

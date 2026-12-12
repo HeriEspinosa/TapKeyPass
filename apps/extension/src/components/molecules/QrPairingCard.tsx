@@ -3,6 +3,7 @@
  * Autor: Ing. Heri Espinosa
  */
 
+import { THEME } from '@tapkeypass/design-tokens';
 import { DEFAULT_KEM_SUITE, KEM_SUITE_DESCRIPTORS } from '@tapkeypass/shared-types';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -31,7 +32,8 @@ export const QrPairingCard: React.FC<QrPairingCardProps> = React.memo(
         width: 220,
         margin: 2,
         errorCorrectionLevel: 'M',
-        color: { dark: '#0B1120', light: '#FFFFFF' },
+        // El QR es siempre oscuro sobre claro (máxima legibilidad para la cámara) en ambos esquemas.
+        color: { dark: THEME.color.dark.qrInk, light: THEME.color.dark.qrPaper },
       }).then((dataUrl) => {
         if (active) {
           setQrDataUrl(dataUrl);
@@ -56,12 +58,12 @@ export const QrPairingCard: React.FC<QrPairingCardProps> = React.memo(
         aria-label={t('labels.qrTitle')}
         className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-panel p-4"
       >
-        <div className="flex items-center gap-2 text-xs font-semibold text-teal-300">
+        <div className="flex items-center gap-2 text-xs font-semibold text-brand-ink">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           <span>{t('labels.qrTitle')}</span>
         </div>
 
-        <div className="rounded-xl bg-white p-2.5 shadow-md">
+        <div className="rounded-xl bg-qr-paper p-2.5 shadow-md">
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
@@ -71,7 +73,7 @@ export const QrPairingCard: React.FC<QrPairingCardProps> = React.memo(
               className="block h-[210px] w-[210px] rounded-md"
             />
           ) : (
-            <div className="flex h-[210px] w-[210px] items-center justify-center text-xs text-slate-600">
+            <div className="flex h-[210px] w-[210px] items-center justify-center text-xs text-qr-ink">
               ...
             </div>
           )}
@@ -79,7 +81,7 @@ export const QrPairingCard: React.FC<QrPairingCardProps> = React.memo(
 
         <p className="text-center text-xs text-muted">
           {t('labels.qrSubtitle', { suite: KEM_SUITE_DESCRIPTORS[DEFAULT_KEM_SUITE].displayName })}{' '}
-          <span className={`font-bold ${isExpired ? 'text-red-400' : 'text-teal-300'}`}>
+          <span className={`font-bold ${isExpired ? 'text-danger-ink' : 'text-brand-ink'}`}>
             {remainingSeconds}s
           </span>
         </p>

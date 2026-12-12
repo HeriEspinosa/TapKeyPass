@@ -23,6 +23,7 @@ flowchart LR
     subgraph Shared["Paquetes Compartidos (Puro TypeScript)"]
         ST["@tapkeypass/shared-types (Entidades + Zod + Anti-Phishing)"]
         SC["@tapkeypass/shared-crypto (ML-KEM-1024/768 + X25519 + XChaCha20 + Argon2id)"]
+        DT["@tapkeypass/design-tokens (DTCG + WCAG AA)"]
         SC --> ST
     end
 
@@ -46,6 +47,9 @@ flowchart LR
     ESW --> SC
     ECS --> ST
     RCORE --> ST
+    EPOP --> DT
+    ECS --> DT
+    MUI --> DT
 ```
 
 ---
@@ -82,6 +86,28 @@ flowchart LR
 - **`src/core/`**: `ports.ts` (`KeyringPort`, `EncryptedStoragePort`, `BiometricAuthPort`), `notices.ts` (avisos tipados `AppNotice` independientes del idioma; la interfaz los traduce con el hook `useNoticeText`), `vault-service.ts` (desbloqueo, CRUD cifrado, ranking inteligente por dominio del navegador, exportación/importación `.tkpv`) y `password-generator.ts` (CSPRNG sin sesgo de módulo).
 - **`src/infrastructure/`**: Adaptadores nativos sobre `expo-crypto`, `expo-secure-store`, `expo-file-system`, `expo-local-authentication`, `expo-sharing`, `expo-document-picker` y `MobileRelaySyncClient`.
 - **`app/`**: Rutas file-based con Expo Router (`(tabs)/index`, `(tabs)/scanner`, `(tabs)/sync`, `credential/new`, `credential/[id]`).
+- **Tema:** `src/common/tokens.ts` adapta `@tapkeypass/design-tokens` a React Native (un objeto congelado por esquema). Cada componente declara `createStyles(theme)` fuera del render y obtiene sus estilos con `useThemedStyles(createStyles)`; `useAppTheme()` sigue el modo claro u oscuro del sistema (`userInterfaceStyle: 'automatic'`).
+
+### 2.6. `@tapkeypass/design-tokens` (Sistema de Diseño)
+Fuente única de la marca para las tres apps. Nadie escribe colores a mano en los componentes.
+
+```mermaid
+flowchart LR
+    SRC["tokens/*.tokens.json (DTCG)"] --> GEN["pnpm --filter @tapkeypass/design-tokens build"]
+    GEN --> AUDIT{"Contraste WCAG AA (96 pares)"}
+    AUDIT -- "falla" --> STOP["El build termina con error"]
+    AUDIT -- "cumple" --> TS["src/generated/theme.ts (THEME)"]
+    AUDIT -- "cumple" --> CSS["dist/tokens.css (--tkp-*)"]
+    CSS --> EXT["Extensión: Tailwind v4 @theme inline"]
+    TS --> MOB["Móvil: useAppTheme / useThemedStyles"]
+    TS --> PAGE["Content script: resaltados en la página"]
+```
+
+- **`src/core/`**: lector DTCG con resolución de alias y detección de ciclos (`dtcg.ts`), esquema Zod estricto del tema (`theme-schema.ts`), catálogo cerrado de nombres (`token-names.ts`), auditoría de contraste (`contrast.ts`) y emisores CSS/TypeScript (`emitters.ts`).
+- **`src/infrastructure/token-source.ts`**: único punto que toca el disco; el núcleo recibe objetos ya parseados.
+- **`src/cli/`**: `generate` (DTCG → `theme.ts`) y `emit-css` (tema compilado → `tokens.css`).
+- **Variables CSS:** modo claro en `:root`, oscuro con `prefers-color-scheme: dark` o forzado con `data-theme="dark"`; las duraciones pasan a 0 ms con `prefers-reduced-motion`.
+- **Assets:** los SVG de `design-app/logo/` son la fuente del logo; `pnpm brand:assets` (Playwright headless) genera los PNG de la extensión (16/32/48/128) y del móvil (icono 1024, adaptativo y splash).
 
 ---
 

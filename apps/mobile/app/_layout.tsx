@@ -15,13 +15,14 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../src/common/app-store.js';
 import '../src/common/i18n.js';
-import { MOBILE_TOKENS } from '../src/common/tokens.js';
+import { useAppTheme } from '../src/common/hooks/use-app-theme.js';
 import { ensureMobileCryptoBootstrap } from '../src/infrastructure/crypto-bootstrap.js';
 
 ensureMobileCryptoBootstrap();
 
 export default function RootLayout(): React.ReactElement {
   const { t } = useTranslation();
+  const theme = useAppTheme();
   const lockVault = useMobileAppStore((state) => state.lockVault);
   const unlocked = useMobileAppStore((state) => state.unlocked);
   const backgroundSinceRef = useRef<number | null>(null);
@@ -46,12 +47,12 @@ export default function RootLayout(): React.ReactElement {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: MOBILE_TOKENS.colors.surface },
-          headerTintColor: MOBILE_TOKENS.colors.ink,
-          contentStyle: { backgroundColor: MOBILE_TOKENS.colors.surface },
+          headerStyle: { backgroundColor: theme.colors.surface },
+          headerTintColor: theme.colors.ink,
+          contentStyle: { backgroundColor: theme.colors.surface },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

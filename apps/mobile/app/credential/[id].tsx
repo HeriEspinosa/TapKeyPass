@@ -9,13 +9,15 @@ import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
-import { MOBILE_TOKENS } from '../../src/common/tokens.js';
+import { useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
+import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { ServiceLogo } from '../../src/components/atoms/ServiceLogo.js';
 import { TotpCodeCard } from '../../src/components/molecules/TotpCodeCard.js';
 
 export default function CredentialDetailScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const [revealPassword, setRevealPassword] = useState<boolean>(false);
 
@@ -102,56 +104,57 @@ export default function CredentialDetailScreen(): React.ReactElement {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MobileTheme) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: MOBILE_TOKENS.colors.surface,
+    backgroundColor: theme.colors.surface,
   },
   content: {
-    padding: MOBILE_TOKENS.spacing.lg,
-    gap: MOBILE_TOKENS.spacing.lg,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.lg,
   },
   notFound: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     padding: 24,
     textAlign: 'center',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: MOBILE_TOKENS.spacing.md,
+    gap: theme.spacing.md,
   },
   headerText: {
     flex: 1,
   },
   serviceName: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 22,
     fontWeight: '800',
   },
   domain: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 14,
   },
   card: {
-    backgroundColor: MOBILE_TOKENS.colors.panel,
-    borderColor: MOBILE_TOKENS.colors.border,
+    backgroundColor: theme.colors.panel,
+    borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: MOBILE_TOKENS.radius.lg,
-    padding: MOBILE_TOKENS.spacing.lg,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
     gap: 6,
   },
   fieldLabel: {
-    color: MOBILE_TOKENS.colors.muted,
+    color: theme.colors.muted,
     fontSize: 12,
     fontWeight: '700',
     marginTop: 8,
   },
   fieldValue: {
-    color: MOBILE_TOKENS.colors.ink,
+    color: theme.colors.ink,
     fontSize: 16,
   },
   actions: {
-    gap: MOBILE_TOKENS.spacing.sm,
+    gap: theme.spacing.sm,
   },
 });
