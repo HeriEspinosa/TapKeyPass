@@ -2,7 +2,8 @@
  * Suite de pruebas criptográficas y de resistencia a ataques de `@tapkeypass/shared-crypto`.
  * Autor: Ing. Heri Espinosa
  *
- * Verifica: handshake post-cuántico ML-KEM-768 + X25519, bloqueo MITM de clave PQ,
+ * Verifica: handshake post-cuántico ML-KEM (suites 1024 y 768) + X25519, agilidad criptográfica
+ * con protección anti-downgrade, bloqueo MITM de clave PQ,
  * confidencialidad e integridad XChaCha20-Poly1305 / AES-256-GCM, anti-replay,
  * expiración de códigos QR, cifrado local, respaldos `.tkpv` con Argon2id y zeroización RAM.
  */
@@ -10,8 +11,14 @@
 import {
   CRYPTO_ALGORITHMS,
   CryptoError,
+  DEFAULT_KEM_SUITE,
+  HandshakePqAnswerSchema,
+  HandshakePqOfferSchema,
+  KEM_SUITES,
+  KEM_SUITE_IDS,
   PairingExpiredError,
   ReplayAttackError,
+  type KemSuiteId,
   type VaultDocument,
 } from '@tapkeypass/shared-types';
 import { describe, expect, it } from 'vitest';
@@ -35,7 +42,7 @@ import {
   zeroize,
 } from '../index.js';
 
-describe('Handshake Híbrido Post-Cuántico (ML-KEM-768 + X25519) y Sesión E2EE', () => {
+describe('Handshake Híbrido Post-Cuántico (ML-KEM + X25519) y Sesión E2EE', () => {
   it('establece una sesión PQ-E2EE autenticada bidireccional y transmite credenciales cifradas', () => {
     const sessionId = randomUuid();
     const extKeyPair = generateExtensionHybridKeyPair();
@@ -121,7 +128,7 @@ describe('Handshake Híbrido Post-Cuántico (ML-KEM-768 + X25519) y Sesión E2EE
     mobileResult.engine.destroy();
   });
 
-  it('bloquea ataques MITM si el servidor relay altera 1 byte de la clave pública ML-KEM-768', () => {
+  it('bloquea ataques MITM si el servidor relay altera 1 byte de la clave pública ML-KEM', () => {
     const sessionId = randomUuid();
     const extKeyPair = generateExtensionHybridKeyPair();
     const { uri } = createPairingQrData({
@@ -132,7 +139,7 @@ describe('Handshake Híbrido Post-Cuántico (ML-KEM-768 + X25519) y Sesión E2EE
     const qrPayload = parsePairingQrUri(uri);
     const offer = createHandshakePqOffer(sessionId, extKeyPair);
 
-    // Un atacante reemplaza 1 byte de la clave pública ML-KEM-768 en tránsito
+    // Un atacante reemplaza 1 byte de la clave pública ML-KEM en tránsito
     const tamperedPub = decodeBase64Url(offer.mlKemPublicKeyB64);
     tamperedPub[0] = (tamperedPub[0] ?? 0) ^ 0xff;
     const tamperedOffer = {
@@ -221,6 +228,141 @@ describe('Handshake Híbrido Post-Cuántico (ML-KEM-768 + X25519) y Sesión E2EE
     });
 
     expect(() => parsePairingQrUri(uri, now + 61_000)).toThrow(PairingExpiredError);
+  });
+});
+
+/**
+ * Ejecuta un handshake completo QR → oferta → respuesta → confirmación para la suite indicada.
+ */
+function runFullHandshake(suite: KemSuiteId) {
+  const sessionId = randomUuid();
+  const extKeyPair = generateExtensionHybridKeyPair(suite);
+  const { uri } = createPairingQrData({
+    sessionId,
+    relayUrl: 'wss://relay.tapkeypass.dev/ws',
+    keyPair: extKeyPair,
+  });
+  const qrPayload = parsePairingQrUri(uri);
+  const offer = createHandshakePqOffer(sessionId, extKeyPair);
+  const mobile = acceptHandshakeOfferOnMobile({ qrPayload, offer, deviceLabel: 'Pixel 10' });
+  const ext = completeHandshakeOnExtension({
+    sessionId,
+    keyPair: extKeyPair,
+    answer: mobile.answer,
+  });
+  return { sessionId, uri, qrPayload, offer, mobile, ext };
+}
+
+describe('Agilidad criptográfica: suites KEM híbridas y protección anti-downgrade', () => {
+  it('usa ML-KEM-1024 + X25519 como suite por defecto', () => {
+    expect(DEFAULT_KEM_SUITE).toBe(KEM_SUITES.HYBRID_1024);
+    const keyPair = generateExtensionHybridKeyPair();
+    expect(keyPair.suite).toBe(KEM_SUITES.HYBRID_1024);
+    expect(keyPair.mlKemPublicKey.byteLength).toBe(1_568);
+    keyPair.zeroizeSecrets();
+  });
+
+  it.each(KEM_SUITE_IDS)('completa el handshake y cifra mensajes con la suite %s', (suite) => {
+    const { uri, qrPayload, offer, mobile, ext } = runFullHandshake(suite);
+
+    // El QR sigue siendo compacto y fija la suite elegida
+    expect(uri.length).toBeLessThan(350);
+    expect(qrPayload.alg).toBe(suite);
+
+    // Los mensajes de handshake cumplen los esquemas con longitudes exactas por suite
+    expect(HandshakePqOfferSchema.safeParse(offer).success).toBe(true);
+    expect(HandshakePqAnswerSchema.safeParse(mobile.answer).success).toBe(true);
+    expect(mobile.answer.suite).toBe(suite);
+
+    // Ambos motores registran la suite y la conservan al serializar (hibernación MV3)
+    expect(mobile.engine.suite).toBe(suite);
+    expect(ext.engine.suite).toBe(suite);
+    const hydrated = SessionCryptoEngine.fromSerializedState(ext.engine.exportSerializedState());
+    expect(hydrated.suite).toBe(suite);
+
+    const now = Date.now();
+    const frame = mobile.engine.encryptMessage({ kind: 'ping', sentAt: now }, now);
+    expect(hydrated.decryptFrame(frame, now).kind).toBe('ping');
+
+    hydrated.destroy();
+    ext.engine.destroy();
+    mobile.engine.destroy();
+  });
+
+  it('rechaza una oferta degradada a ML-KEM-768 cuando el QR fijó ML-KEM-1024', () => {
+    const sessionId = randomUuid();
+    const legitKeyPair = generateExtensionHybridKeyPair(KEM_SUITES.HYBRID_1024);
+    const { uri } = createPairingQrData({
+      sessionId,
+      relayUrl: 'wss://relay.tapkeypass.dev/ws',
+      keyPair: legitKeyPair,
+    });
+    const qrPayload = parsePairingQrUri(uri);
+
+    // Un relay malicioso sustituye la oferta por una de 768 bits copiando los campos públicos del QR
+    const attackerKeyPair = generateExtensionHybridKeyPair(KEM_SUITES.HYBRID_768);
+    const downgradedOffer = {
+      ...createHandshakePqOffer(sessionId, attackerKeyPair),
+      extensionX25519PublicKeyB64: qrPayload.x25519,
+      pairingNonceB64: qrPayload.nonce,
+    };
+
+    expect(() =>
+      acceptHandshakeOfferOnMobile({ qrPayload, offer: downgradedOffer, deviceLabel: 'Pixel 10' }),
+    ).toThrow(CryptoError);
+
+    legitKeyPair.zeroizeSecrets();
+    attackerKeyPair.zeroizeSecrets();
+  });
+
+  it('rechaza en la extensión una respuesta cuya suite no coincide con la propia', () => {
+    const sessionId = randomUuid();
+    const extKeyPair = generateExtensionHybridKeyPair(KEM_SUITES.HYBRID_1024);
+    const { uri } = createPairingQrData({
+      sessionId,
+      relayUrl: 'wss://relay.tapkeypass.dev/ws',
+      keyPair: extKeyPair,
+    });
+    const mobile = acceptHandshakeOfferOnMobile({
+      qrPayload: parsePairingQrUri(uri),
+      offer: createHandshakePqOffer(sessionId, extKeyPair),
+      deviceLabel: 'Pixel 10',
+    });
+
+    expect(() =>
+      completeHandshakeOnExtension({
+        sessionId,
+        keyPair: extKeyPair,
+        answer: { ...mobile.answer, suite: KEM_SUITES.HYBRID_768 },
+      }),
+    ).toThrow(CryptoError);
+
+    mobile.engine.destroy();
+  });
+
+  it('rechaza por esquema una oferta cuya clave pública no corresponde a la suite declarada', () => {
+    const sessionId = randomUuid();
+    const keyPair768 = generateExtensionHybridKeyPair(KEM_SUITES.HYBRID_768);
+    const mislabeledOffer = {
+      ...createHandshakePqOffer(sessionId, keyPair768),
+      suite: KEM_SUITES.HYBRID_1024,
+    };
+
+    expect(HandshakePqOfferSchema.safeParse(mislabeledOffer).success).toBe(false);
+    keyPair768.zeroizeSecrets();
+  });
+
+  it('deriva claves de sesión independientes por suite aunque se repitan los demás parámetros', () => {
+    const a = runFullHandshake(KEM_SUITES.HYBRID_1024);
+    const b = runFullHandshake(KEM_SUITES.HYBRID_768);
+    const stateA = a.ext.engine.exportSerializedState();
+    const stateB = b.ext.engine.exportSerializedState();
+    expect(stateA.extToMobileKeyB64).not.toBe(stateB.extToMobileKeyB64);
+
+    for (const run of [a, b]) {
+      run.ext.engine.destroy();
+      run.mobile.engine.destroy();
+    }
   });
 });
 

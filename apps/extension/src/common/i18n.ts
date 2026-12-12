@@ -1,6 +1,9 @@
 /**
  * Configuración i18n (Español / Inglés) para el Popup de la extensión TapKeyPass.
  * Autor: Ing. Heri Espinosa
+ *
+ * - `events.*` traduce los eventos tipados que publica el Service Worker (`ExtensionEvent`).
+ * - `errors.*` traduce los códigos de error del Popup (`PopupErrorCode`).
  */
 
 import i18n from 'i18next';
@@ -10,7 +13,7 @@ const resources = {
   es: {
     translation: {
       appTitle: 'TapKeyPass',
-      subtitle: 'Sincronización PQ-E2EE (ML-KEM-768 + X25519)',
+      subtitle: 'Sincronización PQ-E2EE ({{suite}})',
       status: {
         disconnected: 'Desconectado',
         connecting: 'Conectando...',
@@ -39,18 +42,63 @@ const resources = {
         registrationBadge: 'Registro detectado',
         shadowDomBadge: 'Shadow DOM',
         qrTitle: 'Escanea desde TapKeyPass Móvil',
-        qrSubtitle: 'Clave efímera con compromiso SHA-256 ML-KEM-768. Expira en',
+        qrSubtitle: 'Clave efímera {{suite}} con compromiso SHA-256. Expira en',
         relayEndpoint: 'URL del servidor Relay seguro',
         phishingTitle: 'Advertencia Anti-Phishing',
         phishingBody:
           'El dominio de la credencial ({{expected}}) no coincide con la pestaña activa ({{active}}). Verifica que no sea un sitio clonado antes de continuar.',
+      },
+      events: {
+        relay: {
+          preparingQr: 'Conectando al relay seguro y preparando el código QR post-cuántico...',
+          awaitingScan: 'Escanea el código QR desde tu app móvil TapKeyPass.',
+          interrupted: 'Conexión con el relay interrumpida. Reconectando automáticamente...',
+          unreachable: 'No se pudo conectar al servidor relay configurado.',
+          serverError: 'El relay respondió con un error ({{code}}).',
+        },
+        peer: {
+          connected: 'Dispositivo móvil conectado al canal cifrado.',
+          disconnected: 'Dispositivo móvil desconectado temporalmente.',
+        },
+        pairing: {
+          paired: 'Emparejado con {{device}} ({{suite}}).',
+          failed: 'No se pudo completar el emparejamiento seguro ({{reason}}).',
+        },
+        session: {
+          closed: 'Sesión cerrada y claves efímeras borradas de memoria.',
+        },
+        frame: {
+          rejected: 'Mensaje cifrado rechazado por validación criptográfica o anti-replay.',
+        },
+        tab: {
+          notWeb: 'Abre una pestaña web (http/https) con un formulario para detectar campos.',
+          prepared: 'Campos resaltados en {{host}}. Toca la cuenta en tu móvil para autocompletar.',
+          noFields: 'No se detectaron campos de inicio de sesión visibles en {{host}}.',
+        },
+        phishing: {
+          blocked: 'Alerta anti-phishing: el dominio "{{expected}}" no coincide con "{{active}}".',
+          cancelled: 'Inyección cancelada por seguridad. Credenciales eliminadas de memoria.',
+        },
+        injection: {
+          injected: 'Credencial de {{service}} inyectada de forma segura.',
+          domain_mismatch_blocked: 'Inyección bloqueada: {{host}} no coincide con la cuenta.',
+          no_fields_found: 'No se encontraron campos de inicio de sesión en {{host}}.',
+          error: 'No se pudo acceder a la pestaña para inyectar la credencial.',
+        },
+      },
+      errors: {
+        loadFailed: 'No se pudo cargar el estado de la extensión.',
+        swUnavailable: 'No hay comunicación con el Service Worker de la extensión.',
+        pairingFailed: 'No se pudo generar el código QR de emparejamiento.',
+        relayInvalid: 'La URL del servidor relay no es válida.',
+        detectFailed: 'No se pudieron detectar campos en la pestaña activa.',
       },
     },
   },
   en: {
     translation: {
       appTitle: 'TapKeyPass',
-      subtitle: 'PQ-E2EE Sync (ML-KEM-768 + X25519)',
+      subtitle: 'PQ-E2EE Sync ({{suite}})',
       status: {
         disconnected: 'Disconnected',
         connecting: 'Connecting...',
@@ -79,11 +127,56 @@ const resources = {
         registrationBadge: 'Sign-up form',
         shadowDomBadge: 'Shadow DOM',
         qrTitle: 'Scan from TapKeyPass Mobile',
-        qrSubtitle: 'Ephemeral key with SHA-256 ML-KEM-768 pin. Expires in',
+        qrSubtitle: 'Ephemeral {{suite}} key with SHA-256 pin. Expires in',
         relayEndpoint: 'Secure Relay Server URL',
         phishingTitle: 'Anti-Phishing Warning',
         phishingBody:
           'The credential domain ({{expected}}) does not match the active tab ({{active}}). Verify this is not a cloned site before proceeding.',
+      },
+      events: {
+        relay: {
+          preparingQr: 'Connecting to the secure relay and preparing the post-quantum QR code...',
+          awaitingScan: 'Scan the QR code from your TapKeyPass mobile app.',
+          interrupted: 'Relay connection interrupted. Reconnecting automatically...',
+          unreachable: 'Could not connect to the configured relay server.',
+          serverError: 'The relay returned an error ({{code}}).',
+        },
+        peer: {
+          connected: 'Mobile device connected to the encrypted channel.',
+          disconnected: 'Mobile device temporarily disconnected.',
+        },
+        pairing: {
+          paired: 'Paired with {{device}} ({{suite}}).',
+          failed: 'Secure pairing could not be completed ({{reason}}).',
+        },
+        session: {
+          closed: 'Session closed and ephemeral keys wiped from memory.',
+        },
+        frame: {
+          rejected: 'Encrypted message rejected by cryptographic or anti-replay validation.',
+        },
+        tab: {
+          notWeb: 'Open a web tab (http/https) with a form to detect fields.',
+          prepared: 'Fields highlighted on {{host}}. Tap the account on your phone to autofill.',
+          noFields: 'No visible sign-in fields were detected on {{host}}.',
+        },
+        phishing: {
+          blocked: 'Anti-phishing alert: domain "{{expected}}" does not match "{{active}}".',
+          cancelled: 'Injection cancelled for safety. Credentials wiped from memory.',
+        },
+        injection: {
+          injected: '{{service}} credential injected securely.',
+          domain_mismatch_blocked: 'Injection blocked: {{host}} does not match the account.',
+          no_fields_found: 'No sign-in fields were found on {{host}}.',
+          error: 'Could not access the tab to inject the credential.',
+        },
+      },
+      errors: {
+        loadFailed: 'Could not load the extension state.',
+        swUnavailable: 'Cannot reach the extension Service Worker.',
+        pairingFailed: 'Could not generate the pairing QR code.',
+        relayInvalid: 'The relay server URL is not valid.',
+        detectFailed: 'Could not detect fields on the active tab.',
       },
     },
   },

@@ -13,12 +13,14 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
+import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
 import { MOBILE_TOKENS } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { CredentialRow } from '../../src/components/molecules/CredentialRow.js';
 
 export default function VaultHomeScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const noticeText = useNoticeText();
   const unlocked = useMobileAppStore((s) => s.unlocked);
   const entries = useMobileAppStore((s) => s.entries);
   const syncState = useMobileAppStore((s) => s.syncState);
@@ -76,9 +78,9 @@ export default function VaultHomeScreen(): React.ReactElement {
               activeHost: activeBrowserHost,
             }),
             [
-              { text: 'Cancelar (Seguro)', style: 'cancel' },
+              { text: t('vault.phishingCancel'), style: 'cancel' },
               {
-                text: 'Enviar bajo mi responsabilidad',
+                text: t('vault.phishingOverride'),
                 style: 'destructive',
                 onPress: () => {
                   void sendCredentialToBrowser(entry, true);
@@ -132,7 +134,7 @@ export default function VaultHomeScreen(): React.ReactElement {
             onPress={() => void unlockVault()}
           />
         </View>
-        {statusBanner ? <Text style={styles.lockNotice}>{statusBanner}</Text> : null}
+        {statusBanner ? <Text style={styles.lockNotice}>{noticeText(statusBanner)}</Text> : null}
       </SafeAreaView>
     );
   }
@@ -153,7 +155,7 @@ export default function VaultHomeScreen(): React.ReactElement {
 
       {statusBanner ? (
         <Pressable onPress={clearBanner} style={styles.toastBanner}>
-          <Text style={styles.toastText}>{statusBanner}</Text>
+          <Text style={styles.toastText}>{noticeText(statusBanner)}</Text>
         </Pressable>
       ) : null}
 

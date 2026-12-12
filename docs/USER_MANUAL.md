@@ -59,7 +59,8 @@ TapKeyPass te permite guardar las credenciales de todos tus servicios web (como 
 2. Verifica la URL del servidor relay (por defecto `ws://127.0.0.1:8787/ws`; si usas un teléfono físico en la misma red Wi-Fi, ingresa `ws://<IP-DE-TU-PC>:8787/ws` y pulsa **Guardar relay**).
 3. Pulsa **«Vincular app móvil (QR)»**. Aparecerá un código QR válido durante 90 segundos.
 4. En tu móvil, entra a la pestaña **Escanear QR** y apunta la cámara al código QR de la pantalla.
-5. En menos de un segundo, ambos dispositivos completarán el acuerdo criptográfico post-cuántico **ML-KEM-768 + X25519** y mostrarán el estado **Emparejado**.
+5. En menos de un segundo, ambos dispositivos completarán el acuerdo criptográfico post-cuántico **ML-KEM-1024 + X25519** y mostrarán el estado **Emparejado**. La extensión indica en su encabezado la suite activa.
+6. Por seguridad, el teléfono **nunca envía tu bóveda completa** al navegador: solo envía la cuenta que tú tocas y autorizas con biometría.
 
 ### Paso 3: Detectar campos y autocompletar en un toque
 1. Navega en tu computadora hacia cualquier página de inicio de sesión o registro (por ejemplo `https://github.com/login`).

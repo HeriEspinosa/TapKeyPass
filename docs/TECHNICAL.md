@@ -23,12 +23,31 @@ A partir de $(IKM, Salt)$ se derivan 5 subclaves independientes de 256 bits con 
 4. `tapkeypass:v1:key-confirm-ext` — Etiqueta HMAC de confirmación de la extensión.
 5. `tapkeypass:v1:vault-sync` — Clave dedicada para instantáneas cifradas de bóveda.
 
+### 1.1-bis. Agilidad Criptográfica y Suite por Defecto ML-KEM-1024 (ADR-003)
+**Contexto:** ML-KEM-768 (categoría 3) es suficiente para la mayoría de los casos, pero clientes con requisitos regulatorios o de largo plazo exigen la categoría 5. Además, cambiar de algoritmo en el futuro no debe exigir reescribir el protocolo.
+
+**Decisión (protocolo v2):**
+- Registro `KEM_SUITES` con patrón Strategy: `TKP-KEM1024-X25519` (ML-KEM-1024 + X25519, **por defecto**) y `TKP-KEM768-X25519` (compatibilidad).
+- La suite viaja en el QR (`a=<suite>`), en `handshake_pq_offer.suite` y en `handshake_pq_answer.suite`. El móvil rechaza una oferta cuya suite difiera de la del QR (anti-downgrade) y la extensión rechaza una respuesta con suite distinta a la propia.
+- Los esquemas Zod validan la **longitud exacta** de la clave pública y del texto cifrado según la suite declarada.
+- La suite queda ligada criptográficamente: `IKM = "TAPKEYPASS-HYBRID-V2|<suite>|" ‖ SS_ML-KEM ‖ SS_X25519` y el transcript inicia con `"TAPKEYPASS-TRANSCRIPT-V2|<suite>|"`. Las etiquetas HKDF pasan a `tapkeypass:v2:*`.
+
+| Suite | Clave pública ML-KEM | Texto cifrado ML-KEM | Categoría NIST |
+| :--- | :--- | :--- | :--- |
+| `TKP-KEM1024-X25519` | 1.568 B | 1.568 B | 5 |
+| `TKP-KEM768-X25519` | 1.184 B | 1.088 B | 3 |
+
+**Consecuencia:** el QR sigue siendo compacto (solo crece el parámetro `a`) porque la clave pública completa viaja en la oferta y el QR solo fija su hash SHA-256.
+
+### 1.1-ter. La Bóveda Nunca Viaja a la Extensión (ADR-004)
+**Decisión:** se eliminó el mensaje `vault_sync_snapshot`/`vault_sync_ack` del canal móvil ↔ extensión. El navegador solo recibe la credencial puntual (`credential_inject`) autorizada con biometría. La replicación entre dispositivos con bóveda se hará con sobres sellados del buzón cifrado (Fase 4 del plan).
+
 ### 1.2. Compromiso Post-Cuántico en Código QR Compacto (ADR-002)
-Una clave pública `ML-KEM-768` ocupa 1.184 bytes (~1.580 caracteres en Base64), lo cual generaría un código QR excesivamente denso y lento de enfocar en pantallas pequeñas.
+Una clave pública `ML-KEM-1024` ocupa 1.568 bytes (~2.091 caracteres en Base64; `ML-KEM-768`: 1.184 bytes), lo cual generaría un código QR excesivamente denso y lento de enfocar en pantallas pequeñas.
 
 **Decisión:**
-- La extensión genera su par efímero `ML-KEM-768` y `X25519`, calcula `pqHash = SHA-256(mlKemPublicKey)` (32 bytes) y codifica únicamente `tkp://pair?v=1&sid=...&r=...&x=...&p=<pqHash>&n=<nonce>&e=<exp>` (~225 caracteres, QR Versión 7, lectura < 50 ms).
-- Al conectarse al relay, la extensión envía `handshake_pq_offer` con la clave pública `ML-KEM-768` completa.
+- La extensión genera su par efímero `ML-KEM` (suite por defecto 1024) y `X25519`, calcula `pqHash = SHA-256(mlKemPublicKey)` (32 bytes) y codifica únicamente `tkp://pair?v=2&sid=...&r=...&x=...&p=<pqHash>&n=<nonce>&e=<exp>&a=<suite>` (~250 caracteres, lectura < 50 ms).
+- Al conectarse al relay, la extensión envía `handshake_pq_offer` con la suite y la clave pública `ML-KEM` completa.
 - El móvil valida en tiempo constante que `SHA-256(offer.mlKemPublicKey) === qr.pqHash`. Si un servidor relay comprometido intentara sustituir la clave pública PQ para realizar un ataque Man-in-the-Middle, la comprobación falla inmediatamente con `CryptoError('PQ_KEY_PIN_MISMATCH')`.
 
 ### 1.3. Cifrado Autenticado AEAD y Datos Asociados (AAD)
@@ -63,7 +82,7 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 | Amenaza / Categoría | Mitigación Implementada en TapKeyPass |
 | :--- | :--- |
 | **A01 Broken Access Control** | Salas del relay limitadas a máximo 2 roles (`extension` y `mobile`). Un tercer cliente recibe `ROLE_ALREADY_OCCUPIED`. |
-| **A02 Cryptographic Failures** | Sin algoritmos débiles ni cifrados caseros. Librerías `@noble/*` auditadas, PQ híbrido `ML-KEM-768 + X25519`, `XChaCha20-Poly1305`, `Argon2id`, comparación en tiempo constante y `zeroize()`. |
+| **A02 Cryptographic Failures** | Sin algoritmos débiles ni cifrados caseros. Librerías `@noble/*` auditadas, PQ híbrido `ML-KEM-1024 + X25519` con agilidad y anti-downgrade, `XChaCha20-Poly1305`, `Argon2id`, comparación en tiempo constante y `zeroize()`. |
 | **A03 Injection / XSS** | Validación Zod en cada entrada; esquemas `javascript:`/`data:`/`chrome:` bloqueados en `extractHostname`; Content Script jamás usa `innerHTML` con datos de usuario ni `eval()`. |
 | **A04 Insecure Design** | Modelo de amenazas STRIDE aplicado: anti-replay (`±30 s` + caché `msgId`), pinning anti-MITM en QR y anti-phishing de doble capa (`eTLD+1`). |
 | **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`). |

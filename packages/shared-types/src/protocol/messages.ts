@@ -9,7 +9,6 @@
 
 import { z } from 'zod';
 import { CRYPTO_ALGORITHMS, PROTOCOL_VERSION } from '../common/constants.js';
-import { VaultDocumentSchema } from '../core/credential.js';
 import {
   HandshakeConfirmSchema,
   HandshakePqAnswerSchema,
@@ -161,18 +160,9 @@ export const DecryptedChannelMessageSchema = z.discriminatedUnion('kind', [
     approved: z.boolean(),
     approvedAt: z.number().int().positive(),
   }),
-  z.object({
-    kind: z.literal('vault_sync_snapshot'),
-    snapshotId: z.string().uuid(),
-    vault: VaultDocumentSchema,
-    sentAt: z.number().int().positive(),
-  }),
-  z.object({
-    kind: z.literal('vault_sync_ack'),
-    snapshotId: z.string().uuid(),
-    revision: z.number().int().nonnegative(),
-    receivedAt: z.number().int().positive(),
-  }),
+  // Nota de seguridad (protocolo v2): la bóveda completa NUNCA viaja hacia la extensión.
+  // La replicación entre dispositivos con bóveda se realiza mediante sobres sellados del
+  // buzón cifrado (Fase 4); la extensión solo recibe la credencial puntual autorizada.
   z.object({
     kind: z.literal('ping'),
     sentAt: z.number().int().positive(),

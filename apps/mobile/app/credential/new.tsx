@@ -12,13 +12,16 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
+import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
 import { MOBILE_TOKENS } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { ServiceLogo } from '../../src/components/atoms/ServiceLogo.js';
+import { noticeFromError } from '../../src/core/notices.js';
 import { generateStrongPassword } from '../../src/core/password-generator.js';
 
 export default function NewCredentialScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const noticeText = useNoticeText();
   const params = useLocalSearchParams<{
     prefillTotp?: string;
     prefillService?: string;
@@ -87,14 +90,24 @@ export default function NewCredentialScreen(): React.ReactElement {
       });
       router.back();
     } catch (err: unknown) {
-      Alert.alert(
-        'Validación',
-        err instanceof Error ? err.message : 'Verifica todos los campos requeridos.',
-      );
+      Alert.alert(t('form.validationTitle'), noticeText(noticeFromError(err, 'error.VALIDATION_ERROR')));
     } finally {
       setSaving(false);
     }
-  }, [accentColor, addCredential, domain, faviconUrl, iconKey, notes, password, serviceName, totpInput, username]);
+  }, [
+    accentColor,
+    addCredential,
+    domain,
+    faviconUrl,
+    iconKey,
+    noticeText,
+    notes,
+    password,
+    serviceName,
+    t,
+    totpInput,
+    username,
+  ]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
@@ -154,11 +167,11 @@ export default function NewCredentialScreen(): React.ReactElement {
           style={styles.input}
         />
 
-        <Text style={styles.label}>Secreto 2FA TOTP o URI otpauth:// (opcional)</Text>
+        <Text style={styles.label}>{t('form.totpSecret')}</Text>
         <TextInput
           value={totpInput}
           onChangeText={setTotpInput}
-          placeholder="Base32 o otpauth://totp/..."
+          placeholder={t('form.totpPlaceholder')}
           placeholderTextColor={MOBILE_TOKENS.colors.muted}
           autoCapitalize="none"
           autoCorrect={false}

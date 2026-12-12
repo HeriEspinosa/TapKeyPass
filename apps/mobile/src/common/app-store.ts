@@ -1,6 +1,9 @@
 /**
  * Store global Zustand de TapKeyPass Mobile que orquesta la bóveda cifrada y el canal PQ-E2EE.
  * Autor: Ing. Heri Espinosa
+ *
+ * Los mensajes de estado se guardan como `AppNotice` tipados (código + parámetros) y la interfaz
+ * los traduce con i18n; los textos de los diálogos biométricos del sistema se traducen aquí.
  */
 
 import type {
@@ -11,6 +14,7 @@ import type {
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
 import { VaultService } from '../core/vault-service.js';
 import { pickEncryptedBackupFile, shareEncryptedBackupFile } from '../infrastructure/backup-file.adapter.js';
 import { ExpoBiometricAuthAdapter } from '../infrastructure/biometric.adapter.js';
@@ -23,6 +27,7 @@ import {
   type ReadyBrowserTabContext,
 } from '../infrastructure/relay-sync.client.js';
 import { ExpoSecureKeyringAdapter } from '../infrastructure/secure-keyring.adapter.js';
+import i18n from './i18n.js';
 
 ensureMobileCryptoBootstrap();
 
@@ -38,11 +43,11 @@ interface MobileAppStore {
   entries: CredentialEntry[];
   revision: number;
   syncState: MobileSyncState;
-  syncDetail: string | null;
+  syncNotice: AppNotice | null;
   peerOnline: boolean;
   readyTab: ReadyBrowserTabContext | null;
   lastInjectionNotice: InjectionResultNotice | null;
-  statusBanner: string | null;
+  statusBanner: AppNotice | null;
   busy: boolean;
   unlockVault: () => Promise<void>;
   lockVault: () => void;
@@ -55,7 +60,6 @@ interface MobileAppStore {
     credential: CredentialEntry,
     allowDomainOverride?: boolean,
   ) => Promise<void>;
-  syncVaultSnapshot: () => void;
   exportVaultBackup: (passphrase: string) => Promise<string>;
   importVaultBackup: (passphrase: string, mode?: 'merge' | 'replace') => Promise<number>;
   clearBanner: () => void;
@@ -68,11 +72,11 @@ function getRelayClient(): MobileRelaySyncClient {
     const label = Platform.OS === 'ios' ? 'TapKeyPass iOS' : 'TapKeyPass Android';
     relayClient = new MobileRelaySyncClient(
       {
-        onStateChange: (nextState, detail) => {
+        onStateChange: (nextState, notice) => {
           useMobileAppStore.setState({
             syncState: nextState,
-            syncDetail: detail ?? null,
-            statusBanner: detail ?? null,
+            syncNotice: notice ?? null,
+            statusBanner: notice ?? null,
           });
         },
         onPeerOnlineChange: (online) => {
@@ -82,7 +86,7 @@ function getRelayClient(): MobileRelaySyncClient {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           useMobileAppStore.setState({
             readyTab: context,
-            statusBanner: `Extensión lista en ${context.tabHostname}. Toca la cuenta para autocompletar.`,
+            statusBanner: createNotice('browser.ready', { host: context.tabHostname }),
           });
         },
         onInjectionAck: (ack) => {
@@ -94,7 +98,9 @@ function getRelayClient(): MobileRelaySyncClient {
           useMobileAppStore.setState({
             lastInjectionNotice: ack,
             readyTab: ack.status === 'injected' ? null : useMobileAppStore.getState().readyTab,
-            statusBanner: ack.message ?? `Estado de inyección: ${ack.status}`,
+            statusBanner: createNotice(`injection.${ack.status}`, {
+              host: ack.activeHostname ?? '',
+            }),
           });
         },
       },
@@ -109,7 +115,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   entries: [],
   revision: 0,
   syncState: 'disconnected',
-  syncDetail: null,
+  syncNotice: null,
   peerOnline: false,
   readyTab: null,
   lastInjectionNotice: null,
@@ -119,7 +125,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   unlockVault: async () => {
     set({ busy: true, statusBanner: null });
     try {
-      const vault = await vaultService.unlock('Desbloquear bóveda cifrada TapKeyPass');
+      const vault = await vaultService.unlock(i18n.t('biometric.unlockPrompt'));
       set({
         unlocked: true,
         entries: vault.entries,
@@ -129,7 +135,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     } catch (err: unknown) {
       set({
         busy: false,
-        statusBanner: err instanceof Error ? err.message : 'No se pudo desbloquear la bóveda.',
+        statusBanner: noticeFromError(err, 'vault.unlockFailed'),
       });
     }
   },
@@ -140,7 +146,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       unlocked: false,
       entries: [],
       readyTab: null,
-      statusBanner: 'Bóveda bloqueada y claves eliminadas de memoria.',
+      statusBanner: createNotice('vault.locked'),
     });
   },
 
@@ -150,7 +156,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     set({
       entries: snap.entries,
       revision: snap.revision,
-      statusBanner: `Cuenta "${created.serviceName}" cifrada y guardada.`,
+      statusBanner: createNotice('vault.saved', { service: created.serviceName }),
     });
     return created;
   },
@@ -161,7 +167,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     set({
       entries: snap.entries,
       revision: snap.revision,
-      statusBanner: `Cuenta "${updated.serviceName}" actualizada.`,
+      statusBanner: createNotice('vault.updated', { service: updated.serviceName }),
     });
     return updated;
   },
@@ -172,7 +178,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     set({
       entries: snap.entries,
       revision: snap.revision,
-      statusBanner: 'Credencial eliminada permanentemente.',
+      statusBanner: createNotice('vault.deleted'),
     });
   },
 
@@ -183,7 +189,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     } catch (err: unknown) {
       set({
         syncState: 'error',
-        statusBanner: err instanceof Error ? err.message : 'Código QR inválido o expirado.',
+        statusBanner: noticeFromError(err, 'qr.invalid'),
       });
     }
   },
@@ -196,19 +202,24 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   sendCredentialToBrowser: async (credential, allowDomainOverride = false) => {
     // Requerimos autorización biométrica explícita antes de liberar la contraseña por red.
     const auth = await biometricsAdapter.authenticate(
-      `Autorizar envío seguro de ${credential.serviceName}`,
+      i18n.t('biometric.sendPrompt', { service: credential.serviceName }),
     );
     if (!auth.authenticated) {
-      set({ statusBanner: 'Envío cancelado: verificación biométrica no completada.' });
+      set({ statusBanner: createNotice('send.cancelledBiometric') });
       return;
     }
 
     const readyTab = get().readyTab;
-    getRelayClient().sendCredential(credential, {
-      requestId: readyTab?.requestId,
-      targetOrigin: readyTab?.tabOrigin,
-      allowDomainOverride,
-    });
+    try {
+      getRelayClient().sendCredential(credential, {
+        requestId: readyTab?.requestId,
+        targetOrigin: readyTab?.tabOrigin,
+        allowDomainOverride,
+      });
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+      return;
+    }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     await vaultService.markCredentialUsed(credential.id);
@@ -216,20 +227,14 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     set({
       entries: snap.entries,
       revision: snap.revision,
-      statusBanner: `Credencial de ${credential.serviceName} cifrada y enviada al navegador.`,
+      statusBanner: createNotice('send.sent', { service: credential.serviceName }),
     });
-  },
-
-  syncVaultSnapshot: () => {
-    const snap = vaultService.getVaultSnapshot();
-    getRelayClient().sendEncryptedVaultSnapshot(snap);
-    set({ statusBanner: `Instantánea cifrada (rev. ${snap.revision}) enviada por canal PQ-E2EE.` });
   },
 
   exportVaultBackup: async (passphrase) => {
     const backup = vaultService.exportBackup(passphrase);
     const uri = await shareEncryptedBackupFile(backup);
-    set({ statusBanner: 'Respaldo cifrado .tkpv generado con Argon2id + XChaCha20-Poly1305.' });
+    set({ statusBanner: createNotice('backup.exported') });
     return uri;
   },
 
@@ -242,7 +247,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     set({
       entries: updatedVault.entries,
       revision: updatedVault.revision,
-      statusBanner: `Respaldo importado correctamente (${updatedVault.entries.length} cuentas cifradas).`,
+      statusBanner: createNotice('backup.imported', { count: updatedVault.entries.length }),
     });
     return updatedVault.entries.length;
   },

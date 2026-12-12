@@ -2,13 +2,15 @@
  * Codificador y decodificador compacto del código QR de emparejamiento efímero PQ-E2EE.
  * Autor: Ing. Heri Espinosa
  *
- * Formato compacto: `tkp://pair?v=1&sid=...&r=...&x=...&p=...&n=...&e=...` (~225 caracteres,
- * QR Versión 7 para lectura instantánea en cámara móvil incluso con poca luz),
+ * Formato compacto: `tkp://pair?v=2&sid=...&r=...&x=...&p=...&n=...&e=...&a=<suite>` (~250 caracteres,
+ * QR Versión 8 para lectura instantánea en cámara móvil incluso con poca luz),
  * manteniendo además compatibilidad de lectura con el formato heredado `tkp://pair?d=<base64url>`.
+ *
+ * El parámetro `a` fija la suite KEM híbrida elegida por la extensión; el móvil rechaza cualquier
+ * oferta que intente negociar una suite distinta (protección anti-downgrade).
  */
 
 import {
-  CRYPTO_ALGORITHMS,
   PAIRING_URI_PREFIX,
   PROTOCOL_VERSION,
   PairingExpiredError,
@@ -51,7 +53,7 @@ export function createPairingQrData(options: CreatePairingQrOptions): {
     pqHash: encodeBase64Url(options.keyPair.pqPubKeyHash),
     nonce: encodeBase64Url(options.keyPair.pairingNonce),
     exp: nowMs + ttlMs,
-    alg: CRYPTO_ALGORITHMS.KEM_HYBRID,
+    alg: options.keyPair.suite,
   };
 
   const parsed = PairingQrPayloadSchema.safeParse(payload);
@@ -67,6 +69,7 @@ export function createPairingQrData(options: CreatePairingQrOptions): {
     p: parsed.data.pqHash,
     n: parsed.data.nonce,
     e: String(parsed.data.exp),
+    a: parsed.data.alg,
   });
 
   return {
@@ -109,7 +112,7 @@ export function parsePairingQrUri(rawUri: string, nowMs: number = Date.now()): P
       pqHash: params.get('p') ?? '',
       nonce: params.get('n') ?? '',
       exp: expNum,
-      alg: CRYPTO_ALGORITHMS.KEM_HYBRID,
+      alg: params.get('a') ?? '',
     };
   }
 

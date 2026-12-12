@@ -7,6 +7,7 @@ import { generateTotpToken } from '@tapkeypass/shared-crypto';
 import type { TotpConfig } from '@tapkeypass/shared-types';
 import { ShieldCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { MOBILE_TOKENS } from '../../common/tokens.js';
 
@@ -21,6 +22,7 @@ function formatCodeGroups(code: string): string {
 }
 
 export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config }) => {
+  const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState(() => generateTotpToken(config));
 
   useEffect(() => {
@@ -37,13 +39,16 @@ export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config })
   return (
     <View
       accessible
-      accessibilityLabel={`Código de verificación 2FA ${snapshot.code}, expira en ${snapshot.remainingSeconds} segundos`}
+      accessibilityLabel={t('totp.a11yLabel', {
+        code: snapshot.code,
+        seconds: snapshot.remainingSeconds,
+      })}
       style={styles.card}
     >
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <ShieldCheck size={16} color="#5EEAD4" />
-          <Text style={styles.title}>Autenticación 2FA (TOTP · {config.algorithm})</Text>
+          <Text style={styles.title}>{t('totp.title', { algorithm: config.algorithm })}</Text>
         </View>
         <Text style={[styles.timerText, urgent && styles.timerUrgent]}>
           {snapshot.remainingSeconds}s

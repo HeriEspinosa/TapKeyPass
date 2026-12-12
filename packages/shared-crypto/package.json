@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ing. Heri Espinosa",
-  "description": "Motor criptográfico híbrido post-cuántico (ML-KEM-768 + X25519 + HKDF-SHA256 + XChaCha20-Poly1305 + Argon2id) para TapKeyPass.",
+  "description": "Motor criptográfico híbrido post-cuántico (ML-KEM-1024/768 + X25519 + HKDF-SHA256 + XChaCha20-Poly1305 + Argon2id) para TapKeyPass.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

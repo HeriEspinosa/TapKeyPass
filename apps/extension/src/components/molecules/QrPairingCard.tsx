@@ -3,6 +3,7 @@
  * Autor: Ing. Heri Espinosa
  */
 
+import { DEFAULT_KEM_SUITE, KEM_SUITE_DESCRIPTORS } from '@tapkeypass/shared-types';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
 import React, { useEffect, useState } from 'react';
@@ -77,7 +78,7 @@ export const QrPairingCard: React.FC<QrPairingCardProps> = React.memo(
         </div>
 
         <p className="text-center text-xs text-muted">
-          {t('labels.qrSubtitle')}{' '}
+          {t('labels.qrSubtitle', { suite: KEM_SUITE_DESCRIPTORS[DEFAULT_KEM_SUITE].displayName })}{' '}
           <span className={`font-bold ${isExpired ? 'text-red-400' : 'text-teal-300'}`}>
             {remainingSeconds}s
           </span>

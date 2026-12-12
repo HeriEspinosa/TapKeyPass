@@ -53,6 +53,9 @@ function createTestDeps(authSuccess = true): {
   };
 }
 
+/** Texto de diálogo biométrico usado en pruebas (la interfaz real lo traduce con i18n). */
+const UNLOCK_PROMPT = 'Unlock TapKeyPass vault';
+
 describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
   it('cifra todas las credenciales antes de persistirlas y bloquea accesos cuando la bóveda está cerrada', async () => {
     const deps = createTestDeps(true);
@@ -60,7 +63,7 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
 
     expect(() => service.getVaultSnapshot()).toThrow(TapKeyPassError);
 
-    await service.unlock();
+    await service.unlock(UNLOCK_PROMPT);
     const aws = await service.addCredential({
       serviceName: 'AWS Console',
       iconKey: 'custom',
@@ -85,7 +88,7 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
     // Bloqueo y reapertura con descifrado limpio
     service.lock();
     expect(service.isUnlocked()).toBe(false);
-    const reopened = await service.unlock();
+    const reopened = await service.unlock(UNLOCK_PROMPT);
     expect(reopened.entries).toHaveLength(1);
     expect(reopened.entries[0]?.username).toBe('devops@tapkeypass.dev');
   });
@@ -93,7 +96,7 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
   it('prioriza en búsqueda las cuentas que coinciden con el dominio activo del navegador', async () => {
     const deps = createTestDeps(true);
     const service = new VaultService(deps);
-    await service.unlock();
+    await service.unlock(UNLOCK_PROMPT);
 
     await service.addCredential({
       serviceName: 'Facebook',
@@ -123,7 +126,7 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
   it('exporta e importa respaldos cifrados .tkpv combinando entradas de forma segura', async () => {
     const depsA = createTestDeps(true);
     const vaultA = new VaultService(depsA);
-    await vaultA.unlock();
+    await vaultA.unlock(UNLOCK_PROMPT);
     await vaultA.addCredential({
       serviceName: 'Outlook',
       iconKey: 'outlook',
@@ -143,7 +146,7 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
 
     const depsB = createTestDeps(true);
     const vaultB = new VaultService(depsB);
-    await vaultB.unlock();
+    await vaultB.unlock(UNLOCK_PROMPT);
     const merged = await vaultB.importBackup(backup, 'RespaldoMaestro#2026', 'merge');
     expect(merged.entries).toHaveLength(1);
     expect(merged.entries[0]?.serviceName).toBe('Outlook');
@@ -151,7 +154,7 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
 
   it('rechaza desbloqueo si la autenticación biométrica falla y genera contraseñas fuertes CSPRNG', async () => {
     const deniedService = new VaultService(createTestDeps(false));
-    await expect(deniedService.unlock()).rejects.toThrow(TapKeyPassError);
+    await expect(deniedService.unlock(UNLOCK_PROMPT)).rejects.toThrow(TapKeyPassError);
 
     const password = generateStrongPassword({ length: 24, includeSymbols: true });
     expect(password).toHaveLength(24);
@@ -176,7 +179,7 @@ describe('TapKeyPass Mobile — VaultService y Generador CSPRNG', () => {
       biometrics: baseDeps.biometrics,
     });
 
-    await service.unlock();
+    await service.unlock(UNLOCK_PROMPT);
     const created = await service.addCredential({
       serviceName: 'GitHub Enterprise',
       iconKey: 'github',

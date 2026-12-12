@@ -5,8 +5,8 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  CRYPTO_ALGORITHMS,
   CredentialEntrySchema,
+  DEFAULT_KEM_SUITE,
   DecryptedChannelMessageSchema,
   PROTOCOL_VERSION,
   PairingQrPayloadSchema,
@@ -95,9 +95,21 @@ describe('Catálogo de servicios y validación Zod', () => {
       pqHash: 'B'.repeat(43),
       nonce: 'C'.repeat(22),
       exp: Date.now() + 90_000,
-      alg: CRYPTO_ALGORITHMS.KEM_HYBRID,
+      alg: DEFAULT_KEM_SUITE,
     });
     expect(qrResult.success).toBe(true);
+
+    const unknownSuite = PairingQrPayloadSchema.safeParse({
+      v: PROTOCOL_VERSION,
+      sid: '550e8400-e29b-41d4-a716-446655440001',
+      relay: 'wss://relay.tapkeypass.dev/ws',
+      x25519: 'A'.repeat(43),
+      pqHash: 'B'.repeat(43),
+      nonce: 'C'.repeat(22),
+      exp: Date.now() + 90_000,
+      alg: 'ML-KEM-512+X25519',
+    });
+    expect(unknownSuite.success).toBe(false);
 
     const injectMsg = DecryptedChannelMessageSchema.safeParse({
       kind: 'credential_inject',

@@ -1,6 +1,9 @@
 /**
- * Pantalla de estado de sincronización PQ-E2EE, respaldos cifrados `.tkpv` (Argon2id),
+ * Pantalla de estado del canal PQ-E2EE con la extensión, respaldos cifrados `.tkpv` (Argon2id),
  * cambio de idioma ES/EN y bloqueo inmediato de la bóveda.
+ *
+ * Nota (protocolo v2): ya no existe el envío de la bóveda completa a la extensión; la extensión
+ * solo recibe la credencial puntual que el usuario autoriza con biometría.
  * Autor: Ing. Heri Espinosa
  */
 
@@ -9,11 +12,14 @@ import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
+import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
 import { MOBILE_TOKENS } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
+import { noticeFromError } from '../../src/core/notices.js';
 
 export default function SyncAndBackupScreen(): React.ReactElement {
   const { t, i18n } = useTranslation();
+  const noticeText = useNoticeText();
   const [passphrase, setPassphrase] = useState<string>('');
   const [working, setWorking] = useState<boolean>(false);
 
@@ -22,14 +28,13 @@ export default function SyncAndBackupScreen(): React.ReactElement {
   const syncState = useMobileAppStore((s) => s.syncState);
   const peerOnline = useMobileAppStore((s) => s.peerOnline);
   const disconnectRelay = useMobileAppStore((s) => s.disconnectRelay);
-  const syncVaultSnapshot = useMobileAppStore((s) => s.syncVaultSnapshot);
   const exportVaultBackup = useMobileAppStore((s) => s.exportVaultBackup);
   const importVaultBackup = useMobileAppStore((s) => s.importVaultBackup);
   const lockVault = useMobileAppStore((s) => s.lockVault);
 
   const handleExport = useCallback(async () => {
     if (passphrase.length < 8) {
-      Alert.alert('Contraseña débil', 'Usa una contraseña maestra de respaldo de al menos 8 caracteres.');
+      Alert.alert(t('sync.weakPassphraseTitle'), t('sync.weakPassphraseBody'));
       return;
     }
     setWorking(true);
@@ -37,15 +42,15 @@ export default function SyncAndBackupScreen(): React.ReactElement {
       await exportVaultBackup(passphrase);
       setPassphrase('');
     } catch (err: unknown) {
-      Alert.alert('Error de exportación', err instanceof Error ? err.message : 'Error inesperado.');
+      Alert.alert(t('sync.exportErrorTitle'), noticeText(noticeFromError(err, 'error.CRYPTO_ERROR')));
     } finally {
       setWorking(false);
     }
-  }, [exportVaultBackup, passphrase]);
+  }, [exportVaultBackup, noticeText, passphrase, t]);
 
   const handleImport = useCallback(async () => {
     if (passphrase.length < 8) {
-      Alert.alert('Contraseña requerida', 'Introduce la contraseña maestra del respaldo .tkpv.');
+      Alert.alert(t('sync.passphraseRequiredTitle'), t('sync.passphraseRequiredBody'));
       return;
     }
     setWorking(true);
@@ -53,14 +58,17 @@ export default function SyncAndBackupScreen(): React.ReactElement {
       const count = await importVaultBackup(passphrase, 'merge');
       setPassphrase('');
       if (count > 0) {
-        Alert.alert('Respaldo importado', `Bóveda actualizada con ${count} credenciales cifradas.`);
+        Alert.alert(t('sync.importedTitle'), t('sync.importedBody', { count }));
       }
     } catch (err: unknown) {
-      Alert.alert('Error de importación', err instanceof Error ? err.message : 'Contraseña o archivo inválido.');
+      Alert.alert(
+        t('sync.importErrorTitle'),
+        noticeText(noticeFromError(err, 'error.DECRYPTION_FAILED')),
+      );
     } finally {
       setWorking(false);
     }
-  }, [importVaultBackup, passphrase]);
+  }, [importVaultBackup, noticeText, passphrase, t]);
 
   const toggleLanguage = useCallback(() => {
     const next = i18n.language === 'es' ? 'en' : 'es';
@@ -75,14 +83,13 @@ export default function SyncAndBackupScreen(): React.ReactElement {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('sync.sessionCard')}</Text>
           <Text style={styles.metaText}>
-            Estado: {syncState} · Extensión: {peerOnline ? 'Conectada' : 'Sin conexión'} · Rev. #{revision}
+            {t('sync.sessionStatus', {
+              state: t(`status.${syncState}`),
+              peer: peerOnline ? t('sync.peerOnline') : t('sync.peerOffline'),
+              revision,
+            })}
           </Text>
           <View style={styles.buttonStack}>
-            <PrimaryButton
-              label={t('sync.syncSnapshot')}
-              disabled={!unlocked || syncState !== 'paired'}
-              onPress={syncVaultSnapshot}
-            />
             <PrimaryButton
               label={t('sync.disconnect')}
               variant="secondary"
@@ -121,7 +128,7 @@ export default function SyncAndBackupScreen(): React.ReactElement {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('sync.languageLabel')}</Text>
           <PrimaryButton
-            label={`Idioma actual: ${i18n.language.toUpperCase()} (Cambiar)`}
+            label={t('sync.languageCurrent', { language: i18n.language.toUpperCase() })}
             variant="secondary"
             onPress={toggleLanguage}
           />

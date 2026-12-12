@@ -12,17 +12,19 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
+import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
 import { MOBILE_TOKENS } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 
 export default function QrScannerScreen(): React.ReactElement {
   const { t } = useTranslation();
+  const noticeText = useNoticeText();
   const [permission, requestPermission] = useCameraPermissions();
   const [scannedLock, setScannedLock] = useState<boolean>(false);
   const [manualUri, setManualUri] = useState<string>('');
 
   const syncState = useMobileAppStore((s) => s.syncState);
-  const syncDetail = useMobileAppStore((s) => s.syncDetail);
+  const syncNotice = useMobileAppStore((s) => s.syncNotice);
   const pairFromQrUri = useMobileAppStore((s) => s.pairFromQrUri);
 
   const handleBarcodeScanned = useCallback(
@@ -94,7 +96,8 @@ export default function QrScannerScreen(): React.ReactElement {
       <View style={styles.statusCard}>
         <ShieldCheck size={18} color="#5EEAD4" />
         <Text style={styles.statusText}>
-          {syncState.toUpperCase()} {syncDetail ? `· ${syncDetail}` : ''}
+          {t(`status.${syncState}`)}
+          {syncNotice ? ` · ${noticeText(syncNotice)}` : ''}
         </Text>
       </View>
 

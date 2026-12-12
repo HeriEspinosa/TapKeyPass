@@ -64,8 +64,9 @@ export class VaultService {
   /**
    * Solicita autenticación biométrica (o PIN del dispositivo), recupera o provisiona
    * la clave de 256 bits en hardware y descifra la bóveda en memoria.
+   * @param promptMessage Texto ya traducido que el sistema operativo mostrará en el diálogo biométrico.
    */
-  public async unlock(promptMessage = 'Desbloquear bóveda TapKeyPass'): Promise<VaultDocument> {
+  public async unlock(promptMessage: string): Promise<VaultDocument> {
     const auth = await this.deps.biometrics.authenticate(promptMessage);
     if (!auth.authenticated) {
       throw new TapKeyPassError(

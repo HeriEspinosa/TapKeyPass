@@ -6,7 +6,7 @@
  * eludir la validación anti-phishing de dominio.
  */
 
-import { DetectedFieldsSummarySchema } from '@tapkeypass/shared-types';
+import { DetectedFieldsSummarySchema, KemSuiteIdSchema } from '@tapkeypass/shared-types';
 import { z } from 'zod';
 
 export const PairingStatusSchema = z.enum([
@@ -32,6 +32,42 @@ export const PendingPhishingAlertSchema = z.object({
 
 export type PendingPhishingAlert = z.infer<typeof PendingPhishingAlertSchema>;
 
+/**
+ * Códigos de eventos visibles del Service Worker. El SW nunca construye textos: publica un
+ * código con parámetros y el Popup lo traduce con i18n (`events.<código>`), en español o inglés.
+ */
+export const ExtensionEventCodeSchema = z.enum([
+  'relay.preparingQr',
+  'relay.awaitingScan',
+  'relay.interrupted',
+  'relay.unreachable',
+  'relay.serverError',
+  'peer.connected',
+  'peer.disconnected',
+  'pairing.paired',
+  'pairing.failed',
+  'session.closed',
+  'frame.rejected',
+  'tab.notWeb',
+  'tab.prepared',
+  'tab.noFields',
+  'phishing.blocked',
+  'phishing.cancelled',
+  'injection.injected',
+  'injection.domain_mismatch_blocked',
+  'injection.no_fields_found',
+  'injection.error',
+]);
+
+export type ExtensionEventCode = z.infer<typeof ExtensionEventCodeSchema>;
+
+export const ExtensionEventSchema = z.object({
+  code: ExtensionEventCodeSchema,
+  params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+});
+
+export type ExtensionEvent = z.infer<typeof ExtensionEventSchema>;
+
 export const ExtensionPublicStateSchema = z.object({
   status: PairingStatusSchema,
   relayUrl: z.string().url(),
@@ -39,6 +75,8 @@ export const ExtensionPublicStateSchema = z.object({
   qrUri: z.string().nullable(),
   qrExpiresAt: z.number().int().positive().nullable(),
   pairedDeviceLabel: z.string().nullable(),
+  /** Suite KEM híbrida de la sesión activa (null si no hay sesión emparejada). */
+  pairedSuite: KemSuiteIdSchema.nullable(),
   peerOnline: z.boolean(),
   lastPreparedTab: z
     .object({
@@ -50,7 +88,7 @@ export const ExtensionPublicStateSchema = z.object({
       preparedAt: z.number().int().positive(),
     })
     .nullable(),
-  lastEventMessage: z.string().nullable(),
+  lastEvent: ExtensionEventSchema.nullable(),
   pendingPhishingAlert: PendingPhishingAlertSchema.nullable(),
 });
 

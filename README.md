@@ -4,7 +4,7 @@
 
 **Autor:** Ing. Heri Espinosa  
 **Licencia:** MIT  
-**Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · React Native + Expo SDK 58 + Expo Router · Zod · Vitest
+**Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-1024` / `ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · React Native + Expo SDK 58 + Expo Router · Zod · Vitest
 
 ---
 
@@ -15,7 +15,7 @@
 1. Abres la extensión **TapKeyPass** en el navegador y pulsas **«Detectar y resaltar campos»**.
 2. La extensión localiza automáticamente los campos de usuario/correo y contraseña (incluso dentro de **Shadow DOM**), los marca con un badge temporal no intrusivo y notifica por túnel cifrado a tu teléfono.
 3. En la app móvil, tocas la cuenta correspondiente (por ejemplo *AWS*, *GitHub*, *Outlook*, *Facebook* o *Google*) y confirmas con tu biometría.
-4. La credencial viaja cifrada extremo a extremo (**ML-KEM-768 + X25519 + XChaCha20-Poly1305**) a través del servidor relay en menos de **300 ms**.
+4. La credencial viaja cifrada extremo a extremo (**ML-KEM-1024 + X25519 + XChaCha20-Poly1305**) a través del servidor relay en menos de **300 ms**.
 5. La extensión verifica el origen (protección **anti-phishing**), valida la frescura y unicidad del mensaje (**anti-replay**), limpia cualquier texto previo en los inputs, inyecta las credenciales mediante el descriptor nativo `HTMLInputElement.prototype.value` (compatible con React, Vue, Angular y Web Components) y limpia los secretos de memoria al instante.
 
 ---
@@ -26,7 +26,7 @@
 Tap_key_pass/
 ├── packages/
 │   ├── shared-types/      # Contratos TypeScript estrictos, entidades, catálogo de servicios, anti-phishing y esquemas Zod
-│   └── shared-crypto/     # Motor híbrido post-cuántico: ML-KEM-768 + X25519, HKDF, XChaCha20-Poly1305, Argon2id, QR y Anti-Replay
+│   └── shared-crypto/     # Motor híbrido post-cuántico con agilidad criptográfica: ML-KEM-1024/768 + X25519, HKDF, XChaCha20-Poly1305, Argon2id, QR y Anti-Replay
 ├── apps/
 │   ├── relay-server/      # Servidor Relay WebSocket Zero-Knowledge (Fastify 5 + Helmet + Rate Limit + Pino redaction)
 │   ├── extension/         # Extensión Chrome/Edge/Brave Manifest V3 (Vite 8 + React 19 + Tailwind 4 + SW resiliente + Content Script)
@@ -135,7 +135,9 @@ npx eas build --profile production --platform all
 
 ## 5. Checklist de Seguridad Implementado
 
-- [x] **Cifrado Híbrido Post-Cuántico (PQ-E2EE):** `ML-KEM-768` (NIST FIPS 203) + `X25519` combinados con `HKDF-SHA256` con separación de subclaves por dirección.
+- [x] **Cifrado Híbrido Post-Cuántico (PQ-E2EE):** `ML-KEM-1024` (NIST FIPS 203, categoría 5; suite por defecto) o `ML-KEM-768` (compatibilidad) + `X25519` combinados con `HKDF-SHA256` con separación de subclaves por dirección.
+- [x] **Agilidad criptográfica con protección anti-downgrade:** la suite KEM se fija en el QR (`a=`), se verifica en la oferta y la respuesta, y queda ligada al transcript y a la derivación HKDF (protocolo v2).
+- [x] **La bóveda nunca viaja a la extensión:** el navegador solo recibe la credencial puntual autorizada con biometría.
 - [x] **Pinning Anti-MITM en Código QR:** El QR incluye `pqHash = SHA-256(mlKem768PublicKey)` y TTL corto (90 s); cualquier sustitución de 1 byte en el relay aborta la sesión de inmediato.
 - [x] **Cifrado Autenticado AEAD:** `XChaCha20-Poly1305` (nonce CSPRNG de 192 bits) con soporte `AES-256-GCM` y AAD obligatorio sobre `version`, `sessionId`, `msgId`, `timestamp`, `direction` y `algorithm`.
 - [x] **Protección Anti-Replay:** Caché acotada de `msgId` únicos + ventana temporal estricta de `±30 s` que persiste ante hibernaciones del Service Worker MV3.

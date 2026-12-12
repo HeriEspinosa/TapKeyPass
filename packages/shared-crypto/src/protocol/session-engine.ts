@@ -3,7 +3,9 @@
  * Autor: Ing. Heri Espinosa
  *
  * Encapsula:
- * - Handshake completo híbrido ML-KEM-768 + X25519 con confirmación mutua HMAC.
+ * - Handshake completo híbrido ML-KEM (suite negociada) + X25519 con confirmación mutua HMAC.
+ * - Protección anti-downgrade: la suite fijada en el QR debe coincidir con la oferta y la respuesta,
+ *   y además queda ligada al transcript y a la derivación HKDF.
  * - Cifrado y descifrado de `DecryptedChannelMessage` con AAD estricto y anti-replay.
  * - Serialización/hidratación controlada para sobrevivir hibernaciones del Service Worker MV3.
  */
@@ -13,7 +15,9 @@ import {
   CryptoError,
   DecryptedChannelMessageSchema,
   EncryptedFrameSchema,
+  KemSuiteIdSchema,
   PROTOCOL_VERSION,
+  PeerRoleSchema,
   ValidationError,
   type AeadAlgorithm,
   type DecryptedChannelMessage,
@@ -22,9 +26,11 @@ import {
   type HandshakeConfirm,
   type HandshakePqAnswer,
   type HandshakePqOffer,
+  type KemSuiteId,
   type PairingQrPayload,
   type PeerRole,
 } from '@tapkeypass/shared-types';
+import { z } from 'zod';
 import { decryptAead, encryptAead } from '../core/aead.js';
 import {
   bytesToUtf8,
@@ -50,12 +56,28 @@ import { AntiReplayGuard } from './anti-replay.js';
 export interface SerializedSessionState {
   readonly sessionId: string;
   readonly role: PeerRole;
+  readonly suite: KemSuiteId;
   readonly algorithm: AeadAlgorithm;
   readonly extToMobileKeyB64: string;
   readonly mobileToExtKeyB64: string;
   readonly vaultSyncKeyB64: string;
   readonly seenReplayEntries: readonly [string, number][];
 }
+
+/**
+ * Esquema de validación del estado de sesión serializado. Debe usarse al leer el estado desde
+ * almacenamiento externo (p. ej. `chrome.storage.session`) antes de hidratar el motor.
+ */
+export const SerializedSessionStateSchema = z.object({
+  sessionId: z.string().uuid(),
+  role: PeerRoleSchema,
+  suite: KemSuiteIdSchema,
+  algorithm: z.enum([CRYPTO_ALGORITHMS.AEAD_PRIMARY, CRYPTO_ALGORITHMS.AEAD_FALLBACK]),
+  extToMobileKeyB64: z.string().min(40).max(64),
+  mobileToExtKeyB64: z.string().min(40).max(64),
+  vaultSyncKeyB64: z.string().min(40).max(64),
+  seenReplayEntries: z.array(z.tuple([z.string(), z.number().int()])),
+}) satisfies z.ZodType<SerializedSessionState>;
 
 function buildFrameAad(params: {
   readonly version: number;
@@ -71,6 +93,7 @@ function buildFrameAad(params: {
 }
 
 function buildTranscriptParts(params: {
+  readonly suite: KemSuiteId;
   readonly sessionId: string;
   readonly pairingNonce: Uint8Array;
   readonly mlKemPublicKey: Uint8Array;
@@ -79,7 +102,7 @@ function buildTranscriptParts(params: {
   readonly mobileX25519PublicKey: Uint8Array;
 }): Uint8Array[] {
   return [
-    utf8ToBytes('TAPKEYPASS-TRANSCRIPT-V1'),
+    utf8ToBytes(`TAPKEYPASS-TRANSCRIPT-V2|${params.suite}|`),
     utf8ToBytes(params.sessionId),
     params.pairingNonce,
     params.mlKemPublicKey,
@@ -100,6 +123,7 @@ export function createHandshakePqOffer(
   return {
     type: 'handshake_pq_offer',
     sessionId,
+    suite: keyPair.suite,
     mlKemPublicKeyB64: encodeBase64Url(keyPair.mlKemPublicKey),
     extensionX25519PublicKeyB64: encodeBase64Url(keyPair.x25519PublicKey),
     pairingNonceB64: encodeBase64Url(keyPair.pairingNonce),
@@ -108,8 +132,8 @@ export function createHandshakePqOffer(
 }
 
 /**
- * Procesa la oferta PQ en el dispositivo móvil verificando el compromiso del QR,
- * genera la respuesta ML-KEM-768 + X25519 y retorna el motor de sesión ya derivado.
+ * Procesa la oferta PQ en el dispositivo móvil verificando el compromiso del QR y la suite fijada,
+ * genera la respuesta ML-KEM + X25519 y retorna el motor de sesión ya derivado.
  */
 export function acceptHandshakeOfferOnMobile(params: {
   readonly qrPayload: PairingQrPayload;
@@ -138,13 +162,23 @@ export function acceptHandshakeOfferOnMobile(params: {
       'El nonce de emparejamiento no coincide con el código QR escaneado.',
     );
   }
+  // Anti-downgrade: un relay malicioso no puede forzar una suite distinta a la fijada en el QR.
+  if (offer.suite !== qrPayload.alg) {
+    throw new CryptoError(
+      'PQ_KEY_PIN_MISMATCH',
+      'La suite post-cuántica de la oferta no coincide con la fijada en el código QR. Posible ataque de degradación.',
+      { expectedSuite: qrPayload.alg, receivedSuite: offer.suite },
+    );
+  }
 
+  const suite = qrPayload.alg;
   const mlKemPublicKey = decodeBase64Url(offer.mlKemPublicKeyB64);
   const expectedPqPubHash = decodeBase64Url(qrPayload.pqHash);
   const extensionX25519PublicKey = decodeBase64Url(offer.extensionX25519PublicKeyB64);
   const pairingNonce = decodeBase64Url(qrPayload.nonce);
 
   const encapsulated = encapsulateHybridSecret({
+    suite,
     mlKemPublicKey,
     expectedPqPubHash,
     extensionX25519PublicKey,
@@ -152,6 +186,7 @@ export function acceptHandshakeOfferOnMobile(params: {
 
   try {
     const keys = deriveHybridSessionKeys({
+      suite,
       mlKemSharedSecret: encapsulated.mlKemSharedSecret,
       x25519SharedSecret: encapsulated.x25519SharedSecret,
       sessionId: qrPayload.sid,
@@ -160,6 +195,7 @@ export function acceptHandshakeOfferOnMobile(params: {
     });
 
     const transcript = buildTranscriptParts({
+      suite,
       sessionId: qrPayload.sid,
       pairingNonce,
       mlKemPublicKey,
@@ -174,6 +210,7 @@ export function acceptHandshakeOfferOnMobile(params: {
     const answer: HandshakePqAnswer = {
       type: 'handshake_pq_answer',
       sessionId: qrPayload.sid,
+      suite,
       mlKemCiphertextB64: encodeBase64Url(encapsulated.mlKemCiphertext),
       mobileX25519PublicKeyB64: encodeBase64Url(encapsulated.mobileX25519PublicKey),
       keyConfirmMacB64: encodeBase64Url(mobileConfirmMac),
@@ -184,6 +221,7 @@ export function acceptHandshakeOfferOnMobile(params: {
     const engine = new SessionCryptoEngine({
       sessionId: qrPayload.sid,
       role: 'mobile',
+      suite,
       keys,
       algorithm: params.algorithm ?? CRYPTO_ALGORITHMS.AEAD_PRIMARY,
     });
@@ -195,7 +233,7 @@ export function acceptHandshakeOfferOnMobile(params: {
 }
 
 /**
- * Procesa la respuesta PQ en la extensión, decapsula ML-KEM-768 + X25519, valida la
+ * Procesa la respuesta PQ en la extensión, verifica la suite, decapsula ML-KEM + X25519, valida la
  * confirmación HMAC del móvil y emite el mensaje final de confirmación mutua.
  */
 export function completeHandshakeOnExtension(params: {
@@ -212,12 +250,21 @@ export function completeHandshakeOnExtension(params: {
   if (answer.sessionId !== sessionId) {
     throw new ValidationError('El sessionId de la respuesta PQ no coincide con la sesión activa.');
   }
+  if (answer.suite !== keyPair.suite) {
+    throw new CryptoError(
+      'PQ_KEY_PIN_MISMATCH',
+      'La suite post-cuántica de la respuesta no coincide con la suite de la extensión. Sesión abortada.',
+      { expectedSuite: keyPair.suite, receivedSuite: answer.suite },
+    );
+  }
 
+  const suite = keyPair.suite;
   const mlKemCiphertext = decodeBase64Url(answer.mlKemCiphertextB64);
   const mobileX25519PublicKey = decodeBase64Url(answer.mobileX25519PublicKeyB64);
   const providedMobileMac = decodeBase64Url(answer.keyConfirmMacB64);
 
   const decapsulated = decapsulateHybridSecret({
+    suite,
     mlKemSecretKey: keyPair.mlKemSecretKey,
     extensionX25519SecretKey: keyPair.x25519SecretKey,
     mlKemCiphertext,
@@ -226,6 +273,7 @@ export function completeHandshakeOnExtension(params: {
 
   try {
     const keys = deriveHybridSessionKeys({
+      suite,
       mlKemSharedSecret: decapsulated.mlKemSharedSecret,
       x25519SharedSecret: decapsulated.x25519SharedSecret,
       sessionId,
@@ -234,6 +282,7 @@ export function completeHandshakeOnExtension(params: {
     });
 
     const transcript = buildTranscriptParts({
+      suite,
       sessionId,
       pairingNonce: keyPair.pairingNonce,
       mlKemPublicKey: keyPair.mlKemPublicKey,
@@ -267,6 +316,7 @@ export function completeHandshakeOnExtension(params: {
     const engine = new SessionCryptoEngine({
       sessionId,
       role: 'extension',
+      suite,
       keys,
       algorithm: params.algorithm ?? CRYPTO_ALGORITHMS.AEAD_PRIMARY,
     });
@@ -284,6 +334,8 @@ export function completeHandshakeOnExtension(params: {
 export class SessionCryptoEngine {
   public readonly sessionId: string;
   public readonly role: PeerRole;
+  /** Suite KEM híbrida con la que se estableció la sesión (para auditoría y la interfaz). */
+  public readonly suite: KemSuiteId;
   private readonly algorithm: AeadAlgorithm;
   private readonly extToMobileKey: Uint8Array;
   private readonly mobileToExtKey: Uint8Array;
@@ -294,12 +346,14 @@ export class SessionCryptoEngine {
   public constructor(params: {
     readonly sessionId: string;
     readonly role: PeerRole;
+    readonly suite: KemSuiteId;
     readonly keys: Pick<DerivedSessionKeys, 'extToMobileKey' | 'mobileToExtKey' | 'vaultSyncKey'>;
     readonly algorithm?: AeadAlgorithm;
     readonly antiReplay?: AntiReplayGuard;
   }) {
     this.sessionId = params.sessionId;
     this.role = params.role;
+    this.suite = params.suite;
     this.algorithm = params.algorithm ?? CRYPTO_ALGORITHMS.AEAD_PRIMARY;
     this.extToMobileKey = new Uint8Array(params.keys.extToMobileKey);
     this.mobileToExtKey = new Uint8Array(params.keys.mobileToExtKey);
@@ -424,6 +478,7 @@ export class SessionCryptoEngine {
     return {
       sessionId: this.sessionId,
       role: this.role,
+      suite: this.suite,
       algorithm: this.algorithm,
       extToMobileKeyB64: encodeBase64Url(this.extToMobileKey),
       mobileToExtKeyB64: encodeBase64Url(this.mobileToExtKey),
@@ -445,6 +500,7 @@ export class SessionCryptoEngine {
     return new SessionCryptoEngine({
       sessionId: state.sessionId,
       role: state.role,
+      suite: state.suite,
       algorithm: state.algorithm,
       keys: {
         extToMobileKey: decodeBase64Url(state.extToMobileKeyB64),

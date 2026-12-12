@@ -10,6 +10,7 @@ import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../src/common/app-store.js';
@@ -20,6 +21,7 @@ import { ensureMobileCryptoBootstrap } from '../src/infrastructure/crypto-bootst
 ensureMobileCryptoBootstrap();
 
 export default function RootLayout(): React.ReactElement {
+  const { t } = useTranslation();
   const lockVault = useMobileAppStore((state) => state.lockVault);
   const unlocked = useMobileAppStore((state) => state.unlocked);
   const backgroundSinceRef = useRef<number | null>(null);
@@ -55,11 +57,11 @@ export default function RootLayout(): React.ReactElement {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="credential/new"
-          options={{ title: 'Nueva credencial', presentation: 'modal' }}
+          options={{ title: t('form.newTitle'), presentation: 'modal' }}
         />
         <Stack.Screen
           name="credential/[id]"
-          options={{ title: 'Detalle de cuenta' }}
+          options={{ title: t('detail.title') }}
         />
       </Stack>
     </SafeAreaProvider>

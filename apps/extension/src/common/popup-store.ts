@@ -3,15 +3,24 @@
  * Autor: Ing. Heri Espinosa
  *
  * Actúa como adaptador reactivo limpio hacia el Service Worker MV3 sin almacenar secretos.
+ * Los errores se guardan como códigos (`PopupErrorCode`) que la interfaz traduce con i18n.
  */
 
 import { create } from 'zustand';
 import type { ExtensionPublicState, PopupToSwMessage } from '../core/internal-messages.js';
 
+/** Errores de la interfaz del Popup, traducidos en `errors.<código>`. */
+export type PopupErrorCode =
+  | 'loadFailed'
+  | 'swUnavailable'
+  | 'pairingFailed'
+  | 'relayInvalid'
+  | 'detectFailed';
+
 interface PopupStoreState {
   state: ExtensionPublicState | null;
   busy: boolean;
-  error: string | null;
+  error: PopupErrorCode | null;
   hydrate: () => Promise<void>;
   startPairing: (relayUrl?: string) => Promise<void>;
   unpair: () => Promise<void>;
@@ -44,13 +53,10 @@ export const usePopupStore = create<PopupStoreState>((set) => ({
       if (response.ok && response.state) {
         set({ state: response.state, busy: false });
       } else {
-        set({ error: response.error ?? 'No se pudo cargar el estado.', busy: false });
+        set({ error: 'loadFailed', busy: false });
       }
-    } catch (err: unknown) {
-      set({
-        error: err instanceof Error ? err.message : 'Error de comunicación con el Service Worker.',
-        busy: false,
-      });
+    } catch {
+      set({ error: 'swUnavailable', busy: false });
     }
   },
 
@@ -59,7 +65,7 @@ export const usePopupStore = create<PopupStoreState>((set) => ({
     const response = await sendSwCommand({ action: 'START_PAIRING', relayUrl });
     set({
       state: response.state ?? null,
-      error: response.ok ? null : (response.error ?? 'Error al generar QR.'),
+      error: response.ok ? null : 'pairingFailed',
       busy: false,
     });
   },
@@ -75,7 +81,7 @@ export const usePopupStore = create<PopupStoreState>((set) => ({
     const response = await sendSwCommand({ action: 'UPDATE_RELAY_URL', relayUrl });
     set({
       state: response.state ?? null,
-      error: response.ok ? null : (response.error ?? 'URL de relay inválida.'),
+      error: response.ok ? null : 'relayInvalid',
       busy: false,
     });
   },
@@ -85,7 +91,7 @@ export const usePopupStore = create<PopupStoreState>((set) => ({
     const response = await sendSwCommand({ action: 'DETECT_AND_PREPARE_TAB' });
     set({
       state: response.state ?? null,
-      error: response.ok ? null : (response.error ?? 'No se pudieron detectar campos.'),
+      error: response.ok ? null : 'detectFailed',
       busy: false,
     });
   },

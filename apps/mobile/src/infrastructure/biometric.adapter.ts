@@ -4,6 +4,7 @@
  */
 
 import * as LocalAuthentication from 'expo-local-authentication';
+import i18n from '../common/i18n.js';
 import type { BiometricAuthPort, BiometricAuthResult } from '../core/ports.js';
 
 export class ExpoBiometricAuthAdapter implements BiometricAuthPort {
@@ -22,8 +23,8 @@ export class ExpoBiometricAuthAdapter implements BiometricAuthPort {
 
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage,
-      cancelLabel: 'Cancelar',
-      fallbackLabel: 'Usar código del dispositivo',
+      cancelLabel: i18n.t('biometric.cancel'),
+      fallbackLabel: i18n.t('biometric.useDeviceCode'),
       disableDeviceFallback: false,
     });
 

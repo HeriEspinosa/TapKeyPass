@@ -11,7 +11,7 @@ import { argon2id } from '@noble/hashes/argon2.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { CryptoError, type Argon2Params } from '@tapkeypass/shared-types';
+import { CryptoError, type Argon2Params, type KemSuiteId } from '@tapkeypass/shared-types';
 import { concatBytes, constantTimeEqual, utf8ToBytes, zeroize } from './bytes.js';
 
 /**
@@ -36,6 +36,8 @@ export interface DerivedSessionKeys {
 }
 
 export interface HybridKdfInput {
+  /** Suite KEM negociada: se liga al IKM para impedir reutilizar secretos entre suites. */
+  readonly suite: KemSuiteId;
   readonly mlKemSharedSecret: Uint8Array;
   readonly x25519SharedSecret: Uint8Array;
   readonly sessionId: string;
@@ -86,15 +88,18 @@ export function deriveVaultKeyArgon2id(
 }
 
 /**
- * Combina el secreto post-cuántico ML-KEM-768 y el secreto clásico X25519 mediante
+ * Combina el secreto post-cuántico ML-KEM y el secreto clásico X25519 mediante
  * HKDF-SHA256 con un salt vinculado al `sessionId`, `pairingNonce` y `pqPubKeyHash`.
  *
- * Propiedad híbrida: el canal permanece confidencial mientras al menos uno de los
- * dos esquemas (ML-KEM-768 o X25519) resista al atacante.
+ * IKM = "TAPKEYPASS-HYBRID-V2|<suite>|" ‖ SS_ML-KEM (32 B) ‖ SS_X25519 (32 B)
+ *
+ * El identificador de suite termina en un delimitador y ambos secretos tienen longitud fija,
+ * por lo que la codificación es inequívoca. Propiedad híbrida: el canal permanece confidencial
+ * mientras al menos uno de los dos esquemas (ML-KEM o X25519) resista al atacante.
  */
 export function deriveHybridSessionKeys(input: HybridKdfInput): DerivedSessionKeys {
   const ikm = concatBytes(
-    utf8ToBytes('TAPKEYPASS-HYBRID-V1'),
+    utf8ToBytes(`TAPKEYPASS-HYBRID-V2|${input.suite}|`),
     input.mlKemSharedSecret,
     input.x25519SharedSecret,
   );
@@ -109,35 +114,35 @@ export function deriveHybridSessionKeys(input: HybridKdfInput): DerivedSessionKe
       sha256,
       ikm,
       salt,
-      utf8ToBytes('tapkeypass:v1:ext-to-mobile'),
+      utf8ToBytes('tapkeypass:v2:ext-to-mobile'),
       32,
     );
     const mobileToExtKey = hkdf(
       sha256,
       ikm,
       salt,
-      utf8ToBytes('tapkeypass:v1:mobile-to-ext'),
+      utf8ToBytes('tapkeypass:v2:mobile-to-ext'),
       32,
     );
     const mobileConfirmKey = hkdf(
       sha256,
       ikm,
       salt,
-      utf8ToBytes('tapkeypass:v1:key-confirm-mobile'),
+      utf8ToBytes('tapkeypass:v2:key-confirm-mobile'),
       32,
     );
     const extConfirmKey = hkdf(
       sha256,
       ikm,
       salt,
-      utf8ToBytes('tapkeypass:v1:key-confirm-ext'),
+      utf8ToBytes('tapkeypass:v2:key-confirm-ext'),
       32,
     );
     const vaultSyncKey = hkdf(
       sha256,
       ikm,
       salt,
-      utf8ToBytes('tapkeypass:v1:vault-sync'),
+      utf8ToBytes('tapkeypass:v2:vault-sync'),
       32,
     );
 

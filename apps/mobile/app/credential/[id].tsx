@@ -29,12 +29,12 @@ export default function CredentialDetailScreen(): React.ReactElement {
       return;
     }
     Alert.alert(
-      'Eliminar cuenta',
-      `¿Deseas eliminar permanentemente "${entry.serviceName}" de tu bóveda cifrada?`,
+      t('detail.deleteTitle'),
+      t('detail.deleteBody', { service: entry.serviceName }),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('detail.cancel'), style: 'cancel' },
         {
-          text: 'Eliminar',
+          text: t('detail.deleteConfirm'),
           style: 'destructive',
           onPress: () => {
             void deleteCredential(entry.id).then(() => router.back());
@@ -42,12 +42,12 @@ export default function CredentialDetailScreen(): React.ReactElement {
         },
       ],
     );
-  }, [deleteCredential, entry]);
+  }, [deleteCredential, entry, t]);
 
   if (!entry) {
     return (
       <SafeAreaView style={styles.screen}>
-        <Text style={styles.notFound}>Credencial no encontrada o bóveda bloqueada.</Text>
+        <Text style={styles.notFound}>{t('detail.notFound')}</Text>
       </SafeAreaView>
     );
   }
@@ -91,7 +91,7 @@ export default function CredentialDetailScreen(): React.ReactElement {
             onPress={() => void sendCredentialToBrowser(entry, false)}
           />
           <PrimaryButton
-            label={revealPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            label={revealPassword ? t('detail.hidePassword') : t('detail.showPassword')}
             variant="secondary"
             onPress={() => setRevealPassword((prev) => !prev)}
           />

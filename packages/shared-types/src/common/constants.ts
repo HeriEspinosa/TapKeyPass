@@ -6,14 +6,70 @@
  * para garantizar coherencia absoluta entre móvil, extensión MV3 y servidor relay.
  */
 
-export const PROTOCOL_VERSION = 1 as const;
+/**
+ * Versión 2 del protocolo: introduce agilidad criptográfica (suite KEM negociada y fijada
+ * en el código QR, el transcript del handshake y la derivación HKDF).
+ */
+export const PROTOCOL_VERSION = 2 as const;
 
 export const PAIRING_URI_PREFIX = 'tkp://pair?d=' as const;
 
 export const VAULT_BACKUP_FORMAT = 'tapkeypass-vault-v1' as const;
 
+/**
+ * Registro de suites de intercambio de claves híbrido post-cuántico (patrón Strategy).
+ *
+ * - `TKP-KEM1024-X25519`: ML-KEM-1024 (NIST FIPS 203, categoría 5) + X25519. Suite por defecto.
+ * - `TKP-KEM768-X25519`: ML-KEM-768 (NIST FIPS 203, categoría 3) + X25519. Compatibilidad.
+ *
+ * Ambas combinan el secreto post-cuántico con X25519 dentro de HKDF-SHA256, por lo que el canal
+ * permanece confidencial mientras al menos uno de los dos esquemas resista al atacante.
+ */
+export const KEM_SUITES = {
+  HYBRID_1024: 'TKP-KEM1024-X25519',
+  HYBRID_768: 'TKP-KEM768-X25519',
+} as const;
+
+export type KemSuiteId = (typeof KEM_SUITES)[keyof typeof KEM_SUITES];
+
+export const KEM_SUITE_IDS = [KEM_SUITES.HYBRID_1024, KEM_SUITES.HYBRID_768] as const;
+
+export const DEFAULT_KEM_SUITE: KemSuiteId = KEM_SUITES.HYBRID_1024;
+
+export interface KemSuiteDescriptor {
+  /** Nombre legible para mostrar en la interfaz (sin traducir: son nombres de estándares). */
+  readonly displayName: string;
+  /** Categoría de seguridad NIST del componente post-cuántico. */
+  readonly nistCategory: 3 | 5;
+  /** Tamaño exacto en bytes de la clave pública ML-KEM. */
+  readonly mlKemPublicKeyBytes: number;
+  /** Tamaño exacto en bytes del texto cifrado (encapsulación) ML-KEM. */
+  readonly mlKemCiphertextBytes: number;
+}
+
+export const KEM_SUITE_DESCRIPTORS: Readonly<Record<KemSuiteId, KemSuiteDescriptor>> = {
+  [KEM_SUITES.HYBRID_1024]: {
+    displayName: 'ML-KEM-1024 + X25519',
+    nistCategory: 5,
+    mlKemPublicKeyBytes: 1_568,
+    mlKemCiphertextBytes: 1_568,
+  },
+  [KEM_SUITES.HYBRID_768]: {
+    displayName: 'ML-KEM-768 + X25519',
+    nistCategory: 3,
+    mlKemPublicKeyBytes: 1_184,
+    mlKemCiphertextBytes: 1_088,
+  },
+};
+
+/**
+ * Longitud exacta en caracteres de un buffer codificado en Base64URL sin relleno.
+ */
+export function base64UrlLengthOf(byteLength: number): number {
+  return Math.ceil((byteLength * 4) / 3);
+}
+
 export const CRYPTO_ALGORITHMS = {
-  KEM_HYBRID: 'ML-KEM-768+X25519+HKDF-SHA256',
   AEAD_PRIMARY: 'XCHACHA20-POLY1305',
   AEAD_FALLBACK: 'AES-256-GCM',
   KDF_VAULT: 'ARGON2ID',

@@ -22,7 +22,7 @@ flowchart LR
 
     subgraph Shared["Paquetes Compartidos (Puro TypeScript)"]
         ST["@tapkeypass/shared-types (Entidades + Zod + Anti-Phishing)"]
-        SC["@tapkeypass/shared-crypto (ML-KEM-768 + X25519 + XChaCha20 + Argon2id)"]
+        SC["@tapkeypass/shared-crypto (ML-KEM-1024/768 + X25519 + XChaCha20 + Argon2id)"]
         SC --> ST
     end
 
@@ -58,7 +58,7 @@ flowchart LR
 - **`src/common/`**: Constantes del protocolo, jerarquía de errores tipados (`TapKeyPassError`) y motor anti-phishing (`extractHostname`, `extractRegistrableDomain`, `evaluateDomainMatch`).
 
 ### 2.2. `@tapkeypass/shared-crypto` (Dominio Criptográfico Puro)
-- **`src/core/`**: Utilidades binarias portables sin dependencia de `Buffer` de Node.js (`bytes.ts`), AEAD (`aead.ts`), derivación `Argon2id` y `HKDF-SHA256` (`kdf.ts`), e intercambio híbrido `ML-KEM-768 + X25519` (`hybrid-kem.ts`).
+- **`src/core/`**: Utilidades binarias portables sin dependencia de `Buffer` de Node.js (`bytes.ts`), AEAD (`aead.ts`), derivación `Argon2id` y `HKDF-SHA256` (`kdf.ts`), e intercambio híbrido `ML-KEM + X25519` con patrón **Strategy** por suite (`hybrid-kem.ts`: `TKP-KEM1024-X25519` por defecto y `TKP-KEM768-X25519` por compatibilidad).
 - **`src/protocol/`**: `AntiReplayGuard`, `pairing-qr.ts` (URI compacta `tkp://pair?...`), `SessionCryptoEngine` (cifrado direccional + serialización controlada para MV3) y `vault-cipher.ts` (cifrado local y respaldos `.tkpv`).
 
 ### 2.3. `apps/relay-server` (Transporte Zero-Knowledge)
@@ -68,12 +68,18 @@ flowchart LR
 ### 2.4. `apps/extension` (Cliente de Navegador Manifest V3)
 - **`src/core/`**: `dom-detector.ts` (búsqueda recursiva en DOM y Shadow DOM abierto), `dom-injector.ts` (overlay visual en Shadow DOM aislado, limpieza previa del input, setter nativo de `HTMLInputElement.prototype.value`, `_valueTracker` de React y verificación anti-phishing) e `internal-messages.ts`.
 - **`src/infrastructure/`**:
-  - `service-worker.ts`: Administra la conexión WebSocket con backoff exponencial, persiste las subclaves de sesión exclusivamente en `chrome.storage.session` (memoria volátil, nunca disco) para sobrevivir suspensiones del Service Worker MV3, y ejecuta verificación anti-phishing en primera línea.
+  - `service-worker.ts`: **Raíz de composición**. Solo ensambla los componentes del directorio `sw/` y enruta los comandos del Popup validados con Zod.
+  - `sw/state-repository.ts` (**Repository**): estado público del Popup, persistencia en `chrome.storage.session` (memoria volátil, nunca disco) validada con Zod al leerse, y URL del relay en `chrome.storage.local`.
+  - `sw/relay-connection.ts`: WebSocket con heartbeat, reconexión con backoff exponencial + jitter e ignorado de eventos de sockets antiguos.
+  - `sw/pairing-controller.ts`: QR post-cuántico, handshake mutuo, canal cifrado e hidratación tras la hibernación (una vez por ciclo de vida del Service Worker).
+  - `sw/injection-controller.ts`: detección de campos, verificación anti-phishing en primera línea, retención máxima de 60 s de credenciales bloqueadas e `injection_ack`.
+  - `sw/tab-gateway.ts` (**puerto `TabGateway`**): adaptador de `chrome.tabs` / `chrome.scripting`.
+  - El Service Worker no construye textos: publica eventos tipados (`ExtensionEvent`) que el Popup traduce con i18n (es/en).
   - `content-script.ts`: Script IIFE autónomo inyectado bajo demanda mediante `chrome.scripting.executeScript` (sin solicitar `<all_urls>`).
 - **`src/components/`**: UI del Popup siguiendo **Atomic Design** (`atoms/`, `molecules/`, `organisms/`), Tailwind CSS v4 basado en CSS variables (cero estilos inline) y accesibilidad **WCAG AA**.
 
 ### 2.5. `apps/mobile` (Cliente Móvil React Native Expo)
-- **`src/core/`**: `ports.ts` (`KeyringPort`, `EncryptedStoragePort`, `BiometricAuthPort`), `vault-service.ts` (desbloqueo, CRUD cifrado, ranking inteligente por dominio del navegador, exportación/importación `.tkpv`) y `password-generator.ts` (CSPRNG sin sesgo de módulo).
+- **`src/core/`**: `ports.ts` (`KeyringPort`, `EncryptedStoragePort`, `BiometricAuthPort`), `notices.ts` (avisos tipados `AppNotice` independientes del idioma; la interfaz los traduce con el hook `useNoticeText`), `vault-service.ts` (desbloqueo, CRUD cifrado, ranking inteligente por dominio del navegador, exportación/importación `.tkpv`) y `password-generator.ts` (CSPRNG sin sesgo de módulo).
 - **`src/infrastructure/`**: Adaptadores nativos sobre `expo-crypto`, `expo-secure-store`, `expo-file-system`, `expo-local-authentication`, `expo-sharing`, `expo-document-picker` y `MobileRelaySyncClient`.
 - **`app/`**: Rutas file-based con Expo Router (`(tabs)/index`, `(tabs)/scanner`, `(tabs)/sync`, `credential/new`, `credential/[id]`).
 

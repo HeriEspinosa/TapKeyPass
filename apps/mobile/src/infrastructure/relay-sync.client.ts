@@ -6,9 +6,12 @@
  * 1) Escanea y valida el QR efímero (`parsePairingQrUri`).
  * 2) Conecta al relay WebSocket y recibe la oferta post-cuántica (`handshake_pq_offer`).
  * 3) Verifica SHA-256(mlKemPublicKey) === pqHash del QR (anti-MITM).
- * 4) Encapsula ML-KEM-768 + X25519 y envía `handshake_pq_answer` + confirmación HMAC.
+ * 4) Encapsula ML-KEM (suite fijada en el QR) + X25519 y envía `handshake_pq_answer` + confirmación HMAC.
  * 5) Verifica `handshake_confirm` de la extensión en tiempo constante.
- * 6) Escucha avisos `ready_for_credential`, envía credenciales cifradas y sincroniza bóvedas.
+ * 6) Escucha avisos `ready_for_credential` y envía únicamente la credencial autorizada.
+ *    La bóveda completa nunca viaja hacia la extensión (protocolo v2).
+ *
+ * Esta capa no produce textos visibles: emite `AppNotice` tipados que la interfaz traduce.
  */
 
 import {
@@ -16,11 +19,10 @@ import {
   constantTimeEqual,
   decodeBase64Url,
   parsePairingQrUri,
-  randomUuid,
   type SessionCryptoEngine,
 } from '@tapkeypass/shared-crypto';
 import {
-  CryptoError,
+  KEM_SUITE_DESCRIPTORS,
   RelayServerMessageSchema,
   TapKeyPassError,
   type CredentialEntry,
@@ -28,8 +30,13 @@ import {
   type DetectedFieldsSummary,
   type PairingQrPayload,
   type RelayClientMessage,
-  type VaultDocument,
 } from '@tapkeypass/shared-types';
+import {
+  createNotice,
+  noticeFromError,
+  type AppNotice,
+  type InjectionStatus,
+} from '../core/notices.js';
 
 export type MobileSyncState =
   | 'disconnected'
@@ -49,18 +56,17 @@ export interface ReadyBrowserTabContext {
 
 export interface InjectionResultNotice {
   readonly credentialId: string;
-  readonly status: 'injected' | 'domain_mismatch_blocked' | 'no_fields_found' | 'error';
+  readonly status: InjectionStatus;
   readonly activeHostname?: string;
   readonly message?: string;
   readonly completedAt: number;
 }
 
 export interface MobileRelayClientCallbacks {
-  readonly onStateChange: (state: MobileSyncState, detail?: string) => void;
+  readonly onStateChange: (state: MobileSyncState, notice?: AppNotice) => void;
   readonly onPeerOnlineChange: (online: boolean) => void;
   readonly onReadyForCredential: (context: ReadyBrowserTabContext) => void;
   readonly onInjectionAck: (ack: InjectionResultNotice) => void;
-  readonly onVaultSyncAck?: (revision: number) => void;
 }
 
 export class MobileRelaySyncClient {
@@ -89,7 +95,7 @@ export class MobileRelaySyncClient {
     this.disconnect();
 
     this.activeQrPayload = qrPayload;
-    this.callbacks.onStateChange('connecting', 'Conectando al servidor relay cifrado...');
+    this.callbacks.onStateChange('connecting', createNotice('relay.connecting'));
 
     const ws = new WebSocket(qrPayload.relay);
     this.socket = ws;
@@ -100,7 +106,12 @@ export class MobileRelaySyncClient {
         sessionId: qrPayload.sid,
         role: 'mobile',
       });
-      this.callbacks.onStateChange('handshaking', 'Verificando clave post-cuántica ML-KEM-768...');
+      this.callbacks.onStateChange(
+        'handshaking',
+        createNotice('relay.verifyingPq', {
+          suite: KEM_SUITE_DESCRIPTORS[qrPayload.alg].displayName,
+        }),
+      );
       this.startHeartbeat(qrPayload.sid);
     };
 
@@ -111,14 +122,14 @@ export class MobileRelaySyncClient {
     };
 
     ws.onerror = () => {
-      this.callbacks.onStateChange('error', 'No se pudo establecer conexión con el servidor relay.');
+      this.callbacks.onStateChange('error', createNotice('relay.unreachable'));
     };
 
     ws.onclose = () => {
       this.stopHeartbeat();
       this.callbacks.onPeerOnlineChange(false);
       if (this.engine) {
-        this.callbacks.onStateChange('disconnected', 'Sesión con la extensión cerrada.');
+        this.callbacks.onStateChange('disconnected', createNotice('relay.closed'));
       }
     };
 
@@ -156,26 +167,6 @@ export class MobileRelaySyncClient {
       sentAt: Date.now(),
     });
 
-    this.sendRelay(frame);
-  }
-
-  /**
-   * Envía una instantánea cifrada de la bóveda a través del túnel PQ-E2EE.
-   */
-  public sendEncryptedVaultSnapshot(vault: VaultDocument): void {
-    if (!this.engine || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
-      throw new TapKeyPassError(
-        'SESSION_NOT_READY',
-        'No existe una sesión PQ-E2EE activa para sincronizar la bóveda.',
-      );
-    }
-
-    const frame = this.engine.encryptMessage({
-      kind: 'vault_sync_snapshot',
-      snapshotId: randomUuid(),
-      vault,
-      sentAt: Date.now(),
-    });
     this.sendRelay(frame);
   }
 
@@ -241,10 +232,7 @@ export class MobileRelaySyncClient {
           this.sendRelay(accepted.answer);
         } catch (err: unknown) {
           this.disconnect();
-          this.callbacks.onStateChange(
-            'error',
-            err instanceof Error ? err.message : 'Fallo de verificación post-cuántica.',
-          );
+          this.callbacks.onStateChange('error', noticeFromError(err, 'error.CRYPTO_ERROR'));
         }
         return;
       }
@@ -260,18 +248,17 @@ export class MobileRelaySyncClient {
 
         if (!valid) {
           this.disconnect();
-          this.callbacks.onStateChange(
-            'error',
-            new CryptoError(
-              'KEY_CONFIRMATION_FAILED',
-              'La confirmación criptográfica de la extensión falló. Sesión cancelada.',
-            ).message,
-          );
+          this.callbacks.onStateChange('error', createNotice('error.KEY_CONFIRMATION_FAILED'));
           return;
         }
 
         this.callbacks.onPeerOnlineChange(true);
-        this.callbacks.onStateChange('paired', 'Canal PQ-E2EE verificado (ML-KEM-768 + X25519).');
+        this.callbacks.onStateChange(
+          'paired',
+          createNotice('relay.paired', {
+            suite: KEM_SUITE_DESCRIPTORS[this.engine.suite].displayName,
+          }),
+        );
         return;
       }
 
@@ -283,16 +270,13 @@ export class MobileRelaySyncClient {
           const decrypted: DecryptedChannelMessage = this.engine.decryptFrame(msg);
           this.handleDecryptedMessage(decrypted);
         } catch (err: unknown) {
-          this.callbacks.onStateChange(
-            'error',
-            err instanceof Error ? err.message : 'Trama rechazada por integridad o anti-replay.',
-          );
+          this.callbacks.onStateChange('error', noticeFromError(err, 'relay.rejectedFrame'));
         }
         return;
       }
 
       case 'relay_error':
-        this.callbacks.onStateChange('error', `Relay (${msg.code}): ${msg.message}`);
+        this.callbacks.onStateChange('error', createNotice('relay.serverError', { code: msg.code }));
         return;
 
       case 'heartbeat_ack':
@@ -324,10 +308,6 @@ export class MobileRelaySyncClient {
         });
         return;
 
-      case 'vault_sync_ack':
-        this.callbacks.onVaultSyncAck?.(message.revision);
-        return;
-
       case 'ping':
         if (this.engine) {
           this.sendRelay(
@@ -343,7 +323,6 @@ export class MobileRelaySyncClient {
       case 'credential_inject':
       case 'session_unlock_request':
       case 'session_unlock_approval':
-      case 'vault_sync_snapshot':
       case 'pong':
         return;
     }

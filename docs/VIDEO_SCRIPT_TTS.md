@@ -13,6 +13,7 @@
 - **Pronunciación recomendada:**
   - *TapKeyPass*: «Tap Ki Pas».
   - *Manifest V3*: «Mánifest uve tres».
+  - *ML-KEM-1024*: «Eme Ele Kem mil veinticuatro».
   - *ML-KEM-768*: «Eme Ele Kem setecientos sesenta y ocho».
   - *XChaCha20-Poly1305*: «Equis Cha Cha veinte, Poli trece cero cinco».
   - *Argon2id*: «Argon dos i de».
@@ -55,13 +56,17 @@
 **Guion para Qwen3-TTS:**
 > Veamos cómo protege TapKeyPass tus contraseñas frente a amenazas actuales y futuras.
 >
-> Al iniciar el emparejamiento, la extensión genera un par efímero post-cuántico Eme Ele Kem setecientos sesenta y ocho, junto con un par clásico Equis veinticinco quinientos diecinueve.
+> Al iniciar el emparejamiento, la extensión genera un par efímero post-cuántico Eme Ele Kem mil veinticuatro, el nivel más alto del estándar, junto con un par clásico Equis veinticinco quinientos diecinueve.
+>
+> La suite elegida queda fijada dentro del código QR. Si un servidor malicioso intentara degradar la conexión a un algoritmo más débil, el teléfono lo detecta y cancela la sesión. Además, la suite queda ligada matemáticamente a la derivación de las claves.
 >
 > Para que el código QR siga siendo compacto y rápido de escanear, incrustamos en el QR el resumen criptográfico SHA dos cincuenta y seis de la clave pública post-cuántica, con una vigencia máxima de noventa segundos.
 >
 > Cuando el teléfono escanea el código y recibe la clave pública completa a través del servidor relay, verifica en tiempo constante que su hash coincida exactamente con el del QR. Si alguien intentara manipular un solo byte en tránsito, la sesión se aborta de inmediato.
 >
 > Con ambos secretos combinados mediante HKDF SHA dos cincuenta y seis, derivamos subclaves independientes para cada dirección de tráfico. Cada mensaje se cifra con Equis Cha Cha veinte Poli trece cero cinco, vinculando el identificador de sesión, el identificador único de mensaje y la marca de tiempo como datos asociados autenticados. Además, un guardia anti-replay bloquea cualquier paquete duplicado o con más de treinta segundos de antigüedad.
+>
+> Y un detalle importante: tu bóveda completa nunca viaja al navegador. La extensión solo recibe la cuenta exacta que tocas y autorizas con tu biometría.
 
 ---
 
