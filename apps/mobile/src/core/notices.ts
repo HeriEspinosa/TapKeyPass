@@ -32,7 +32,14 @@ export type FlowNoticeCode =
   | 'send.sent'
   | 'qr.invalid'
   | 'backup.exported'
-  | 'backup.imported';
+  | 'backup.imported'
+  | 'trust.confirmed'
+  | 'trust.rejected'
+  | 'trust.restored'
+  | 'trust.revoked'
+  | 'trust.revokedByBrowser'
+  | 'privacy.copied'
+  | 'privacy.revealCancelled';
 
 /** Códigos de error de dominio traducibles (`notices.error.<TapKeyPassErrorCode>`). */
 export type ErrorNoticeCode = `error.${TapKeyPassErrorCode}`;

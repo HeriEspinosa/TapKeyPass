@@ -69,6 +69,25 @@ export function base64UrlLengthOf(byteLength: number): number {
   return Math.ceil((byteLength * 4) / 3);
 }
 
+/**
+ * Identidad de largo plazo de cada dispositivo: firma híbrida ML-DSA-87 (NIST FIPS 204,
+ * categoría 5) + Ed25519. Una firma solo es válida si AMBAS verifican.
+ * Las dos claves se derivan de una única semilla de 32 bytes, que es lo único que se custodia.
+ */
+export const DEVICE_IDENTITY = {
+  SIGNATURE_SUITE: 'TKP-SIG-MLDSA87-ED25519',
+  SEED_BYTES: 32,
+  ML_DSA_PUBLIC_KEY_BYTES: 2_592,
+  ML_DSA_SIGNATURE_BYTES: 4_627,
+  ED25519_PUBLIC_KEY_BYTES: 32,
+  ED25519_SIGNATURE_BYTES: 64,
+  /** El código de seguridad se muestra como 6 grupos de 5 dígitos (≈ 99 bits). */
+  SAFETY_CODE_GROUPS: 6,
+  SAFETY_CODE_GROUP_DIGITS: 5,
+  /** Antigüedad máxima de una oferta firmada de reconexión sin QR. */
+  RECONNECT_OFFER_MAX_AGE_MS: 120_000,
+} as const;
+
 export const CRYPTO_ALGORITHMS = {
   AEAD_PRIMARY: 'XCHACHA20-POLY1305',
   AEAD_FALLBACK: 'AES-256-GCM',
@@ -98,4 +117,6 @@ export const SECURITY_LIMITS = {
   HIGHLIGHT_AUTO_CLEAR_MS: 30_000,
   /** Tiempo de bloqueo automático por inactividad de la bóveda móvil (2 minutos). */
   VAULT_AUTO_LOCK_MS: 120_000,
+  /** Tiempo tras el cual se borra del portapapeles una contraseña o código copiado (30 s). */
+  CLIPBOARD_CLEAR_MS: 30_000,
 } as const;

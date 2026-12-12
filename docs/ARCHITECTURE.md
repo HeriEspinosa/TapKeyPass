@@ -111,7 +111,49 @@ flowchart LR
 
 ---
 
-## 3. Flujo Completo de Operación en Tiempo Real
+## 3. Dispositivos de Confianza y Reconexión sin QR (Fase 2)
+
+El QR solo se usa una vez por navegador. Después, ambos dispositivos se reconocen por su **identidad híbrida** (ML-DSA-87 + Ed25519) y se encuentran en un **canal estable** del relay.
+
+```mermaid
+sequenceDiagram
+    actor User as Usuario
+    participant Ext as Extensión (Service Worker)
+    participant Relay as Relay (solo cifrado)
+    participant Mob as Teléfono
+
+    Note over Ext,Mob: 1. Primer emparejamiento (sala efímera del QR)
+    Ext->>Relay: Oferta ML-KEM-1024 + X25519 (fijada por el QR)
+    Mob->>Relay: Respuesta + confirmación HMAC
+    Mob->>Ext: device_identity_announce (identidad del teléfono + channelId propuesto)
+    Ext->>Mob: device_identity_announce (identidad de la extensión, mismo channelId)
+    Ext-->>User: Muestra el código de seguridad (30 dígitos)
+    Mob-->>User: Muestra el mismo código
+    User->>Mob: «Los códigos coinciden»
+    Mob->>Ext: device_trust_confirm (approved)
+    Note over Ext,Mob: Ambos guardan el vínculo y salen de la sala del QR
+
+    Note over Ext,Mob: 2. Cada reconexión (canal estable, sin QR)
+    Mob->>Relay: join_session(channelId, mobile)
+    Ext->>Relay: join_session(channelId, extension)
+    Relay-->>Ext: El teléfono está presente
+    Ext->>Mob: Oferta con par efímero NUEVO, firmada por la extensión
+    Mob->>Mob: Verifica firma híbrida, canal, suite y antigüedad (≤ 2 min)
+    Mob->>Ext: Respuesta firmada por el teléfono
+    Ext->>Ext: Verifica la firma ANTES de decapsular
+    Ext->>Mob: Confirmación HMAC → canal cifrado listo
+```
+
+**Piezas:**
+- `packages/shared-crypto/src/core/identity.ts`: deriva ambas claves de una semilla de 32 bytes (HKDF), firma con separación de dominios y calcula el código de seguridad simétrico.
+- `packages/shared-crypto/src/protocol/handshake-auth.ts` (patrón **Strategy**): `QrPinOfferVerifier` (primer emparejamiento), `IdentitySignatureOfferVerifier` (el teléfono valida al navegador) e `IdentitySignatureAnswerVerifier` (el navegador valida al teléfono). El motor de sesión no cambia: solo cambia quién autentica.
+- `packages/shared-crypto/src/protocol/sealed-document.ts`: sellado genérico (AEAD + Zod + etiqueta AAD) para documentos pequeños en reposo.
+- Extensión: `sw/identity-store.ts` (semilla cifrada con `CryptoKey` no extraíble en IndexedDB), `sw/trust-repository.ts` (teléfono de confianza en `chrome.storage.local`), `sw/device-label.ts` y la ceremonia en `sw/pairing-controller.ts`. Una sola oferta firmada sale cuando el teléfono está presente, para que nunca haya dos en vuelo.
+- Móvil: `core/device-trust-service.ts` (identidad en Keychain/Keystore + lista sellada en disco), `core/auth-policy.ts`, `core/secure-clipboard.ts`; interfaz `SafetyCodeSheet` y `TrustedDevicesCard`.
+
+---
+
+## 4. Flujo Completo de Operación en Tiempo Real
 
 ```mermaid
 sequenceDiagram
@@ -142,7 +184,7 @@ sequenceDiagram
 
 ---
 
-## 4. Ciclo de Vida del Service Worker en Manifest V3
+## 5. Ciclo de Vida del Service Worker en Manifest V3
 
 ```mermaid
 stateDiagram-v2

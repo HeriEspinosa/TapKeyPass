@@ -8,7 +8,7 @@
 
 import { contrastRatio, THEME } from '@tapkeypass/design-tokens';
 import { describe, expect, it } from 'vitest';
-import { MOBILE_THEMES, resolveMobileTheme } from '../common/tokens.js';
+import { MOBILE_FONT_FAMILIES, MOBILE_THEMES, resolveMobileTheme } from '../common/tokens.js';
 
 describe('Tema móvil', () => {
   it('sigue el esquema del sistema y usa oscuro cuando no hay preferencia', () => {
@@ -34,6 +34,14 @@ describe('Tema móvil', () => {
 
   it('respeta el tamaño táctil mínimo de la marca', () => {
     expect(MOBILE_THEMES.dark.touchTarget).toBeGreaterThanOrEqual(44);
+  });
+
+  it('usa las tipografías de la marca, una familia por peso', () => {
+    expect(MOBILE_THEMES.dark.fonts).toBe(MOBILE_FONT_FAMILIES);
+    expect(MOBILE_FONT_FAMILIES.display.startsWith('SpaceGrotesk')).toBe(true);
+    expect(MOBILE_FONT_FAMILIES.regular.startsWith('IBMPlexSans')).toBe(true);
+    expect(MOBILE_FONT_FAMILIES.mono.startsWith('IBMPlexMono')).toBe(true);
+    expect(THEME.font.display[0]).toBe('Space Grotesk');
   });
 
   it('el tema es inmutable', () => {

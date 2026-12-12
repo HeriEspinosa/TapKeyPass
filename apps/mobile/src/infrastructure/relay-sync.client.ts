@@ -2,23 +2,34 @@
  * Cliente WebSocket de sincronización PQ-E2EE en tiempo real (Móvil ↔ Extensión MV3).
  * Autor: Ing. Heri Espinosa
  *
- * Implementa el flujo criptográfico completo del lado móvil:
- * 1) Escanea y valida el QR efímero (`parsePairingQrUri`).
- * 2) Conecta al relay WebSocket y recibe la oferta post-cuántica (`handshake_pq_offer`).
- * 3) Verifica SHA-256(mlKemPublicKey) === pqHash del QR (anti-MITM).
- * 4) Encapsula ML-KEM (suite fijada en el QR) + X25519 y envía `handshake_pq_answer` + confirmación HMAC.
- * 5) Verifica `handshake_confirm` de la extensión en tiempo constante.
- * 6) Escucha avisos `ready_for_credential` y envía únicamente la credencial autorizada.
- *    La bóveda completa nunca viaja hacia la extensión (protocolo v2).
+ * Dos modos de conexión:
  *
+ * A) Primer emparejamiento por QR (`pairFromQrUri`):
+ *    1. Valida el QR efímero y entra a su sala del relay.
+ *    2. Autentica la oferta con el QR (pqHash, X25519, nonce y suite fijada: anti-MITM y
+ *       anti-downgrade), responde ML-KEM + X25519 y verifica la confirmación HMAC.
+ *    3. Anuncia su identidad híbrida (ML-DSA-87 + Ed25519) y propone un canal estable.
+ *    4. Al recibir la identidad del navegador calcula el código de seguridad y lo entrega a la
+ *       interfaz; el usuario lo compara con la pantalla del navegador y decide (`confirmTrust`).
+ *    5. Si confirma, ambos pasan al canal estable y se reautentican con firmas.
+ *
+ * B) Reconexión sin QR (`connectTrusted`): entra al canal estable de un navegador de confianza,
+ *    exige una oferta FIRMADA por ese navegador y responde firmando con la identidad del teléfono.
+ *    Cada reconexión negocia claves efímeras nuevas.
+ *
+ * Siempre: la bóveda completa nunca viaja hacia la extensión; solo la credencial autorizada.
  * Esta capa no produce textos visibles: emite `AppNotice` tipados que la interfaz traduce.
  */
 
 import {
+  IdentitySignatureOfferVerifier,
   acceptHandshakeOfferOnMobile,
+  computeSafetyCode,
   constantTimeEqual,
   decodeBase64Url,
   parsePairingQrUri,
+  randomUuid,
+  type HandshakeSigner,
   type SessionCryptoEngine,
 } from '@tapkeypass/shared-crypto';
 import {
@@ -28,8 +39,13 @@ import {
   type CredentialEntry,
   type DecryptedChannelMessage,
   type DetectedFieldsSummary,
+  type DeviceIdentityAnnounce,
+  type DeviceIdentityPublic,
+  type HandshakePqOffer,
+  type KemSuiteId,
   type PairingQrPayload,
   type RelayClientMessage,
+  type TrustedDeviceRecord,
 } from '@tapkeypass/shared-types';
 import {
   createNotice,
@@ -62,21 +78,51 @@ export interface InjectionResultNotice {
   readonly completedAt: number;
 }
 
+/** Datos que la interfaz muestra para que el usuario compare el código de seguridad. */
+export interface PendingTrustRequest {
+  readonly deviceId: string;
+  readonly label: string;
+  readonly identity: DeviceIdentityPublic;
+  readonly channelId: string;
+  readonly safetyCode: string;
+}
+
 export interface MobileRelayClientCallbacks {
   readonly onStateChange: (state: MobileSyncState, notice?: AppNotice) => void;
   readonly onPeerOnlineChange: (online: boolean) => void;
   readonly onReadyForCredential: (context: ReadyBrowserTabContext) => void;
   readonly onInjectionAck: (ack: InjectionResultNotice) => void;
+  /** El navegador envió su identidad: hay que mostrar el código de seguridad al usuario. */
+  readonly onTrustRequest: (request: PendingTrustRequest) => void;
+  /** El usuario confirmó el código: la interfaz debe persistir el registro. */
+  readonly onDeviceTrusted: (record: TrustedDeviceRecord) => Promise<void>;
+  /** El navegador revocó el vínculo: la interfaz debe borrarlo. */
+  readonly onDeviceRevoked: (deviceId: string) => void;
+  /** Sesión restablecida sin QR con un navegador de confianza. */
+  readonly onTrustedSessionRestored: (deviceId: string) => void;
+}
+
+type ConnectionMode =
+  | { readonly kind: 'qr'; readonly qr: PairingQrPayload }
+  | { readonly kind: 'trusted'; readonly device: TrustedDeviceRecord };
+
+interface PendingTrust {
+  readonly request: PendingTrustRequest;
+  readonly suite: KemSuiteId;
+  readonly relayUrl: string;
 }
 
 export class MobileRelaySyncClient {
   private readonly callbacks: MobileRelayClientCallbacks;
+  private readonly deviceLabel: string;
   private socket: WebSocket | null = null;
   private engine: SessionCryptoEngine | null = null;
-  private activeQrPayload: PairingQrPayload | null = null;
+  private mode: ConnectionMode | null = null;
+  private signer: HandshakeSigner | null = null;
+  private proposedChannelId: string | null = null;
+  private pendingTrust: PendingTrust | null = null;
   private expectedExtensionConfirmMac: Uint8Array | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
-  private deviceLabel: string;
 
   public constructor(callbacks: MobileRelayClientCallbacks, deviceLabel = 'TapKeyPass Mobile') {
     this.callbacks = callbacks;
@@ -87,58 +133,79 @@ export class MobileRelaySyncClient {
     return this.engine !== null && this.socket?.readyState === WebSocket.OPEN;
   }
 
-  /**
-   * Inicia la vinculación segura a partir del texto escaneado en el código QR.
-   */
-  public pairFromQrUri(rawQrUri: string): PairingQrPayload {
+  /** Identificador del navegador de confianza conectado ahora (o `null`). */
+  public connectedTrustedDeviceId(): string | null {
+    return this.mode?.kind === 'trusted' && this.isPaired() ? this.mode.device.deviceId : null;
+  }
+
+  /** Primer emparejamiento a partir del texto escaneado en el código QR. */
+  public pairFromQrUri(rawQrUri: string, signer: HandshakeSigner): PairingQrPayload {
     const qrPayload = parsePairingQrUri(rawQrUri);
     this.disconnect();
-
-    this.activeQrPayload = qrPayload;
-    this.callbacks.onStateChange('connecting', createNotice('relay.connecting'));
-
-    const ws = new WebSocket(qrPayload.relay);
-    this.socket = ws;
-
-    ws.onopen = () => {
-      this.sendRelay({
-        type: 'join_session',
-        sessionId: qrPayload.sid,
-        role: 'mobile',
-      });
-      this.callbacks.onStateChange(
-        'handshaking',
-        createNotice('relay.verifyingPq', {
-          suite: KEM_SUITE_DESCRIPTORS[qrPayload.alg].displayName,
-        }),
-      );
-      this.startHeartbeat(qrPayload.sid);
-    };
-
-    ws.onmessage = (event) => {
-      if (typeof event.data === 'string') {
-        this.handleIncomingRaw(event.data);
-      }
-    };
-
-    ws.onerror = () => {
-      this.callbacks.onStateChange('error', createNotice('relay.unreachable'));
-    };
-
-    ws.onclose = () => {
-      this.stopHeartbeat();
-      this.callbacks.onPeerOnlineChange(false);
-      if (this.engine) {
-        this.callbacks.onStateChange('disconnected', createNotice('relay.closed'));
-      }
-    };
-
+    this.signer = signer;
+    this.mode = { kind: 'qr', qr: qrPayload };
+    this.openSocket(qrPayload.relay, qrPayload.sid, qrPayload.alg);
     return qrPayload;
   }
 
+  /** Reconexión sin QR con un navegador de confianza. */
+  public connectTrusted(device: TrustedDeviceRecord, signer: HandshakeSigner): void {
+    this.disconnect();
+    this.signer = signer;
+    this.mode = { kind: 'trusted', device };
+    this.openSocket(device.relayUrl, device.channelId, device.suite);
+  }
+
   /**
-   * Cifra con XChaCha20-Poly1305 y envía una credencial hacia la extensión emparejada.
+   * Decisión del usuario tras comparar el código de seguridad. Si confirma, se guarda el vínculo
+   * y ambos dispositivos pasan al canal estable; si rechaza, se corta la sesión.
    */
+  public async confirmTrust(approved: boolean): Promise<void> {
+    const pending = this.pendingTrust;
+    const signer = this.signer;
+    if (!pending || !signer || !this.engine) {
+      return;
+    }
+    this.pendingTrust = null;
+    this.sendEncrypted({
+      kind: 'device_trust_confirm',
+      channelId: pending.request.channelId,
+      approved,
+      confirmedAt: Date.now(),
+    });
+
+    if (!approved) {
+      this.disconnect();
+      this.callbacks.onStateChange('disconnected', createNotice('trust.rejected'));
+      return;
+    }
+
+    const now = Date.now();
+    const record: TrustedDeviceRecord = {
+      deviceId: pending.request.deviceId,
+      label: pending.request.label,
+      platform: 'browser_extension',
+      identity: pending.request.identity,
+      channelId: pending.request.channelId,
+      relayUrl: pending.relayUrl,
+      suite: pending.suite,
+      safetyCode: pending.request.safetyCode,
+      trustedAt: now,
+      lastSeenAt: now,
+    };
+    await this.callbacks.onDeviceTrusted(record);
+    this.connectTrusted(record, signer);
+  }
+
+  /** Revoca un navegador: si está conectado se le avisa antes de cerrar. */
+  public revokeTrusted(deviceId: string): void {
+    if (this.connectedTrustedDeviceId() === deviceId && this.signer) {
+      this.sendEncrypted({ kind: 'device_revoked', deviceId: this.signer.deviceId, revokedAt: Date.now() });
+      this.disconnect();
+    }
+  }
+
+  /** Cifra con XChaCha20-Poly1305 y envía una credencial hacia la extensión emparejada. */
   public sendCredential(
     credential: CredentialEntry,
     options: {
@@ -147,14 +214,13 @@ export class MobileRelaySyncClient {
       readonly allowDomainOverride?: boolean;
     } = {},
   ): void {
-    if (!this.engine || !this.socket || this.socket.readyState !== WebSocket.OPEN) {
+    if (!this.isPaired()) {
       throw new TapKeyPassError(
         'SESSION_NOT_READY',
         'Debes vincular primero el teléfono con la extensión escaneando el código QR.',
       );
     }
-
-    const frame = this.engine.encryptMessage({
+    this.sendEncrypted({
       kind: 'credential_inject',
       requestId: options.requestId,
       credentialId: credential.id,
@@ -166,31 +232,72 @@ export class MobileRelaySyncClient {
       allowDomainOverride: options.allowDomainOverride ?? false,
       sentAt: Date.now(),
     });
-
-    this.sendRelay(frame);
   }
 
-  /**
-   * Cierra la conexión, notifica salida de la sala y borra claves efímeras de RAM.
-   */
+  /** Cierra la conexión, notifica salida de la sala y borra claves efímeras de RAM. */
   public disconnect(): void {
     this.stopHeartbeat();
-
-    if (this.socket && this.socket.readyState === WebSocket.OPEN && this.activeQrPayload) {
-      this.sendRelay({ type: 'leave_session', sessionId: this.activeQrPayload.sid });
+    const sessionId = this.currentSessionId();
+    if (this.socket?.readyState === WebSocket.OPEN && sessionId) {
+      this.sendRelay({ type: 'leave_session', sessionId });
     }
-    this.socket?.close(1000, 'Desconectado por el usuario');
+    const closing = this.socket;
     this.socket = null;
+    closing?.close(1000, 'Desconectado por el usuario');
 
     this.engine?.destroy();
     this.engine = null;
-    this.activeQrPayload = null;
-    if (this.expectedExtensionConfirmMac) {
-      this.expectedExtensionConfirmMac.fill(0);
-      this.expectedExtensionConfirmMac = null;
-    }
+    this.mode = null;
+    this.proposedChannelId = null;
+    this.pendingTrust = null;
+    this.clearExpectedMac();
     this.callbacks.onPeerOnlineChange(false);
     this.callbacks.onStateChange('disconnected');
+  }
+
+  private currentSessionId(): string | null {
+    if (!this.mode) {
+      return null;
+    }
+    return this.mode.kind === 'qr' ? this.mode.qr.sid : this.mode.device.channelId;
+  }
+
+  private openSocket(relayUrl: string, sessionId: string, suite: KemSuiteId): void {
+    this.callbacks.onStateChange('connecting', createNotice('relay.connecting'));
+    const ws = new WebSocket(relayUrl);
+    this.socket = ws;
+
+    ws.onopen = () => {
+      if (this.socket !== ws) {
+        return;
+      }
+      this.sendRelay({ type: 'join_session', sessionId, role: 'mobile' });
+      this.callbacks.onStateChange(
+        'handshaking',
+        createNotice('relay.verifyingPq', { suite: KEM_SUITE_DESCRIPTORS[suite].displayName }),
+      );
+      this.startHeartbeat(sessionId);
+    };
+    ws.onmessage = (event) => {
+      if (this.socket === ws && typeof event.data === 'string') {
+        this.handleIncomingRaw(event.data);
+      }
+    };
+    ws.onerror = () => {
+      if (this.socket === ws) {
+        this.callbacks.onStateChange('error', createNotice('relay.unreachable'));
+      }
+    };
+    ws.onclose = () => {
+      if (this.socket !== ws) {
+        return;
+      }
+      this.stopHeartbeat();
+      this.callbacks.onPeerOnlineChange(false);
+      if (this.engine) {
+        this.callbacks.onStateChange('disconnected', createNotice('relay.closed'));
+      }
+    };
   }
 
   private handleIncomingRaw(rawText: string): void {
@@ -200,12 +307,10 @@ export class MobileRelaySyncClient {
     } catch {
       return;
     }
-
     const validated = RelayServerMessageSchema.safeParse(parsedJson);
     if (!validated.success) {
       return;
     }
-
     const msg = validated.data;
 
     switch (msg.type) {
@@ -217,48 +322,25 @@ export class MobileRelaySyncClient {
         this.callbacks.onPeerOnlineChange(msg.connected);
         return;
 
-      case 'handshake_pq_offer': {
-        if (!this.activeQrPayload) {
-          return;
-        }
-        try {
-          const accepted = acceptHandshakeOfferOnMobile({
-            qrPayload: this.activeQrPayload,
-            offer: msg,
-            deviceLabel: this.deviceLabel,
-          });
-          this.engine = accepted.engine;
-          this.expectedExtensionConfirmMac = accepted.expectedExtensionConfirmMac;
-          this.sendRelay(accepted.answer);
-        } catch (err: unknown) {
-          this.disconnect();
-          this.callbacks.onStateChange('error', noticeFromError(err, 'error.CRYPTO_ERROR'));
-        }
+      case 'handshake_pq_offer':
+        this.handleOffer(msg);
         return;
-      }
 
       case 'handshake_confirm': {
         if (!this.expectedExtensionConfirmMac || !this.engine) {
           return;
         }
-        const providedMac = decodeBase64Url(msg.extensionConfirmMacB64);
-        const valid = constantTimeEqual(providedMac, this.expectedExtensionConfirmMac);
-        this.expectedExtensionConfirmMac.fill(0);
-        this.expectedExtensionConfirmMac = null;
-
+        const valid = constantTimeEqual(
+          decodeBase64Url(msg.extensionConfirmMacB64),
+          this.expectedExtensionConfirmMac,
+        );
+        this.clearExpectedMac();
         if (!valid) {
           this.disconnect();
           this.callbacks.onStateChange('error', createNotice('error.KEY_CONFIRMATION_FAILED'));
           return;
         }
-
-        this.callbacks.onPeerOnlineChange(true);
-        this.callbacks.onStateChange(
-          'paired',
-          createNotice('relay.paired', {
-            suite: KEM_SUITE_DESCRIPTORS[this.engine.suite].displayName,
-          }),
-        );
+        this.onChannelReady(this.engine);
         return;
       }
 
@@ -267,8 +349,7 @@ export class MobileRelaySyncClient {
           return;
         }
         try {
-          const decrypted: DecryptedChannelMessage = this.engine.decryptFrame(msg);
-          this.handleDecryptedMessage(decrypted);
+          this.handleDecryptedMessage(this.engine.decryptFrame(msg));
         } catch (err: unknown) {
           this.callbacks.onStateChange('error', noticeFromError(err, 'relay.rejectedFrame'));
         }
@@ -283,6 +364,97 @@ export class MobileRelaySyncClient {
       case 'handshake_pq_answer':
         return;
     }
+  }
+
+  /**
+   * Acepta una oferta autenticándola según el modo. En el canal de confianza cada oferta nueva
+   * (p. ej. tras volver a abrir la app) reemplaza la sesión anterior; en el QR solo vale una.
+   */
+  private handleOffer(offer: HandshakePqOffer): void {
+    const mode = this.mode;
+    if (!mode || (mode.kind === 'qr' && this.engine)) {
+      return;
+    }
+    try {
+      const accepted =
+        mode.kind === 'qr'
+          ? acceptHandshakeOfferOnMobile({ qrPayload: mode.qr, offer, deviceLabel: this.deviceLabel })
+          : acceptHandshakeOfferOnMobile({
+              verifier: new IdentitySignatureOfferVerifier(mode.device),
+              offer,
+              deviceLabel: this.deviceLabel,
+              signer: this.signer ?? undefined,
+            });
+      this.engine?.destroy();
+      this.engine = accepted.engine;
+      this.clearExpectedMac();
+      this.expectedExtensionConfirmMac = accepted.expectedExtensionConfirmMac;
+      this.sendRelay(accepted.answer);
+    } catch (err: unknown) {
+      if (mode.kind === 'qr') {
+        this.disconnect();
+      }
+      // En el canal de confianza una oferta inválida se ignora: puede venir de un impostor y no
+      // debe cortar la espera de la oferta auténtica del navegador.
+      this.callbacks.onStateChange('error', noticeFromError(err, 'error.CRYPTO_ERROR'));
+    }
+  }
+
+  private onChannelReady(engine: SessionCryptoEngine): void {
+    const mode = this.mode;
+    this.callbacks.onPeerOnlineChange(true);
+    this.callbacks.onStateChange(
+      'paired',
+      createNotice(mode?.kind === 'trusted' ? 'trust.restored' : 'relay.paired', {
+        suite: KEM_SUITE_DESCRIPTORS[engine.suite].displayName,
+        device: mode?.kind === 'trusted' ? mode.device.label : '',
+      }),
+    );
+
+    if (mode?.kind === 'trusted') {
+      this.callbacks.onTrustedSessionRestored(mode.device.deviceId);
+      return;
+    }
+    void this.announceIdentity();
+  }
+
+  /** Tras el QR, el teléfono inicia el intercambio de identidades y propone el canal estable. */
+  private async announceIdentity(): Promise<void> {
+    if (!this.signer) {
+      return;
+    }
+    this.proposedChannelId = randomUuid();
+    this.sendEncrypted({
+      kind: 'device_identity_announce',
+      deviceId: this.signer.deviceId,
+      label: this.deviceLabel,
+      platform: 'mobile',
+      identity: this.signer.identity.publicIdentity,
+      channelId: this.proposedChannelId,
+      announcedAt: Date.now(),
+    });
+  }
+
+  private handleBrowserAnnounce(announce: DeviceIdentityAnnounce): void {
+    const mode = this.mode;
+    if (
+      mode?.kind !== 'qr' ||
+      !this.signer ||
+      !this.engine ||
+      announce.platform !== 'browser_extension' ||
+      announce.channelId !== this.proposedChannelId
+    ) {
+      return;
+    }
+    const request: PendingTrustRequest = {
+      deviceId: announce.deviceId,
+      label: announce.label,
+      identity: announce.identity,
+      channelId: announce.channelId,
+      safetyCode: computeSafetyCode(this.signer.identity.publicIdentity, announce.identity),
+    };
+    this.pendingTrust = { request, suite: this.engine.suite, relayUrl: mode.qr.relay };
+    this.callbacks.onTrustRequest(request);
   }
 
   private handleDecryptedMessage(message: DecryptedChannelMessage): void {
@@ -309,17 +481,25 @@ export class MobileRelaySyncClient {
         return;
 
       case 'ping':
-        if (this.engine) {
-          this.sendRelay(
-            this.engine.encryptMessage({
-              kind: 'pong',
-              echoedSentAt: message.sentAt,
-              respondedAt: Date.now(),
-            }),
-          );
-        }
+        this.sendEncrypted({ kind: 'pong', echoedSentAt: message.sentAt, respondedAt: Date.now() });
         return;
 
+      case 'device_identity_announce':
+        this.handleBrowserAnnounce(message);
+        return;
+
+      case 'device_revoked': {
+        const known =
+          this.mode?.kind === 'trusted' ? this.mode.device.deviceId : this.pendingTrust?.request.deviceId;
+        if (known === message.deviceId) {
+          this.callbacks.onDeviceRevoked(message.deviceId);
+          this.disconnect();
+          this.callbacks.onStateChange('disconnected', createNotice('trust.revokedByBrowser'));
+        }
+        return;
+      }
+
+      case 'device_trust_confirm':
       case 'credential_inject':
       case 'session_unlock_request':
       case 'session_unlock_approval':
@@ -328,10 +508,21 @@ export class MobileRelaySyncClient {
     }
   }
 
+  private sendEncrypted(message: DecryptedChannelMessage): void {
+    if (this.engine) {
+      this.sendRelay(this.engine.encryptMessage(message));
+    }
+  }
+
   private sendRelay(message: RelayClientMessage): void {
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+    if (this.socket?.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify(message));
     }
+  }
+
+  private clearExpectedMac(): void {
+    this.expectedExtensionConfirmMac?.fill(0);
+    this.expectedExtensionConfirmMac = null;
   }
 
   private startHeartbeat(sessionId: string): void {

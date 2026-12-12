@@ -16,6 +16,7 @@ import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
 import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
 import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
+import { TrustedDevicesCard } from '../../src/components/organisms/TrustedDevicesCard.js';
 import { noticeFromError } from '../../src/core/notices.js';
 
 export default function SyncAndBackupScreen(): React.ReactElement {
@@ -102,6 +103,8 @@ export default function SyncAndBackupScreen(): React.ReactElement {
           </View>
         </View>
 
+        <TrustedDevicesCard />
+
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('sync.backupTitle')}</Text>
           <TextInput
@@ -162,9 +165,9 @@ const createStyles = (theme: MobileTheme) =>
     paddingBottom: 40,
   },
   heading: {
+    fontFamily: theme.fonts.display,
     color: theme.colors.ink,
     fontSize: 20,
-    fontWeight: '800',
   },
   card: {
     backgroundColor: theme.colors.panel,
@@ -175,15 +178,17 @@ const createStyles = (theme: MobileTheme) =>
     gap: theme.spacing.md,
   },
   cardTitle: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.ink,
     fontSize: 15,
-    fontWeight: '700',
   },
   metaText: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 13,
   },
   input: {
+    fontFamily: theme.fonts.regular,
     backgroundColor: theme.colors.surface,
     borderColor: theme.colors.border,
     borderWidth: 1,
@@ -197,6 +202,7 @@ const createStyles = (theme: MobileTheme) =>
     gap: theme.spacing.sm,
   },
   footer: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 11,
     textAlign: 'center',

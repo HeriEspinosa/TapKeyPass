@@ -28,6 +28,8 @@ const resources = {
         pairMobile: 'Vincular app móvil (QR)',
         regenerateQr: 'Regenerar código QR',
         disconnect: 'Desvincular sesión',
+        forgetDevice: 'Olvidar este teléfono',
+        pairOtherPhone: 'Vincular otro teléfono (QR)',
         saveRelay: 'Guardar relay',
         cancelBlock: 'Bloquear y cancelar (Recomendado)',
         confirmOverride: 'Confiar e inyectar igualmente',
@@ -44,6 +46,13 @@ const resources = {
         qrTitle: 'Escanea desde TapKeyPass Móvil',
         qrSubtitle: 'Clave efímera {{suite}} con compromiso SHA-256. Expira en',
         relayEndpoint: 'URL del servidor Relay seguro',
+        safetyCodeTitle: 'Verifica el código de seguridad',
+        safetyCodeHint:
+          'Comprueba que {{device}} muestra exactamente este código y confírmalo en el teléfono. Si no coincide, recházalo allí.',
+        safetyCodeA11y: 'Código de seguridad: {{code}}',
+        trustedDevice: 'Teléfono de confianza: {{device}}',
+        trustedAutoReconnect: 'Se reconecta solo, sin código QR, con firmas ML-DSA-87 + Ed25519.',
+        reconnecting: 'Esperando a {{device}}… abre TapKeyPass en el teléfono.',
         phishingTitle: 'Advertencia Anti-Phishing',
         phishingBody:
           'El dominio de la credencial ({{expected}}) no coincide con la pestaña activa ({{active}}). Verifica que no sea un sitio clonado antes de continuar.',
@@ -63,6 +72,17 @@ const resources = {
         pairing: {
           paired: 'Emparejado con {{device}} ({{suite}}).',
           failed: 'No se pudo completar el emparejamiento seguro ({{reason}}).',
+        },
+        trust: {
+          pending: '{{device}} quiere recordar este navegador. Compara el código de seguridad.',
+          confirmed: 'Vínculo confirmado con {{device}}. Ya no necesitarás el código QR.',
+          rejected: 'El teléfono rechazó el código de seguridad. Sesión cerrada por precaución.',
+          revoked: 'El teléfono revocó este navegador. Vínculo eliminado.',
+        },
+        reconnect: {
+          waiting: 'Esperando al teléfono de confianza en el canal cifrado…',
+          restored: 'Reconectado con {{device}} sin QR ({{suite}}).',
+          failed: 'No se pudo verificar al teléfono de confianza ({{reason}}).',
         },
         session: {
           closed: 'Sesión cerrada y claves efímeras borradas de memoria.',
@@ -113,6 +133,8 @@ const resources = {
         pairMobile: 'Pair mobile app (QR)',
         regenerateQr: 'Regenerate QR code',
         disconnect: 'Unpair session',
+        forgetDevice: 'Forget this phone',
+        pairOtherPhone: 'Pair another phone (QR)',
         saveRelay: 'Save relay',
         cancelBlock: 'Block & cancel (Recommended)',
         confirmOverride: 'Trust & inject anyway',
@@ -129,6 +151,13 @@ const resources = {
         qrTitle: 'Scan from TapKeyPass Mobile',
         qrSubtitle: 'Ephemeral {{suite}} key with SHA-256 pin. Expires in',
         relayEndpoint: 'Secure Relay Server URL',
+        safetyCodeTitle: 'Verify the safety code',
+        safetyCodeHint:
+          'Check that {{device}} shows exactly this code and confirm it on the phone. If it does not match, reject it there.',
+        safetyCodeA11y: 'Safety code: {{code}}',
+        trustedDevice: 'Trusted phone: {{device}}',
+        trustedAutoReconnect: 'Reconnects on its own, without a QR code, using ML-DSA-87 + Ed25519 signatures.',
+        reconnecting: 'Waiting for {{device}}… open TapKeyPass on the phone.',
         phishingTitle: 'Anti-Phishing Warning',
         phishingBody:
           'The credential domain ({{expected}}) does not match the active tab ({{active}}). Verify this is not a cloned site before proceeding.',
@@ -148,6 +177,17 @@ const resources = {
         pairing: {
           paired: 'Paired with {{device}} ({{suite}}).',
           failed: 'Secure pairing could not be completed ({{reason}}).',
+        },
+        trust: {
+          pending: '{{device}} wants to remember this browser. Compare the safety code.',
+          confirmed: 'Link confirmed with {{device}}. You will not need the QR code anymore.',
+          rejected: 'The phone rejected the safety code. Session closed as a precaution.',
+          revoked: 'The phone revoked this browser. Link removed.',
+        },
+        reconnect: {
+          waiting: 'Waiting for the trusted phone on the encrypted channel…',
+          restored: 'Reconnected with {{device}} without QR ({{suite}}).',
+          failed: 'Could not verify the trusted phone ({{reason}}).',
         },
         session: {
           closed: 'Session closed and ephemeral keys wiped from memory.',

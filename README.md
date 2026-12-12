@@ -144,7 +144,12 @@ npx eas build --profile production --platform all
 - [x] **Cifrado Híbrido Post-Cuántico (PQ-E2EE):** `ML-KEM-1024` (NIST FIPS 203, categoría 5; suite por defecto) o `ML-KEM-768` (compatibilidad) + `X25519` combinados con `HKDF-SHA256` con separación de subclaves por dirección.
 - [x] **Agilidad criptográfica con protección anti-downgrade:** la suite KEM se fija en el QR (`a=`), se verifica en la oferta y la respuesta, y queda ligada al transcript y a la derivación HKDF (protocolo v2).
 - [x] **La bóveda nunca viaja a la extensión:** el navegador solo recibe la credencial puntual autorizada con biometría.
-- [x] **Pinning Anti-MITM en Código QR:** El QR incluye `pqHash = SHA-256(mlKem768PublicKey)` y TTL corto (90 s); cualquier sustitución de 1 byte en el relay aborta la sesión de inmediato.
+- [x] **Pinning Anti-MITM en Código QR:** El QR incluye `pqHash = SHA-256(clave pública ML-KEM)` y TTL corto (90 s); cualquier sustitución de 1 byte en el relay aborta la sesión de inmediato.
+- [x] **Dispositivos de confianza con identidad post-cuántica:** cada dispositivo tiene una identidad de firma híbrida `ML-DSA-87 + Ed25519` (ambas firmas obligatorias). Tras el QR, el usuario compara un código de seguridad de 30 dígitos y confirma en el teléfono; desde entonces el navegador se reconecta **sin QR** con ofertas y respuestas firmadas, claves efímeras nuevas en cada sesión y suite fijada (anti-downgrade).
+- [x] **Custodia de la identidad de la extensión:** semilla cifrada con una `CryptoKey` AES-GCM **no extraíble** guardada en IndexedDB; `chrome.storage.local` solo contiene el texto cifrado y datos públicos.
+- [x] **Revocación en ambos sentidos:** desvincular desde el navegador o el teléfono avisa al otro (`device_revoked`) y borra el vínculo.
+- [x] **Privacidad en pantalla (móvil):** capturas y grabaciones bloqueadas, vista de apps recientes difuminada (iOS), contraseñas visibles solo tras biometría y ocultas de nuevo a los 30 s, y copia al portapapeles con borrado automático a los 30 s.
+- [x] **Sin bypass de autenticación local:** un teléfono sin bloqueo de pantalla no puede abrir la bóveda (`DEVICE_NOT_SECURED`); sin biometría se usa el PIN del sistema.
 - [x] **Cifrado Autenticado AEAD:** `XChaCha20-Poly1305` (nonce CSPRNG de 192 bits) con soporte `AES-256-GCM` y AAD obligatorio sobre `version`, `sessionId`, `msgId`, `timestamp`, `direction` y `algorithm`.
 - [x] **Protección Anti-Replay:** Caché acotada de `msgId` únicos + ventana temporal estricta de `±30 s` que persiste ante hibernaciones del Service Worker MV3.
 - [x] **Protección Anti-Phishing de Doble Capa:** Verificación normalizada de dominio registrable (`eTLD+1`) en el móvil, el Service Worker y el Content Script antes de escribir en cualquier `<input>`.

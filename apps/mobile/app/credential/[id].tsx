@@ -1,10 +1,16 @@
 /**
  * Pantalla de detalle, envío instantáneo PQ-E2EE y eliminación segura de una credencial.
  * Autor: Ing. Heri Espinosa
+ *
+ * Privacidad (Fase 2):
+ * - Mostrar o copiar la contraseña exige biometría (o el PIN del sistema).
+ * - La contraseña revelada se vuelve a ocultar sola a los 30 s y nunca es seleccionable.
+ * - Copiar usa el portapapeles seguro, que se borra a los 30 s.
  */
 
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,6 +31,45 @@ export default function CredentialDetailScreen(): React.ReactElement {
   const syncState = useMobileAppStore((s) => s.syncState);
   const sendCredentialToBrowser = useMobileAppStore((s) => s.sendCredentialToBrowser);
   const deleteCredential = useMobileAppStore((s) => s.deleteCredential);
+  const authorizeReveal = useMobileAppStore((s) => s.authorizeReveal);
+  const copySecret = useMobileAppStore((s) => s.copySecret);
+
+  // La contraseña revelada se oculta sola tras el mismo plazo que el portapapeles.
+  useEffect(() => {
+    if (!revealPassword) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setRevealPassword(false), SECURITY_LIMITS.CLIPBOARD_CLEAR_MS);
+    return () => clearTimeout(timer);
+  }, [revealPassword]);
+
+  const handleToggleReveal = useCallback(() => {
+    if (revealPassword) {
+      setRevealPassword(false);
+      return;
+    }
+    if (entry) {
+      void authorizeReveal(entry.serviceName).then((ok) => setRevealPassword(ok));
+    }
+  }, [authorizeReveal, entry, revealPassword]);
+
+  const handleCopyPassword = useCallback(() => {
+    if (!entry) {
+      return;
+    }
+    const copy = (): void => {
+      void copySecret(entry.password);
+    };
+    if (revealPassword) {
+      copy();
+      return;
+    }
+    void authorizeReveal(entry.serviceName).then((ok) => {
+      if (ok) {
+        copy();
+      }
+    });
+  }, [authorizeReveal, copySecret, entry, revealPassword]);
 
   const handleDelete = useCallback(() => {
     if (!entry) {
@@ -72,7 +117,7 @@ export default function CredentialDetailScreen(): React.ReactElement {
           </Text>
 
           <Text style={styles.fieldLabel}>{t('form.password')}</Text>
-          <Text style={styles.fieldValue} selectable={revealPassword}>
+          <Text style={styles.fieldValue} selectable={false}>
             {revealPassword ? entry.password : '••••••••••••••••••••'}
           </Text>
 
@@ -84,7 +129,9 @@ export default function CredentialDetailScreen(): React.ReactElement {
           ) : null}
         </View>
 
-        {entry.totp ? <TotpCodeCard config={entry.totp} /> : null}
+        {entry.totp ? (
+          <TotpCodeCard config={entry.totp} onCopy={(code) => void copySecret(code)} />
+        ) : null}
 
         <View style={styles.actions}>
           <PrimaryButton
@@ -95,8 +142,9 @@ export default function CredentialDetailScreen(): React.ReactElement {
           <PrimaryButton
             label={revealPassword ? t('detail.hidePassword') : t('detail.showPassword')}
             variant="secondary"
-            onPress={() => setRevealPassword((prev) => !prev)}
+            onPress={handleToggleReveal}
           />
+          <PrimaryButton label={t('privacy.copyPassword')} variant="secondary" onPress={handleCopyPassword} />
           <PrimaryButton label={t('form.delete')} variant="danger" onPress={handleDelete} />
         </View>
       </ScrollView>
@@ -128,11 +176,12 @@ const createStyles = (theme: MobileTheme) =>
     flex: 1,
   },
   serviceName: {
+    fontFamily: theme.fonts.display,
     color: theme.colors.ink,
     fontSize: 22,
-    fontWeight: '800',
   },
   domain: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 14,
   },
@@ -145,12 +194,13 @@ const createStyles = (theme: MobileTheme) =>
     gap: 6,
   },
   fieldLabel: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.muted,
     fontSize: 12,
-    fontWeight: '700',
     marginTop: 8,
   },
   fieldValue: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.ink,
     fontSize: 16,
   },

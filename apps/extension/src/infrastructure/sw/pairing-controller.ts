@@ -1,19 +1,26 @@
 /**
- * Controlador de emparejamiento y canal de sesión PQ-E2EE del Service Worker MV3.
+ * Controlador de emparejamiento, confianza y canal de sesión PQ-E2EE del Service Worker MV3.
  * Autor: Ing. Heri Espinosa
  *
  * Responsabilidades:
- * 1) Generar el par híbrido efímero (suite por defecto ML-KEM-1024 + X25519) y el código QR.
- * 2) Publicar la oferta post-cuántica al abrir el socket y completar el handshake mutuo.
- * 3) Mantener el motor de sesión, descifrar tramas entrantes y cifrar las salientes.
- * 4) Hidratar el estado tras la hibernación del Service Worker y desemparejar borrando claves.
+ * 1) Primer emparejamiento por QR: par híbrido efímero (ML-KEM-1024 + X25519), oferta y handshake.
+ * 2) Confianza persistente: tras el QR, el teléfono anuncia su identidad híbrida; la extensión
+ *    responde con la suya, ambos muestran el mismo código de seguridad y el teléfono confirma.
+ * 3) Reconexión sin QR: con un teléfono de confianza, la extensión entra al canal estable, publica
+ *    una oferta FIRMADA y solo acepta una respuesta firmada por ese teléfono. Cada reconexión
+ *    negocia claves efímeras nuevas (secreto hacia adelante por sesión).
+ * 4) Revocación: desvincular avisa al teléfono (`device_revoked`) y borra el vínculo en ambos lados.
+ * 5) Hidratar el estado tras la hibernación del Service Worker.
  *
  * Las claves de sesión viven solo en memoria y en `chrome.storage.session` (RAM del navegador).
+ * El vínculo de confianza (`chrome.storage.local`) contiene solo material público.
  */
 
 import {
+  IdentitySignatureAnswerVerifier,
   SessionCryptoEngine,
   completeHandshakeOnExtension,
+  computeSafetyCode,
   createHandshakePqOffer,
   createPairingQrData,
   generateExtensionHybridKeyPair,
@@ -24,30 +31,53 @@ import {
   KEM_SUITE_DESCRIPTORS,
   TapKeyPassError,
   type DecryptedChannelMessage,
+  type DeviceIdentityAnnounce,
+  type DeviceRevoked,
+  type DeviceTrustConfirm,
   type HandshakePqAnswer,
+  type HandshakePqOffer,
   type RelayServerMessage,
+  type TrustedDeviceRecord,
 } from '@tapkeypass/shared-types';
-import type { ExtensionPublicState } from '../../core/internal-messages.js';
+import type { ExtensionEvent, ExtensionPublicState } from '../../core/internal-messages.js';
+import type { ExtensionIdentityStore } from './identity-store.js';
 import type { RelayConnection } from './relay-connection.js';
 import {
   createDisconnectedState,
   createEvent,
   type ExtensionStateRepository,
 } from './state-repository.js';
+import type { TrustRepository } from './trust-repository.js';
 
 export interface PairingControllerDeps {
   readonly repository: ExtensionStateRepository;
   readonly connection: RelayConnection;
-  /** Entrega cada mensaje descifrado y validado proveniente del móvil. */
+  readonly identity: ExtensionIdentityStore;
+  readonly trust: TrustRepository;
+  /** Nombre legible de este navegador que verá el usuario en el teléfono. */
+  readonly deviceLabel: string;
+  /** Entrega cada mensaje de aplicación descifrado y validado proveniente del móvil. */
   readonly onDecryptedMessage: (message: DecryptedChannelMessage) => Promise<void>;
   /** Se invoca al reiniciar la sesión para que otros controladores borren secretos pendientes. */
   readonly onSessionReset: () => void;
 }
 
+/** Vínculo en curso: el teléfono anunció su identidad y falta la confirmación del usuario. */
+interface PendingTrust {
+  readonly announce: DeviceIdentityAnnounce;
+  readonly safetyCode: string;
+}
+
+type HandshakeMode = 'qr' | 'reconnect';
+
 export class PairingController {
   private readonly deps: PairingControllerDeps;
   private pendingKeyPair: ExtensionHybridKeyPair | null = null;
+  private pendingOffer: HandshakePqOffer | null = null;
+  private mode: HandshakeMode = 'qr';
   private sessionEngine: SessionCryptoEngine | null = null;
+  private trustedPhone: TrustedDeviceRecord | null = null;
+  private pendingTrust: PendingTrust | null = null;
   private storageHydrated = false;
 
   public constructor(deps: PairingControllerDeps) {
@@ -60,12 +90,12 @@ export class PairingController {
   }
 
   /**
-   * Restaura el estado desde la memoria de sesión del navegador UNA sola vez por ciclo de vida
-   * del Service Worker (tras arrancar o despertar de la hibernación) y garantiza la reconexión.
-   * Las alertas anti-phishing nunca se restauran: sus secretos no sobreviven a la hibernación.
+   * Restaura el estado UNA sola vez por ciclo de vida del Service Worker (tras arrancar o
+   * despertar) y garantiza la conexión: reanuda la sesión viva o reconecta al teléfono de
+   * confianza sin QR. Las alertas anti-phishing nunca se restauran.
    */
   public async hydrate(): Promise<void> {
-    const { repository } = this.deps;
+    const { repository, trust } = this.deps;
 
     if (!this.storageHydrated) {
       this.storageHydrated = true;
@@ -74,22 +104,25 @@ export class PairingController {
       if (storedRelayUrl) {
         repository.update({ relayUrl: storedRelayUrl });
       }
+      this.trustedPhone = await trust.load();
 
       const snapshot = await repository.loadSessionSnapshot();
       if (snapshot.publicState) {
         repository.replace({ ...snapshot.publicState, pendingPhishingAlert: null });
+      } else if (this.trustedPhone) {
+        repository.update(this.trustedDisconnectedPatch(this.trustedPhone));
       }
       if (snapshot.sessionCrypto && !this.sessionEngine) {
         this.sessionEngine = SessionCryptoEngine.fromSerializedState(snapshot.sessionCrypto);
       }
     }
 
-    this.ensureRelayConnected();
+    await this.ensureRelayConnected();
   }
 
   /**
-   * Inicia un emparejamiento nuevo: cierra la sesión previa, genera el par híbrido efímero,
-   * construye el QR compacto con la suite fijada y abre la conexión con el relay.
+   * Inicia un emparejamiento nuevo por QR. Reemplaza cualquier vínculo anterior (avisándole al
+   * teléfono anterior si está conectado).
    */
   public async startPairing(relayUrlOverride?: string): Promise<ExtensionPublicState> {
     await this.unpair();
@@ -102,6 +135,7 @@ export class PairingController {
     const keyPair = generateExtensionHybridKeyPair();
     const { uri, payload } = createPairingQrData({ sessionId, relayUrl, keyPair });
 
+    this.mode = 'qr';
     this.pendingKeyPair = keyPair;
     repository.replace({
       ...createDisconnectedState(relayUrl, createEvent('relay.preparingQr')),
@@ -117,24 +151,16 @@ export class PairingController {
   }
 
   /**
-   * Cierra la sesión: avisa al relay, destruye claves efímeras y limpia la memoria de sesión.
+   * Desvincula por decisión del usuario: si hay canal, avisa al teléfono de confianza
+   * (`device_revoked`), borra el vínculo persistente y cierra la sesión.
    */
   public async unpair(): Promise<ExtensionPublicState> {
-    const { repository, connection } = this.deps;
-
-    connection.close();
-    this.deps.onSessionReset();
-
-    this.pendingKeyPair?.zeroizeSecrets();
-    this.pendingKeyPair = null;
-    this.sessionEngine?.destroy();
-    this.sessionEngine = null;
-
-    await repository.clearSession();
-    repository.replace(
-      createDisconnectedState(repository.current.relayUrl, createEvent('session.closed')),
-    );
-    return repository.publish();
+    if (this.trustedPhone && this.sessionEngine) {
+      const signer = await this.deps.identity.loadSigner();
+      this.sendEncrypted({ kind: 'device_revoked', deviceId: signer.deviceId, revokedAt: Date.now() });
+    }
+    await this.forgetTrustedPhone();
+    return this.closeSession(createEvent('session.closed'));
   }
 
   /** Cifra y envía un mensaje al móvil (no hace nada si no hay sesión). */
@@ -145,14 +171,18 @@ export class PairingController {
     this.deps.connection.send(this.sessionEngine.encryptMessage(message));
   }
 
-  /** El socket se abrió: si esperamos un escaneo, depositamos la oferta post-cuántica. */
+  /**
+   * El socket se abrió. En el emparejamiento por QR se deposita la oferta para cuando el teléfono
+   * escanee. En la reconexión NO se publica nada todavía: la oferta firmada sale una sola vez
+   * cuando el teléfono está presente (`session_joined` / `peer_status`), para que nunca haya
+   * dos ofertas en vuelo y el teléfono no pueda responder a una que ya no es la vigente.
+   */
   public async handleRelayOpen(): Promise<void> {
     const { repository, connection } = this.deps;
     const sessionId = repository.current.sessionId;
-    if (!this.pendingKeyPair || !sessionId) {
+    if (!this.pendingKeyPair || !sessionId || this.mode === 'reconnect') {
       return;
     }
-
     connection.send(createHandshakePqOffer(sessionId, this.pendingKeyPair));
     repository.update({ status: 'awaiting_scan', lastEvent: createEvent('relay.awaitingScan') });
     await repository.publish();
@@ -184,6 +214,9 @@ export class PairingController {
       case 'session_joined':
         repository.update({ peerOnline: message.peerConnected });
         await repository.publish();
+        if (message.peerConnected) {
+          await this.rekeyWithReturningPhone();
+        }
         return;
 
       case 'peer_status':
@@ -192,6 +225,9 @@ export class PairingController {
           lastEvent: createEvent(message.connected ? 'peer.connected' : 'peer.disconnected'),
         });
         await repository.publish();
+        if (message.connected && message.peerRole === 'mobile') {
+          await this.rekeyWithReturningPhone();
+        }
         return;
 
       case 'handshake_pq_answer':
@@ -214,12 +250,81 @@ export class PairingController {
     }
   }
 
-  private ensureRelayConnected(): void {
+  private trustedDisconnectedPatch(record: TrustedDeviceRecord): Partial<ExtensionPublicState> {
+    return {
+      status: 'disconnected',
+      sessionId: null,
+      pairedDeviceLabel: record.label,
+      trustStatus: 'trusted',
+      safetyCode: record.safetyCode,
+      peerOnline: false,
+    };
+  }
+
+  private async ensureRelayConnected(): Promise<void> {
     const { repository, connection } = this.deps;
-    const { sessionId, relayUrl } = repository.current;
-    if (this.sessionEngine && sessionId && !connection.isActive()) {
-      connection.connect(relayUrl, sessionId);
+    if (connection.isActive()) {
+      return;
     }
+    const { sessionId, relayUrl } = repository.current;
+    const trusted = this.trustedPhone;
+    // Con un teléfono de confianza solo se reanuda una sesión del canal estable; una sesión QR
+    // antigua se descarta porque el teléfono ya no volverá a esa sala.
+    if (this.sessionEngine && sessionId && (!trusted || sessionId === trusted.channelId)) {
+      connection.connect(relayUrl, sessionId);
+      return;
+    }
+    if (trusted && !this.pendingKeyPair) {
+      this.sessionEngine?.destroy();
+      this.sessionEngine = null;
+      await repository.saveSessionCrypto(null);
+      await this.startReconnect(trusted);
+    }
+  }
+
+  /** Entra al canal estable del teléfono de confianza y espera su respuesta firmada. */
+  private async startReconnect(
+    record: TrustedDeviceRecord,
+    event: ExtensionEvent = createEvent('reconnect.waiting'),
+  ): Promise<void> {
+    const { repository, connection } = this.deps;
+    this.mode = 'reconnect';
+    this.pendingKeyPair = generateExtensionHybridKeyPair(record.suite);
+    repository.update({
+      ...this.trustedDisconnectedPatch(record),
+      status: 'connecting',
+      relayUrl: record.relayUrl,
+      sessionId: record.channelId,
+      lastEvent: event,
+    });
+    await repository.publish();
+    connection.connect(record.relayUrl, record.channelId);
+  }
+
+  /**
+   * El teléfono de confianza está (o volvió a estar) en el canal: para él es una sesión nueva,
+   * así que se negocia un handshake firmado con un par efímero fresco. Cualquier respuesta a una
+   * oferta anterior dejará de verificar. Solo aplica al canal estable.
+   */
+  private async rekeyWithReturningPhone(): Promise<void> {
+    const record = this.trustedPhone;
+    if (!record || this.deps.repository.current.sessionId !== record.channelId) {
+      return;
+    }
+    this.mode = 'reconnect';
+    this.pendingKeyPair?.zeroizeSecrets();
+    this.pendingKeyPair = generateExtensionHybridKeyPair(record.suite);
+    await this.publishSignedOffer();
+  }
+
+  private async publishSignedOffer(): Promise<void> {
+    const sessionId = this.deps.repository.current.sessionId;
+    if (!this.pendingKeyPair || !sessionId) {
+      return;
+    }
+    const signer = await this.deps.identity.loadSigner();
+    this.pendingOffer = createHandshakePqOffer(sessionId, this.pendingKeyPair, Date.now(), signer);
+    this.deps.connection.send(this.pendingOffer);
   }
 
   private async completeHandshake(answer: HandshakePqAnswer): Promise<void> {
@@ -229,41 +334,74 @@ export class PairingController {
     if (!keyPair || !sessionId) {
       return;
     }
+    const reconnecting = this.mode === 'reconnect';
+    const record = this.trustedPhone;
+    const offer = this.pendingOffer;
+    if (reconnecting && (!record || !offer)) {
+      return;
+    }
 
     try {
       repository.update({ status: 'handshaking' });
       await repository.publish();
 
-      const completed = completeHandshakeOnExtension({ sessionId, keyPair, answer });
+      const completed = completeHandshakeOnExtension({
+        sessionId,
+        keyPair,
+        answer,
+        answerAuthentication:
+          reconnecting && record && offer
+            ? {
+                verifier: new IdentitySignatureAnswerVerifier({
+                  deviceId: record.deviceId,
+                  identity: record.identity,
+                }),
+                offer,
+              }
+            : undefined,
+      });
 
-      // El par efímero inicial se destruye inmediatamente tras completar el acuerdo PQ.
+      // El par efímero se destruye tras el acuerdo; el motor anterior (si lo había) se reemplaza.
       this.pendingKeyPair = null;
+      this.pendingOffer = null;
+      this.sessionEngine?.destroy();
       this.sessionEngine = completed.engine;
       await repository.saveSessionCrypto(completed.engine.exportSerializedState());
-
       connection.send(completed.confirm);
 
+      const suite = KEM_SUITE_DESCRIPTORS[completed.engine.suite].displayName;
+      if (reconnecting && record) {
+        const refreshed: TrustedDeviceRecord = { ...record, lastSeenAt: Date.now() };
+        this.trustedPhone = refreshed;
+        await this.deps.trust.save(refreshed);
+      }
       repository.update({
         status: 'paired',
         qrUri: null,
         qrExpiresAt: null,
-        pairedDeviceLabel: answer.deviceLabel,
+        pairedDeviceLabel: reconnecting && record ? record.label : answer.deviceLabel,
         pairedSuite: completed.engine.suite,
         peerOnline: true,
-        lastEvent: createEvent('pairing.paired', {
-          device: answer.deviceLabel,
-          suite: KEM_SUITE_DESCRIPTORS[completed.engine.suite].displayName,
-        }),
+        lastEvent: reconnecting
+          ? createEvent('reconnect.restored', { device: record?.label ?? answer.deviceLabel, suite })
+          : createEvent('pairing.paired', { device: answer.deviceLabel, suite }),
       });
       await repository.publish();
     } catch (err: unknown) {
+      const reason = err instanceof TapKeyPassError ? err.code : 'CRYPTO_ERROR';
+      if (reconnecting && reason === 'IDENTITY_SIGNATURE_INVALID') {
+        // Respuesta no auténtica (o a una oferta vieja): se descarta y se sigue esperando la del
+        // teléfono de confianza con el mismo par efímero, que aún no se usó.
+        repository.update({ status: 'connecting', lastEvent: createEvent('reconnect.failed', { reason }) });
+        await repository.publish();
+        return;
+      }
       this.pendingKeyPair?.zeroizeSecrets();
       this.pendingKeyPair = null;
+      this.pendingOffer = null;
       repository.update({
         status: 'error',
-        lastEvent: createEvent('pairing.failed', {
-          reason: err instanceof TapKeyPassError ? err.code : 'CRYPTO_ERROR',
-        }),
+        lastEvent: createEvent(reconnecting ? 'reconnect.failed' : 'pairing.failed', { reason }),
       });
       await repository.publish();
     }
@@ -291,10 +429,138 @@ export class PairingController {
     }
 
     try {
-      await this.deps.onDecryptedMessage(decrypted);
+      switch (decrypted.kind) {
+        case 'device_identity_announce':
+          await this.handlePhoneAnnounce(decrypted);
+          return;
+        case 'device_trust_confirm':
+          await this.handleTrustDecision(decrypted);
+          return;
+        case 'device_revoked':
+          await this.handlePhoneRevoked(decrypted);
+          return;
+        default:
+          await this.deps.onDecryptedMessage(decrypted);
+      }
     } catch {
       repository.update({ lastEvent: createEvent('injection.error') });
       await repository.publish();
     }
+  }
+
+  /**
+   * El teléfono anunció su identidad tras el QR: se responde con la identidad de la extensión
+   * en el mismo canal propuesto y se muestra el código de seguridad hasta que el usuario decida.
+   */
+  private async handlePhoneAnnounce(announce: DeviceIdentityAnnounce): Promise<void> {
+    if (this.mode !== 'qr' || announce.platform !== 'mobile') {
+      return;
+    }
+    const signer = await this.deps.identity.loadSigner();
+    const safetyCode = computeSafetyCode(signer.identity.publicIdentity, announce.identity);
+    this.pendingTrust = { announce, safetyCode };
+
+    this.sendEncrypted({
+      kind: 'device_identity_announce',
+      deviceId: signer.deviceId,
+      label: this.deps.deviceLabel,
+      platform: 'browser_extension',
+      identity: signer.identity.publicIdentity,
+      channelId: announce.channelId,
+      announcedAt: Date.now(),
+    });
+
+    this.deps.repository.update({
+      trustStatus: 'pending',
+      safetyCode,
+      lastEvent: createEvent('trust.pending', { device: announce.label }),
+    });
+    await this.deps.repository.publish();
+  }
+
+  /** Decisión del usuario en el teléfono tras comparar el código de seguridad. */
+  private async handleTrustDecision(decision: DeviceTrustConfirm): Promise<void> {
+    const pending = this.pendingTrust;
+    const engine = this.sessionEngine;
+    if (!pending || !engine || decision.channelId !== pending.announce.channelId) {
+      return;
+    }
+    this.pendingTrust = null;
+
+    if (!decision.approved) {
+      // Códigos distintos = posible intermediario: se corta la sesión de inmediato.
+      await this.closeSession(createEvent('trust.rejected'));
+      return;
+    }
+
+    const now = Date.now();
+    const record: TrustedDeviceRecord = {
+      deviceId: pending.announce.deviceId,
+      label: pending.announce.label,
+      platform: 'mobile',
+      identity: pending.announce.identity,
+      channelId: pending.announce.channelId,
+      relayUrl: this.deps.repository.current.relayUrl,
+      suite: engine.suite,
+      safetyCode: pending.safetyCode,
+      trustedAt: now,
+      lastSeenAt: now,
+    };
+    await this.deps.trust.save(record);
+    this.trustedPhone = record;
+    await this.migrateToTrustedChannel(record);
+  }
+
+  /**
+   * Tras confirmar la confianza, ambos dispositivos abandonan la sala efímera del QR y se
+   * encuentran en el canal estable con un handshake firmado. Así la sala del QR solo sirve
+   * para la ceremonia de confianza y todas las sesiones siguientes se autentican por identidad.
+   */
+  private async migrateToTrustedChannel(record: TrustedDeviceRecord): Promise<void> {
+    this.deps.connection.close();
+    this.deps.onSessionReset();
+    this.sessionEngine?.destroy();
+    this.sessionEngine = null;
+    await this.deps.repository.saveSessionCrypto(null);
+    await this.startReconnect(record, createEvent('trust.confirmed', { device: record.label }));
+  }
+
+  /** El teléfono revocó el vínculo: se olvida y se cierra la sesión. */
+  private async handlePhoneRevoked(revoked: DeviceRevoked): Promise<void> {
+    const knownPhone = this.trustedPhone?.deviceId ?? this.pendingTrust?.announce.deviceId;
+    if (knownPhone !== revoked.deviceId) {
+      return;
+    }
+    await this.forgetTrustedPhone();
+    await this.closeSession(createEvent('trust.revoked'));
+  }
+
+  private async forgetTrustedPhone(): Promise<void> {
+    this.trustedPhone = null;
+    this.pendingTrust = null;
+    await this.deps.trust.clear();
+  }
+
+  /** Cierra el socket, destruye claves efímeras y limpia la memoria de sesión. */
+  private async closeSession(event: ExtensionEvent): Promise<ExtensionPublicState> {
+    const { repository, connection } = this.deps;
+
+    connection.close();
+    this.deps.onSessionReset();
+
+    this.pendingKeyPair?.zeroizeSecrets();
+    this.pendingKeyPair = null;
+    this.pendingOffer = null;
+    this.pendingTrust = null;
+    this.mode = 'qr';
+    this.sessionEngine?.destroy();
+    this.sessionEngine = null;
+
+    await repository.clearSession();
+    repository.replace(createDisconnectedState(repository.current.relayUrl, event));
+    if (this.trustedPhone) {
+      repository.update(this.trustedDisconnectedPatch(this.trustedPhone));
+    }
+    return repository.publish();
   }
 }

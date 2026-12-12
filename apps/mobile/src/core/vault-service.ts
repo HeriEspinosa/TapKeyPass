@@ -69,6 +69,12 @@ export class VaultService {
   public async unlock(promptMessage: string): Promise<VaultDocument> {
     const auth = await this.deps.biometrics.authenticate(promptMessage);
     if (!auth.authenticated) {
+      if (auth.deviceNotSecured) {
+        throw new TapKeyPassError(
+          'DEVICE_NOT_SECURED',
+          'El teléfono no tiene bloqueo de pantalla: configura un PIN, patrón o biometría para usar la bóveda.',
+        );
+      }
       throw new TapKeyPassError(
         'BIOMETRIC_FAILED',
         auth.reason ?? 'Autenticación biométrica cancelada o fallida.',

@@ -56,6 +56,8 @@ export function createDisconnectedState(
     pairedDeviceLabel: null,
     pairedSuite: null,
     peerOnline: false,
+    trustStatus: 'none',
+    safetyCode: null,
     lastPreparedTab: null,
     lastEvent,
     pendingPhishingAlert: null,

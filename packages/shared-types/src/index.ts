@@ -8,5 +8,7 @@ export * from './common/domain.js';
 export * from './common/errors.js';
 export * from './core/credential.js';
 export * from './core/service-catalog.js';
+export * from './core/trusted-device.js';
+export * from './protocol/device-trust.js';
 export * from './protocol/messages.js';
 export * from './protocol/pairing.js';

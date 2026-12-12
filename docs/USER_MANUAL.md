@@ -77,7 +77,31 @@ El icono de TapKeyPass es un **teléfono con dientes de llave** y un punto lima:
 
 ---
 
-## 4. Protección Anti-Phishing
+## 4. Navegadores de Confianza: Sin QR Después de la Primera Vez
+
+### Paso 1: Confirmar el código de seguridad
+1. Después de escanear el QR, el teléfono muestra la ventana **«¿Confías en este navegador?»** con 30 dígitos en 6 grupos.
+2. La ventana de la extensión muestra **«Verifica el código de seguridad»** con otros 30 dígitos.
+3. Compara los dos códigos grupo por grupo:
+   - Si son idénticos, toca **«Los códigos coinciden»**. El navegador queda de confianza.
+   - Si hay una sola diferencia, toca **«No coinciden»**. La sesión se corta por seguridad; vuelve a vincular desde cero.
+
+### Paso 2: Reconexión automática
+- Al abrir el navegador y desbloquear TapKeyPass en el teléfono, ambos se encuentran solos, sin QR. La extensión muestra **«Teléfono de confianza: …»** y el teléfono el aviso **«Reconectado sin QR»**.
+- Si tienes varios navegadores, entra a **Sincronía → Navegadores de confianza** y toca **«Conectar ahora»** en el que quieras usar.
+
+### Paso 3: Revocar un dispositivo
+- **Desde el teléfono:** Sincronía → Navegadores de confianza → **Revocar**.
+- **Desde el navegador:** en la ventana de la extensión, **«Olvidar este teléfono»**.
+- Si el otro dispositivo está conectado, también olvida el vínculo. Si no lo está, revócalo también allí.
+
+## 5. Privacidad en el Teléfono
+- **Mostrar contraseña:** pide tu huella, rostro o PIN. Se vuelve a ocultar sola a los 30 segundos.
+- **Copiar contraseña o código 2FA:** usa los botones **«Copiar…»**. El portapapeles se borra solo a los 30 segundos, salvo que hayas copiado otra cosa después.
+- **Capturas de pantalla:** TapKeyPass las bloquea; en el selector de apps recientes la pantalla aparece difuminada.
+- **Bloqueo de pantalla obligatorio:** si tu teléfono no tiene PIN, patrón ni biometría, TapKeyPass no abrirá la bóveda. Configura uno en los ajustes del sistema.
+
+## 6. Protección Anti-Phishing
 
 Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa en tu navegador es un sitio clonado como `facebook.com.sitio-falso.net`:
 - El móvil te mostrará una alerta de confirmación antes de enviarla.
@@ -85,7 +109,7 @@ Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa 
 
 ---
 
-## 5. Respaldo y Restauración Cifrada (`.tkpv`)
+## 7. Respaldo y Restauración Cifrada (`.tkpv`)
 
 1. En la app móvil, abre la pestaña **Sincronía**.
 2. En la tarjeta **Respaldo cifrado (.tkpv — Argon2id)**, introduce una contraseña maestra de respaldo de al menos 8 caracteres.
@@ -94,7 +118,7 @@ Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa 
 
 ---
 
-## 6. Solución de Problemas Frecuentes (Troubleshooting)
+## 8. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
 | :--- | :--- | :--- |
@@ -102,6 +126,10 @@ Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa 
 | El móvil no conecta al relay local | `127.0.0.1` apunta al propio teléfono, no a tu computadora. | Usa la IP LAN de tu computadora (ejemplo `ws://192.168.1.25:8787/ws`) y asegúrate de permitir el puerto `8787` en el firewall local. |
 | No se detectaron campos en la pestaña | Estás en una página interna del navegador (`chrome://...`) o el formulario aún no se ha renderizado. | Navega a una página `https://` o `http://` con un formulario visible y vuelve a pulsar **Detectar y resaltar campos**. |
 | La extensión bloqueó el autocompletado | El dominio de la credencial no coincide con la pestaña abierta. | Verifica la URL real en la barra del navegador para descartar phishing antes de autorizar cualquier excepción. |
+| La extensión dice «Esperando a … abre TapKeyPass en el teléfono» | El teléfono no está abierto o la bóveda sigue bloqueada. | Abre TapKeyPass en el teléfono y desbloquéalo; la reconexión es automática. |
+| Los códigos de seguridad no coinciden | Alguien pudo interponerse en la conexión, o se escaneó un QR de otro navegador. | Toca «No coinciden», cierra la extensión y vuelve a generar el QR en una red de confianza. |
+| «Tu teléfono no tiene bloqueo de pantalla» | El sistema no tiene PIN, patrón ni biometría. | Configura un bloqueo de pantalla en los ajustes del teléfono y vuelve a desbloquear TapKeyPass. |
+| El navegador pide QR otra vez | Revocaste el vínculo o se borraron los datos de la extensión. | Es el comportamiento seguro: vuelve a vincular con el QR y confirma el código. |
 
 ---
 

@@ -4,9 +4,14 @@
  *
  * Inicializa i18n, CSPRNG nativo (`expo-crypto`), bloqueo automático al pasar la app
  * a segundo plano (OWASP MASVS) y define la navegación principal.
+ *
+ * Privacidad: toda la app bloquea capturas y grabaciones de pantalla, y en iOS la vista de
+ * apps recientes se difumina; además se monta la hoja global del código de seguridad.
  */
 
 import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
+import { useFonts } from 'expo-font';
+import * as ScreenCapture from 'expo-screen-capture';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
@@ -16,6 +21,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../src/common/app-store.js';
 import '../src/common/i18n.js';
 import { useAppTheme } from '../src/common/hooks/use-app-theme.js';
+import { SafetyCodeSheet } from '../src/components/organisms/SafetyCodeSheet.js';
+import { BRAND_FONT_ASSETS } from '../src/infrastructure/brand-fonts.js';
 import { ensureMobileCryptoBootstrap } from '../src/infrastructure/crypto-bootstrap.js';
 
 ensureMobileCryptoBootstrap();
@@ -23,6 +30,13 @@ ensureMobileCryptoBootstrap();
 export default function RootLayout(): React.ReactElement {
   const { t } = useTranslation();
   const theme = useAppTheme();
+  const [fontsLoaded, fontError] = useFonts(BRAND_FONT_ASSETS);
+  ScreenCapture.usePreventScreenCapture();
+
+  useEffect(() => {
+    // Difumina la app en el selector de apps recientes de iOS (en Android lo cubre FLAG_SECURE).
+    void ScreenCapture.enableAppSwitcherProtectionAsync().catch(() => undefined);
+  }, []);
   const lockVault = useMobileAppStore((state) => state.lockVault);
   const unlocked = useMobileAppStore((state) => state.unlocked);
   const backgroundSinceRef = useRef<number | null>(null);
@@ -45,6 +59,12 @@ export default function RootLayout(): React.ReactElement {
     };
   }, [lockVault, unlocked]);
 
+  // Mientras cargan las tipografías se mantiene la pantalla de inicio. Si fallan, la app
+  // continúa con la fuente del sistema: la tipografía nunca bloquea el acceso a la bóveda.
+  if (!fontsLoaded && !fontError) {
+    return <></>;
+  }
+
   return (
     <SafeAreaProvider>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
@@ -65,6 +85,7 @@ export default function RootLayout(): React.ReactElement {
           options={{ title: t('detail.title') }}
         />
       </Stack>
+      <SafetyCodeSheet />
     </SafeAreaProvider>
   );
 }

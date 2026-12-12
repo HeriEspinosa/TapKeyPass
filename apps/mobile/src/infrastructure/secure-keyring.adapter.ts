@@ -7,7 +7,7 @@
 
 import { decodeBase64Url, encodeBase64Url } from '@tapkeypass/shared-crypto';
 import * as SecureStore from 'expo-secure-store';
-import type { KeyringPort } from '../core/ports.js';
+import type { KeyringPort, SecretStorePort } from '../core/ports.js';
 
 const MASTER_KEY_ALIAS = 'tapkeypass_vault_master_key_v1';
 
@@ -30,5 +30,20 @@ export class ExpoSecureKeyringAdapter implements KeyringPort {
 
   public async deleteVaultMasterKey(): Promise<void> {
     await SecureStore.deleteItemAsync(MASTER_KEY_ALIAS, SECURE_STORE_OPTIONS);
+  }
+}
+
+/** Secretos pequeños por alias (identidad del teléfono, clave de la lista de confianza). */
+export class ExpoSecretStoreAdapter implements SecretStorePort {
+  public async getSecret(alias: string): Promise<string | null> {
+    return SecureStore.getItemAsync(alias, SECURE_STORE_OPTIONS);
+  }
+
+  public async saveSecret(alias: string, value: string): Promise<void> {
+    await SecureStore.setItemAsync(alias, value, SECURE_STORE_OPTIONS);
+  }
+
+  public async deleteSecret(alias: string): Promise<void> {
+    await SecureStore.deleteItemAsync(alias, SECURE_STORE_OPTIONS);
   }
 }

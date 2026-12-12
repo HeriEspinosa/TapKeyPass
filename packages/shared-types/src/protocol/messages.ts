@@ -14,6 +14,11 @@ import {
   HandshakePqAnswerSchema,
   HandshakePqOfferSchema,
 } from './pairing.js';
+import {
+  DeviceIdentityAnnounceSchema,
+  DeviceRevokedSchema,
+  DeviceTrustConfirmSchema,
+} from './device-trust.js';
 
 export const PeerRoleSchema = z.enum(['extension', 'mobile']);
 export type PeerRole = z.infer<typeof PeerRoleSchema>;
@@ -163,6 +168,9 @@ export const DecryptedChannelMessageSchema = z.discriminatedUnion('kind', [
   // Nota de seguridad (protocolo v2): la bóveda completa NUNCA viaja hacia la extensión.
   // La replicación entre dispositivos con bóveda se realiza mediante sobres sellados del
   // buzón cifrado (Fase 4); la extensión solo recibe la credencial puntual autorizada.
+  DeviceIdentityAnnounceSchema,
+  DeviceTrustConfirmSchema,
+  DeviceRevokedSchema,
   z.object({
     kind: z.literal('ping'),
     sentAt: z.number().int().positive(),

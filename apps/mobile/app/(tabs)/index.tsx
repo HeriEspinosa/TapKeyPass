@@ -232,12 +232,13 @@ const createStyles = (theme: MobileTheme) =>
     justifyContent: 'center',
   },
   lockTitle: {
+    fontFamily: theme.fonts.display,
     color: theme.colors.ink,
     fontSize: 22,
-    fontWeight: '800',
     textAlign: 'center',
   },
   lockSubtitle: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 14,
     textAlign: 'center',
@@ -248,6 +249,7 @@ const createStyles = (theme: MobileTheme) =>
     marginTop: theme.spacing.md,
   },
   lockNotice: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.warningInk,
     fontSize: 13,
     textAlign: 'center',
@@ -267,11 +269,12 @@ const createStyles = (theme: MobileTheme) =>
     flex: 1,
   },
   readyTitle: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.ink,
     fontSize: 14,
-    fontWeight: '700',
   },
   readySubtitle: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.brandInk,
     fontSize: 12,
   },
@@ -284,6 +287,7 @@ const createStyles = (theme: MobileTheme) =>
     marginBottom: theme.spacing.sm,
   },
   toastText: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.ink,
     fontSize: 12,
   },
@@ -300,6 +304,7 @@ const createStyles = (theme: MobileTheme) =>
     marginBottom: theme.spacing.md,
   },
   searchInput: {
+    fontFamily: theme.fonts.regular,
     flex: 1,
     color: theme.colors.ink,
     fontSize: 15,
@@ -317,11 +322,12 @@ const createStyles = (theme: MobileTheme) =>
     paddingHorizontal: theme.spacing.lg,
   },
   emptyTitle: {
+    fontFamily: theme.fonts.display,
     color: theme.colors.ink,
     fontSize: 18,
-    fontWeight: '700',
   },
   emptySubtitle: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 14,
     textAlign: 'center',

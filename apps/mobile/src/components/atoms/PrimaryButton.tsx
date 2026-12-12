@@ -86,9 +86,9 @@ const createStyles = (theme: MobileTheme) =>
     opacity: 0.45,
   },
   label: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.ink,
     fontSize: 15,
-    fontWeight: '700',
   },
   labelOnBrand: {
     color: theme.colors.onBrand,

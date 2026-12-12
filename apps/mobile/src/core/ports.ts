@@ -29,6 +29,8 @@ export interface BiometricAuthResult {
   readonly authenticated: boolean;
   readonly method: 'biometric' | 'passcode' | 'unavailable';
   readonly reason?: string;
+  /** `true` si se rechazó porque el teléfono no tiene ningún bloqueo de pantalla configurado. */
+  readonly deviceNotSecured?: boolean;
 }
 
 export interface BiometricAuthPort {
@@ -36,4 +38,28 @@ export interface BiometricAuthPort {
   isAvailable: () => Promise<boolean>;
   /** Solicita autorización biométrica o fallback de PIN del sistema operativo. */
   authenticate: (promptMessage: string) => Promise<BiometricAuthResult>;
+}
+
+/** Secretos pequeños custodiados por Keychain/Keystore, identificados por alias. */
+export interface SecretStorePort {
+  getSecret: (alias: string) => Promise<string | null>;
+  saveSecret: (alias: string, value: string) => Promise<void>;
+  deleteSecret: (alias: string) => Promise<void>;
+}
+
+/** Archivo sellado con la lista de dispositivos de confianza (nunca en texto plano). */
+export interface TrustedDeviceStoragePort {
+  readSealed: () => Promise<unknown>;
+  writeSealed: (sealed: unknown) => Promise<void>;
+}
+
+/** Portapapeles del sistema (solo texto). */
+export interface ClipboardPort {
+  setText: (text: string) => Promise<void>;
+  getText: () => Promise<string>;
+}
+
+/** Temporizador inyectable para poder probar el borrado diferido sin esperar en tiempo real. */
+export interface TimerPort {
+  setTimeout: (callback: () => void, delayMs: number) => unknown;
 }

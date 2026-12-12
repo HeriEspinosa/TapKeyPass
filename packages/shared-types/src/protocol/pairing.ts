@@ -14,6 +14,7 @@ import {
   PROTOCOL_VERSION,
   base64UrlLengthOf,
 } from '../common/constants.js';
+import { HandshakeIdentityAuthSchema } from './device-trust.js';
 
 /** Identificador validado de una suite KEM híbrida registrada. */
 export const KemSuiteIdSchema = z.enum(KEM_SUITE_IDS);
@@ -58,6 +59,8 @@ export const HandshakePqOfferSchema = z
     extensionX25519PublicKeyB64: z.string().min(40).max(64),
     pairingNonceB64: z.string().min(20).max(40),
     timestamp: z.number().int().positive(),
+    /** Solo en reconexión sin QR: firma híbrida de la extensión sobre la oferta. */
+    auth: HandshakeIdentityAuthSchema.optional(),
   })
   .refine(
     (offer) =>
@@ -85,6 +88,8 @@ export const HandshakePqAnswerSchema = z
     keyConfirmMacB64: z.string().min(40).max(64),
     deviceLabel: z.string().trim().min(1).max(64),
     timestamp: z.number().int().positive(),
+    /** Solo en reconexión sin QR: firma híbrida del móvil sobre la respuesta. */
+    auth: HandshakeIdentityAuthSchema.optional(),
   })
   .refine(
     (answer) =>

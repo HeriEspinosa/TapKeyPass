@@ -4,8 +4,10 @@
  *
  * Encapsula:
  * - Handshake completo híbrido ML-KEM (suite negociada) + X25519 con confirmación mutua HMAC.
- * - Protección anti-downgrade: la suite fijada en el QR debe coincidir con la oferta y la respuesta,
- *   y además queda ligada al transcript y a la derivación HKDF.
+ * - Protección anti-downgrade: la suite fijada en el QR (o acordada al confiar en el dispositivo)
+ *   debe coincidir con la oferta y la respuesta, y además queda ligada al transcript y a HKDF.
+ * - Autenticación intercambiable (Strategy, ver `handshake-auth.ts`): compromiso del QR en el
+ *   primer emparejamiento o firmas híbridas ML-DSA-87 + Ed25519 en la reconexión sin QR.
  * - Cifrado y descifrado de `DecryptedChannelMessage` con AAD estricto y anti-replay.
  * - Serialización/hidratación controlada para sobrevivir hibernaciones del Service Worker MV3.
  */
@@ -52,6 +54,16 @@ import {
   type DerivedSessionKeys,
 } from '../core/kdf.js';
 import { AntiReplayGuard } from './anti-replay.js';
+import {
+  QrPinOfferVerifier,
+  buildAnswerSigningPayload,
+  buildOfferSigningPayload,
+  signHandshake,
+  type HandshakeAnswerVerifier,
+  type HandshakeOfferVerifier,
+  type HandshakeSigner,
+  type OfferSigningMaterial,
+} from './handshake-auth.js';
 
 export interface SerializedSessionState {
   readonly sessionId: string;
@@ -114,13 +126,15 @@ function buildTranscriptParts(params: {
 
 /**
  * Construye el mensaje de oferta PQ que envía la extensión al unirse al relay.
+ * Con `signer` (reconexión sin QR) la oferta se firma con la identidad híbrida de la extensión.
  */
 export function createHandshakePqOffer(
   sessionId: string,
   keyPair: ExtensionHybridKeyPair,
   nowMs: number = Date.now(),
+  signer?: HandshakeSigner,
 ): HandshakePqOffer {
-  return {
+  const offer: HandshakePqOffer = {
     type: 'handshake_pq_offer',
     sessionId,
     suite: keyPair.suite,
@@ -129,58 +143,63 @@ export function createHandshakePqOffer(
     pairingNonceB64: encodeBase64Url(keyPair.pairingNonce),
     timestamp: nowMs,
   };
+  if (!signer) {
+    return offer;
+  }
+  return {
+    ...offer,
+    auth: signHandshake(signer, 'handshake-offer', buildOfferSigningPayload(offer)),
+  };
 }
 
 /**
- * Procesa la oferta PQ en el dispositivo móvil verificando el compromiso del QR y la suite fijada,
- * genera la respuesta ML-KEM + X25519 y retorna el motor de sesión ya derivado.
+ * Cómo autentica el móvil la oferta: con el QR escaneado (primer emparejamiento) o con una
+ * estrategia explícita (p. ej. `IdentitySignatureOfferVerifier` en la reconexión sin QR).
  */
-export function acceptHandshakeOfferOnMobile(params: {
-  readonly qrPayload: PairingQrPayload;
-  readonly offer: HandshakePqOffer;
-  readonly deviceLabel: string;
-  readonly algorithm?: AeadAlgorithm;
-  readonly nowMs?: number;
-}): {
+export type MobileOfferAuthentication =
+  | { readonly qrPayload: PairingQrPayload; readonly verifier?: undefined }
+  | { readonly verifier: HandshakeOfferVerifier; readonly qrPayload?: undefined };
+
+function resolveOfferVerifier(auth: MobileOfferAuthentication): HandshakeOfferVerifier {
+  if (auth.verifier) {
+    return auth.verifier;
+  }
+  if (auth.qrPayload) {
+    return new QrPinOfferVerifier(auth.qrPayload);
+  }
+  throw new ValidationError('Falta la estrategia de autenticación de la oferta post-cuántica.');
+}
+
+/**
+ * Procesa la oferta PQ en el dispositivo móvil: la autentica con la estrategia indicada (QR o
+ * identidad), genera la respuesta ML-KEM + X25519 y retorna el motor de sesión ya derivado.
+ * Con `signer` (reconexión sin QR) la respuesta se firma con la identidad híbrida del móvil.
+ */
+export function acceptHandshakeOfferOnMobile(
+  params: MobileOfferAuthentication & {
+    readonly offer: HandshakePqOffer;
+    readonly deviceLabel: string;
+    readonly signer?: HandshakeSigner;
+    readonly algorithm?: AeadAlgorithm;
+    readonly nowMs?: number;
+  },
+): {
   readonly answer: HandshakePqAnswer;
   readonly engine: SessionCryptoEngine;
   readonly expectedExtensionConfirmMac: Uint8Array;
 } {
-  const { qrPayload, offer } = params;
-  if (offer.sessionId !== qrPayload.sid) {
-    throw new ValidationError('El sessionId de la oferta PQ no coincide con el código QR.');
-  }
-  if (offer.extensionX25519PublicKeyB64 !== qrPayload.x25519) {
-    throw new CryptoError(
-      'PQ_KEY_PIN_MISMATCH',
-      'La clave pública X25519 de la oferta no coincide con el código QR escaneado.',
-    );
-  }
-  if (offer.pairingNonceB64 !== qrPayload.nonce) {
-    throw new CryptoError(
-      'PQ_KEY_PIN_MISMATCH',
-      'El nonce de emparejamiento no coincide con el código QR escaneado.',
-    );
-  }
-  // Anti-downgrade: un relay malicioso no puede forzar una suite distinta a la fijada en el QR.
-  if (offer.suite !== qrPayload.alg) {
-    throw new CryptoError(
-      'PQ_KEY_PIN_MISMATCH',
-      'La suite post-cuántica de la oferta no coincide con la fijada en el código QR. Posible ataque de degradación.',
-      { expectedSuite: qrPayload.alg, receivedSuite: offer.suite },
-    );
-  }
+  const { offer } = params;
+  const nowMs = params.nowMs ?? Date.now();
+  const verified = resolveOfferVerifier(params).verifyOffer(offer, nowMs);
 
-  const suite = qrPayload.alg;
+  const { suite, sessionId, pairingNonce } = verified;
   const mlKemPublicKey = decodeBase64Url(offer.mlKemPublicKeyB64);
-  const expectedPqPubHash = decodeBase64Url(qrPayload.pqHash);
   const extensionX25519PublicKey = decodeBase64Url(offer.extensionX25519PublicKeyB64);
-  const pairingNonce = decodeBase64Url(qrPayload.nonce);
 
   const encapsulated = encapsulateHybridSecret({
     suite,
     mlKemPublicKey,
-    expectedPqPubHash,
+    expectedPqPubHash: verified.pqPubKeyHash,
     extensionX25519PublicKey,
   });
 
@@ -189,14 +208,14 @@ export function acceptHandshakeOfferOnMobile(params: {
       suite,
       mlKemSharedSecret: encapsulated.mlKemSharedSecret,
       x25519SharedSecret: encapsulated.x25519SharedSecret,
-      sessionId: qrPayload.sid,
+      sessionId,
       pairingNonce,
-      pqPubKeyHash: expectedPqPubHash,
+      pqPubKeyHash: verified.pqPubKeyHash,
     });
 
     const transcript = buildTranscriptParts({
       suite,
-      sessionId: qrPayload.sid,
+      sessionId,
       pairingNonce,
       mlKemPublicKey,
       extensionX25519PublicKey,
@@ -207,19 +226,29 @@ export function acceptHandshakeOfferOnMobile(params: {
     const mobileConfirmMac = computeKeyConfirmationMac(keys.mobileConfirmKey, transcript);
     const expectedExtensionConfirmMac = computeKeyConfirmationMac(keys.extConfirmKey, transcript);
 
-    const answer: HandshakePqAnswer = {
+    const unsignedAnswer: HandshakePqAnswer = {
       type: 'handshake_pq_answer',
-      sessionId: qrPayload.sid,
+      sessionId,
       suite,
       mlKemCiphertextB64: encodeBase64Url(encapsulated.mlKemCiphertext),
       mobileX25519PublicKeyB64: encodeBase64Url(encapsulated.mobileX25519PublicKey),
       keyConfirmMacB64: encodeBase64Url(mobileConfirmMac),
       deviceLabel: params.deviceLabel,
-      timestamp: params.nowMs ?? Date.now(),
+      timestamp: nowMs,
     };
+    const answer: HandshakePqAnswer = params.signer
+      ? {
+          ...unsignedAnswer,
+          auth: signHandshake(
+            params.signer,
+            'handshake-answer',
+            buildAnswerSigningPayload(offer, unsignedAnswer),
+          ),
+        }
+      : unsignedAnswer;
 
     const engine = new SessionCryptoEngine({
-      sessionId: qrPayload.sid,
+      sessionId,
       role: 'mobile',
       suite,
       keys,
@@ -240,6 +269,14 @@ export function completeHandshakeOnExtension(params: {
   readonly sessionId: string;
   readonly keyPair: ExtensionHybridKeyPair;
   readonly answer: HandshakePqAnswer;
+  /**
+   * Reconexión sin QR: verifica la firma del teléfono de confianza sobre la respuesta, atada a
+   * la oferta (`offer`) que publicó esta extensión. Se comprueba ANTES de decapsular.
+   */
+  readonly answerAuthentication?: {
+    readonly verifier: HandshakeAnswerVerifier;
+    readonly offer: OfferSigningMaterial;
+  };
   readonly algorithm?: AeadAlgorithm;
   readonly nowMs?: number;
 }): {
@@ -256,6 +293,16 @@ export function completeHandshakeOnExtension(params: {
       'La suite post-cuántica de la respuesta no coincide con la suite de la extensión. Sesión abortada.',
       { expectedSuite: keyPair.suite, receivedSuite: answer.suite },
     );
+  }
+
+  if (params.answerAuthentication) {
+    const { verifier, offer } = params.answerAuthentication;
+    if (offer.sessionId !== sessionId || offer.suite !== keyPair.suite) {
+      throw new ValidationError('La oferta de referencia no corresponde a la sesión activa.');
+    }
+    // Si la firma no es válida se lanza SIN tocar el par efímero: aún no se usó para decapsular,
+    // así que el llamador puede seguir esperando la respuesta auténtica del teléfono.
+    verifier.verifyAnswer(answer, buildAnswerSigningPayload(offer, answer));
   }
 
   const suite = keyPair.suite;

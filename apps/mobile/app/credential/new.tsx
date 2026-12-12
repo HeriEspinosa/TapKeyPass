@@ -220,9 +220,9 @@ const createStyles = (theme: MobileTheme) =>
     paddingBottom: 40,
   },
   label: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.muted,
     fontSize: 12,
-    fontWeight: '700',
     marginTop: 6,
   },
   catalogRow: {
@@ -244,10 +244,12 @@ const createStyles = (theme: MobileTheme) =>
     backgroundColor: theme.colors.panelElevated,
   },
   presetText: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.ink,
     fontSize: 11,
   },
   input: {
+    fontFamily: theme.fonts.regular,
     backgroundColor: theme.colors.panel,
     borderColor: theme.colors.border,
     borderWidth: 1,
@@ -268,9 +270,9 @@ const createStyles = (theme: MobileTheme) =>
     alignItems: 'center',
   },
   generateLink: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.brandInk,
     fontSize: 12,
-    fontWeight: '700',
   },
   submitWrapper: {
     marginTop: theme.spacing.md,

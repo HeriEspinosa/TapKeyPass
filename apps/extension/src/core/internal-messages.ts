@@ -20,6 +20,15 @@ export const PairingStatusSchema = z.enum([
 
 export type PairingStatus = z.infer<typeof PairingStatusSchema>;
 
+/**
+ * Confianza persistente con el teléfono:
+ * - `none`: sesión QR de un solo uso (aún no se intercambiaron identidades).
+ * - `pending`: identidades intercambiadas; el usuario debe confirmar el código en el teléfono.
+ * - `trusted`: vínculo confirmado; la extensión se reconecta sola, sin QR.
+ */
+export const TrustStatusSchema = z.enum(['none', 'pending', 'trusted']);
+export type TrustStatus = z.infer<typeof TrustStatusSchema>;
+
 export const PendingPhishingAlertSchema = z.object({
   alertId: z.string().uuid(),
   credentialId: z.string().uuid(),
@@ -46,6 +55,13 @@ export const ExtensionEventCodeSchema = z.enum([
   'peer.disconnected',
   'pairing.paired',
   'pairing.failed',
+  'trust.pending',
+  'trust.confirmed',
+  'trust.rejected',
+  'trust.revoked',
+  'reconnect.waiting',
+  'reconnect.restored',
+  'reconnect.failed',
   'session.closed',
   'frame.rejected',
   'tab.notWeb',
@@ -78,6 +94,9 @@ export const ExtensionPublicStateSchema = z.object({
   /** Suite KEM híbrida de la sesión activa (null si no hay sesión emparejada). */
   pairedSuite: KemSuiteIdSchema.nullable(),
   peerOnline: z.boolean(),
+  trustStatus: TrustStatusSchema,
+  /** Código de seguridad (6 grupos de 5 dígitos) del vínculo pendiente o confirmado. */
+  safetyCode: z.string().nullable(),
   lastPreparedTab: z
     .object({
       tabId: z.number().int().nonnegative(),

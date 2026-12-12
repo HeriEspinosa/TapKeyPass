@@ -64,6 +64,32 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 
 ---
 
+### 1.5. Identidad de Dispositivo y Reconexión sin QR (ADR-006)
+
+**Contexto.** Antes había que reescanear el QR cada vez que se reiniciaba el navegador, porque las claves de sesión viven en `chrome.storage.session`. Guardar claves de sesión en disco habría eliminado el secreto hacia adelante.
+
+**Decisión.**
+1. **Identidad de largo plazo por dispositivo:** firma híbrida `TKP-SIG-MLDSA87-ED25519`. ML-DSA-87 (FIPS 204, categoría 5) + Ed25519; una firma es válida solo si **ambas** verifican. Ambas claves se derivan con HKDF de **una semilla de 32 bytes**, que es lo único que se custodia.
+2. **Ceremonia de confianza:** tras el QR, el teléfono anuncia su identidad y propone un `channelId`; la extensión responde con la suya. Ambos calculan `computeSafetyCode` (SHA-256 sobre las dos identidades ordenadas → 6 grupos de 5 dígitos, ≈ 99 bits) y el usuario decide **en el teléfono**. Si rechaza, la sesión se corta (posible intermediario).
+3. **Reconexión:** canal estable `channelId`; cada sesión usa un par ML-KEM + X25519 **nuevo**. La oferta y la respuesta llevan `auth` (firma híbrida sobre una carga con prefijos de longitud). La respuesta firma el hash de la oferta, así queda atada a ella. La suite queda fijada al confiar (anti-downgrade) y la oferta caduca a los 2 minutos.
+4. **Una sola oferta en vuelo:** la extensión solo publica la oferta firmada cuando el teléfono está presente en el canal; una respuesta con firma inválida se ignora sin destruir el par efímero (no se usó para decapsular).
+5. **Custodia:**
+   - Extensión: semilla cifrada con AES-256-GCM por una `CryptoKey` no extraíble en IndexedDB. Si esa clave se pierde, se crea otra identidad y se borra el vínculo.
+   - Móvil: semilla en Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`). La lista de navegadores de confianza se guarda sellada (`sealDocument`) con una clave aparte en Keychain/Keystore, así nadie con acceso al archivo puede añadir un navegador.
+
+**Tamaños.** Clave pública ML-DSA-87: 2 592 B; firma: 4 627 B. Una oferta firmada ocupa unos 9 KB, por debajo del límite de 64 KB por trama del relay.
+
+**Límites conocidos.**
+- El teléfono mantiene un canal activo a la vez (el último navegador usado, o el que el usuario elija en «Conectar ahora»).
+- Si el navegador revoca estando el teléfono desconectado, el teléfono no se entera hasta que el usuario lo revoca también. El buzón cifrado de la Fase 4 resolverá ambos casos.
+
+### 1.6. Política de Autenticación Local y Privacidad en Pantalla (ADR-007)
+
+- **Corrección de seguridad:** la versión anterior trataba como autenticado a un teléfono sin hardware biométrico. Ahora `evaluateLocalAuthentication` devuelve `biometric`, `device_credential` (PIN o patrón del sistema) o `unsecured`; en `unsecured` la bóveda no se abre (`DEVICE_NOT_SECURED`).
+- **Revelar o copiar una contraseña** exige biometría o el PIN del sistema; la contraseña visible se vuelve a ocultar a los 30 s y nunca es seleccionable.
+- **Portapapeles seguro:** `SecureClipboard` borra a los 30 s (`SECURITY_LIMITS.CLIPBOARD_CLEAR_MS`) **solo si** el portapapeles aún contiene el secreto.
+- **Capturas:** `usePreventScreenCapture` en toda la app (FLAG_SECURE en Android) y `enableAppSwitcherProtectionAsync` en iOS.
+
 ## 2. Modelos de Datos Canónicos (Zod)
 
 | Entidad | Ubicación | Propósito |
@@ -87,11 +113,11 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 | **A04 Insecure Design** | Modelo de amenazas STRIDE aplicado: anti-replay (`±30 s` + caché `msgId`), pinning anti-MITM en QR y anti-phishing de doble capa (`eTLD+1`). |
 | **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`). |
 | **A06 Vulnerable Components** | Versiones exactas fijadas en todos los `package.json`, lockfile verificado con políticas de cadena de suministro `pnpm` y auditoría `pnpm audit --audit-level=high`. |
-| **A07 Identification & Auth Failures** | Desbloqueo y autorización de envío protegidos por biometría del sistema operativo (`expo-local-authentication`) y auto-bloqueo tras inactividad. |
+| **A07 Identification & Auth Failures** | Desbloqueo, envío, revelado y copia protegidos por biometría o PIN del sistema; un teléfono sin bloqueo de pantalla se rechaza (`DEVICE_NOT_SECURED`). Autenticación mutua de dispositivos con firmas híbridas ML-DSA-87 + Ed25519 y código de seguridad confirmado por el usuario. |
 | **A08 Software & Data Integrity** | Etiqueta Poly1305/GCM sobre ciphertext + AAD + validación estricta de esquemas Zod antes y después del descifrado. |
 | **A09 Logging & Monitoring Failures** | Logging estructurado Pino con redacción explícita de `authorization`, `cookie`, `ciphertextB64`, `password` y `username`. |
 | **A10 SSRF** | El relay no realiza peticiones HTTP salientes; favicons opcionales restringidos a `https://` y catálogo principal 100% SVG offline. |
-| **OWASP MASVS (Móvil)** | Clave maestra únicamente en Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), cero uso de `AsyncStorage`, CSPRNG nativo con `expo-crypto` y borrado de RAM al bloquear. |
+| **OWASP MASVS (Móvil)** | Clave maestra y semilla de identidad únicamente en Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), lista de confianza sellada, cero uso de `AsyncStorage`, CSPRNG nativo con `expo-crypto`, borrado de RAM al bloquear, bloqueo de capturas (MASVS-PLATFORM) y portapapeles con borrado automático (MASVS-STORAGE). |
 
 ---
 
@@ -139,7 +165,9 @@ Ante una regresión en producción:
 **Consecuencias.**
 - Cambiar la marca es editar JSON y ejecutar `pnpm build`; la extensión, el móvil y los resaltados en la página cambian a la vez.
 - El deck (`docs/presentacion/player.css`) es estático y copia los valores con un comentario de sincronización.
-- **Tipografías pendientes:** Space Grotesk, IBM Plex Sans e IBM Plex Mono (SIL OFL) se declaran en los tokens con caída a la fuente del sistema. Empaquetarlas requiere aprobar `@fontsource/*` (extensión) y `@expo-google-fonts/*` + `expo-font` (móvil).
+- **Tipografías empaquetadas** (SIL OFL 1.1, sin peticiones a terceros):
+  - Extensión: `@fontsource/space-grotesk`, `@fontsource/ibm-plex-sans` y `@fontsource/ibm-plex-mono`, solo el subconjunto latino (≈100 KB en total). La CSP de MV3 solo admite fuentes del propio origen, por eso no se usa Google Fonts en línea.
+  - Móvil: `expo-font` con `@expo-google-fonts/*`, importando cada peso por subruta (5 archivos). En React Native cada peso es una familia (`MOBILE_FONT_FAMILIES`): los estilos usan `fontFamily: theme.fonts.*` en vez de `fontWeight`. Si la carga falla, la app sigue con la fuente del sistema.
 
 | Grupo | Tokens |
 |---|---|

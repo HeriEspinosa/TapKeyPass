@@ -21,7 +21,10 @@ export type TapKeyPassErrorCode =
   | 'BIOMETRIC_FAILED'
   | 'RELAY_DISCONNECTED'
   | 'RATE_LIMITED'
-  | 'UNAUTHORIZED_PEER';
+  | 'UNAUTHORIZED_PEER'
+  | 'IDENTITY_SIGNATURE_INVALID'
+  | 'DEVICE_NOT_TRUSTED'
+  | 'DEVICE_NOT_SECURED';
 
 export class TapKeyPassError extends Error {
   public readonly code: TapKeyPassErrorCode;
@@ -46,7 +49,8 @@ export class CryptoError extends TapKeyPassError {
       | 'CRYPTO_ERROR'
       | 'DECRYPTION_FAILED'
       | 'PQ_KEY_PIN_MISMATCH'
-      | 'KEY_CONFIRMATION_FAILED',
+      | 'KEY_CONFIRMATION_FAILED'
+      | 'IDENTITY_SIGNATURE_INVALID',
     message: string,
     details?: Record<string, string | number | boolean>,
   ) {

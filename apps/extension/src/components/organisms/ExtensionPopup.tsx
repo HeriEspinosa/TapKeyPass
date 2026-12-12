@@ -25,6 +25,7 @@ import { BrandMark } from '../atoms/BrandMark.js';
 import { StatusBadge } from '../atoms/StatusBadge.js';
 import { PhishingWarningCard } from '../molecules/PhishingWarningCard.js';
 import { QrPairingCard } from '../molecules/QrPairingCard.js';
+import { TrustCard } from '../molecules/TrustCard.js';
 
 export const ExtensionPopup: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -195,6 +196,15 @@ export const ExtensionPopup: React.FC = () => {
           ) : null}
         </section>
 
+        {/* Código de seguridad del vínculo (pendiente de confirmar o ya confirmado) */}
+        {state && state.trustStatus !== 'none' && state.safetyCode ? (
+          <TrustCard
+            trustStatus={state.trustStatus}
+            safetyCode={state.safetyCode}
+            deviceLabel={state.pairedDeviceLabel}
+          />
+        ) : null}
+
         {/* Flujo de vinculación QR o estado de sesión emparejada */}
         {state?.qrUri && state.qrExpiresAt ? (
           <QrPairingCard
@@ -222,7 +232,28 @@ export const ExtensionPopup: React.FC = () => {
               onClick={() => void unpair()}
             >
               <Unlink className="h-4 w-4" aria-hidden="true" />
-              <span>{t('actions.disconnect')}</span>
+              <span>
+                {state?.trustStatus === 'trusted' ? t('actions.forgetDevice') : t('actions.disconnect')}
+              </span>
+            </ActionButton>
+          </section>
+        ) : state?.trustStatus === 'trusted' ? (
+          <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-panel p-3.5">
+            <p className="text-xs text-muted" aria-live="polite">
+              {t('labels.reconnecting', { device: state.pairedDeviceLabel ?? '—' })}
+            </p>
+            <ActionButton variant="secondary" fullWidth disabled={busy} onClick={() => void unpair()}>
+              <Unlink className="h-4 w-4" aria-hidden="true" />
+              <span>{t('actions.forgetDevice')}</span>
+            </ActionButton>
+            <ActionButton
+              variant="ghost"
+              fullWidth
+              disabled={busy}
+              onClick={() => void startPairing(relayDraft.trim())}
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <span>{t('actions.pairOtherPhone')}</span>
             </ActionButton>
           </section>
         ) : (

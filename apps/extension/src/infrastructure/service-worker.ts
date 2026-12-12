@@ -6,7 +6,11 @@
  * - `ExtensionStateRepository` (sw/state-repository.ts): estado público y persistencia en
  *   `chrome.storage.session` (RAM del navegador) / `chrome.storage.local` (URL del relay).
  * - `RelayConnection` (sw/relay-connection.ts): WebSocket con heartbeat y reconexión con backoff + jitter.
- * - `PairingController` (sw/pairing-controller.ts): QR post-cuántico, handshake y canal cifrado.
+ * - `PairingController` (sw/pairing-controller.ts): QR post-cuántico, confianza con código de
+ *   seguridad, reconexión sin QR con firmas híbridas, revocación y canal cifrado.
+ * - `ExtensionIdentityStore` (sw/identity-store.ts): identidad ML-DSA-87 + Ed25519 de la extensión,
+ *   con la semilla cifrada por una CryptoKey AES-GCM no extraíble guardada en IndexedDB.
+ * - `ChromeTrustRepository` (sw/trust-repository.ts): teléfono de confianza (solo datos públicos).
  * - `InjectionController` (sw/injection-controller.ts): detección de campos, anti-phishing e inyección.
  * - `ChromeTabGateway` (sw/tab-gateway.ts): adaptador de `chrome.tabs` / `chrome.scripting`.
  *
@@ -21,11 +25,18 @@ import {
   type ExtensionPublicState,
   type PopupToSwMessage,
 } from '../core/internal-messages.js';
+import { describeBrowser } from './sw/device-label.js';
+import {
+  ChromeIdentityRecordStore,
+  ExtensionIdentityStore,
+  IndexedDbWrappingKeyStore,
+} from './sw/identity-store.js';
 import { InjectionController } from './sw/injection-controller.js';
 import { PairingController } from './sw/pairing-controller.js';
 import { RelayConnection } from './sw/relay-connection.js';
 import { ExtensionStateRepository } from './sw/state-repository.js';
 import { ChromeTabGateway } from './sw/tab-gateway.js';
+import { ChromeTrustRepository } from './sw/trust-repository.js';
 
 interface SwCommandResponse {
   readonly ok: boolean;
@@ -35,6 +46,13 @@ interface SwCommandResponse {
 
 const repository = new ExtensionStateRepository();
 const tabs = new ChromeTabGateway();
+const trust = new ChromeTrustRepository();
+const identity = new ExtensionIdentityStore({
+  wrappingKey: new IndexedDbWrappingKeyStore(),
+  records: new ChromeIdentityRecordStore(),
+  // Si la identidad anterior quedó ilegible, el vínculo firmado con ella ya no sirve.
+  onIdentityReset: () => trust.clear(),
+});
 
 // Los manejadores se resuelven de forma diferida: solo se invocan tras `connect()`,
 // cuando todos los componentes ya están construidos.
@@ -55,6 +73,9 @@ const injection: InjectionController = new InjectionController({
 const pairing: PairingController = new PairingController({
   repository,
   connection,
+  identity,
+  trust,
+  deviceLabel: describeBrowser(navigator.userAgent),
   onDecryptedMessage: (message): Promise<void> => injection.handleMobileMessage(message),
   onSessionReset: () => injection.clearPendingOverride(),
 });
@@ -89,8 +110,13 @@ async function executePopupCommand(command: PopupToSwMessage): Promise<Extension
   }
 }
 
-// Hidratación inicial al arrancar o despertar el Service Worker MV3.
+// Hidratación inicial al arrancar o despertar el Service Worker MV3. Registrar `onStartup`
+// hace que el navegador despierte este Service Worker al abrirse, para que la extensión vuelva
+// a encontrarse sola con el teléfono de confianza.
 void pairing.hydrate();
+chrome.runtime.onStartup.addListener(() => {
+  void pairing.hydrate();
+});
 
 chrome.runtime.onMessage.addListener(
   (

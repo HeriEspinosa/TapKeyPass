@@ -4,29 +4,41 @@
  *
  * Los mensajes de estado se guardan como `AppNotice` tipados (código + parámetros) y la interfaz
  * los traduce con i18n; los textos de los diálogos biométricos del sistema se traducen aquí.
+ *
+ * Fase 2: identidad del teléfono, navegadores de confianza (código de seguridad, reconexión sin
+ * QR y revocación), revelado de contraseñas con biometría y copia con borrado a los 30 s.
  */
 
 import type {
   CreateCredentialInput,
   CredentialEntry,
+  TrustedDeviceRecord,
   UpdateCredentialInput,
 } from '@tapkeypass/shared-types';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
+import { SecureClipboard } from '../core/secure-clipboard.js';
 import { VaultService } from '../core/vault-service.js';
 import { pickEncryptedBackupFile, shareEncryptedBackupFile } from '../infrastructure/backup-file.adapter.js';
 import { ExpoBiometricAuthAdapter } from '../infrastructure/biometric.adapter.js';
+import { ExpoClipboardAdapter, systemTimers } from '../infrastructure/clipboard.adapter.js';
 import { ensureMobileCryptoBootstrap } from '../infrastructure/crypto-bootstrap.js';
 import { EncryptedFileStorageAdapter } from '../infrastructure/encrypted-file-storage.adapter.js';
 import {
   MobileRelaySyncClient,
   type InjectionResultNotice,
   type MobileSyncState,
+  type PendingTrustRequest,
   type ReadyBrowserTabContext,
 } from '../infrastructure/relay-sync.client.js';
-import { ExpoSecureKeyringAdapter } from '../infrastructure/secure-keyring.adapter.js';
+import {
+  ExpoSecretStoreAdapter,
+  ExpoSecureKeyringAdapter,
+} from '../infrastructure/secure-keyring.adapter.js';
+import { TrustedDeviceFileAdapter } from '../infrastructure/trusted-device-file.adapter.js';
 import i18n from './i18n.js';
 
 ensureMobileCryptoBootstrap();
@@ -37,6 +49,11 @@ const vaultService = new VaultService({
   storage: new EncryptedFileStorageAdapter(),
   biometrics: biometricsAdapter,
 });
+const trustService = new DeviceTrustService({
+  secrets: new ExpoSecretStoreAdapter(),
+  storage: new TrustedDeviceFileAdapter(),
+});
+const secureClipboard = new SecureClipboard(new ExpoClipboardAdapter(), systemTimers);
 
 interface MobileAppStore {
   unlocked: boolean;
@@ -49,12 +66,24 @@ interface MobileAppStore {
   lastInjectionNotice: InjectionResultNotice | null;
   statusBanner: AppNotice | null;
   busy: boolean;
+  /** Navegador que espera que el usuario compare el código de seguridad. */
+  trustRequest: PendingTrustRequest | null;
+  trustedDevices: TrustedDeviceRecord[];
+  connectedTrustedId: string | null;
   unlockVault: () => Promise<void>;
   lockVault: () => void;
   addCredential: (input: CreateCredentialInput) => Promise<CredentialEntry>;
   updateCredential: (id: string, patch: UpdateCredentialInput) => Promise<CredentialEntry>;
   deleteCredential: (id: string) => Promise<void>;
-  pairFromQrUri: (rawUri: string) => void;
+  pairFromQrUri: (rawUri: string) => Promise<void>;
+  confirmTrust: (approved: boolean) => Promise<void>;
+  loadTrustedDevices: () => Promise<void>;
+  connectTrustedDevice: (deviceId: string) => Promise<void>;
+  revokeTrustedDevice: (deviceId: string) => Promise<void>;
+  /** Pide biometría antes de mostrar una contraseña en pantalla. */
+  authorizeReveal: (serviceName: string) => Promise<boolean>;
+  /** Copia un secreto y lo borra del portapapeles a los 30 s. */
+  copySecret: (secret: string) => Promise<void>;
   disconnectRelay: () => void;
   sendCredentialToBrowser: (
     credential: CredentialEntry,
@@ -77,6 +106,7 @@ function getRelayClient(): MobileRelaySyncClient {
             syncState: nextState,
             syncNotice: notice ?? null,
             statusBanner: notice ?? null,
+            ...(nextState === 'paired' ? {} : { connectedTrustedId: null }),
           });
         },
         onPeerOnlineChange: (online) => {
@@ -87,6 +117,29 @@ function getRelayClient(): MobileRelaySyncClient {
           useMobileAppStore.setState({
             readyTab: context,
             statusBanner: createNotice('browser.ready', { host: context.tabHostname }),
+          });
+        },
+        onTrustRequest: (request) => {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          useMobileAppStore.setState({ trustRequest: request });
+        },
+        onDeviceTrusted: async (record) => {
+          const devices = await trustService.trust(record);
+          useMobileAppStore.setState({
+            trustRequest: null,
+            trustedDevices: devices,
+            statusBanner: createNotice('trust.confirmed', { device: record.label }),
+          });
+        },
+        onDeviceRevoked: (deviceId) => {
+          void trustService.revoke(deviceId).then((devices) => {
+            useMobileAppStore.setState({ trustedDevices: devices, connectedTrustedId: null });
+          });
+        },
+        onTrustedSessionRestored: (deviceId) => {
+          useMobileAppStore.setState({ connectedTrustedId: deviceId });
+          void trustService.touch(deviceId).then((devices) => {
+            useMobileAppStore.setState({ trustedDevices: devices });
           });
         },
         onInjectionAck: (ack) => {
@@ -121,6 +174,9 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   lastInjectionNotice: null,
   statusBanner: null,
   busy: false,
+  trustRequest: null,
+  trustedDevices: [],
+  connectedTrustedId: null,
 
   unlockVault: async () => {
     set({ busy: true, statusBanner: null });
@@ -132,6 +188,13 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
         revision: vault.revision,
         busy: false,
       });
+      // Con la bóveda abierta, el teléfono vuelve a encontrarse solo con el último navegador
+      // de confianza (sin QR).
+      await get().loadTrustedDevices();
+      const latest = get().trustedDevices[0];
+      if (latest && !getRelayClient().isPaired()) {
+        await get().connectTrustedDevice(latest.deviceId);
+      }
     } catch (err: unknown) {
       set({
         busy: false,
@@ -182,9 +245,10 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     });
   },
 
-  pairFromQrUri: (rawUri) => {
+  pairFromQrUri: async (rawUri) => {
     try {
-      getRelayClient().pairFromQrUri(rawUri);
+      const signer = await trustService.getSigner();
+      getRelayClient().pairFromQrUri(rawUri, signer);
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     } catch (err: unknown) {
       set({
@@ -192,6 +256,52 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
         statusBanner: noticeFromError(err, 'qr.invalid'),
       });
     }
+  },
+
+  confirmTrust: async (approved) => {
+    set({ trustRequest: null });
+    await getRelayClient().confirmTrust(approved);
+  },
+
+  loadTrustedDevices: async () => {
+    try {
+      set({ trustedDevices: await trustService.listDevices() });
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+    }
+  },
+
+  connectTrustedDevice: async (deviceId) => {
+    const device = get().trustedDevices.find((d) => d.deviceId === deviceId);
+    if (!device) {
+      return;
+    }
+    getRelayClient().connectTrusted(device, await trustService.getSigner());
+  },
+
+  revokeTrustedDevice: async (deviceId) => {
+    getRelayClient().revokeTrusted(deviceId);
+    const devices = await trustService.revoke(deviceId);
+    const label = get().trustedDevices.find((d) => d.deviceId === deviceId)?.label ?? '';
+    set({ trustedDevices: devices, statusBanner: createNotice('trust.revoked', { device: label }) });
+  },
+
+  authorizeReveal: async (serviceName) => {
+    const auth = await biometricsAdapter.authenticate(i18n.t('biometric.revealPrompt', { service: serviceName }));
+    if (!auth.authenticated) {
+      set({
+        statusBanner: auth.deviceNotSecured
+          ? createNotice('error.DEVICE_NOT_SECURED')
+          : createNotice('privacy.revealCancelled'),
+      });
+    }
+    return auth.authenticated;
+  },
+
+  copySecret: async (secret) => {
+    const clearAfterMs = await secureClipboard.copySecret(secret);
+    void Haptics.selectionAsync();
+    set({ statusBanner: createNotice('privacy.copied', { seconds: Math.round(clearAfterMs / 1000) }) });
   },
 
   disconnectRelay: () => {
@@ -205,7 +315,11 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       i18n.t('biometric.sendPrompt', { service: credential.serviceName }),
     );
     if (!auth.authenticated) {
-      set({ statusBanner: createNotice('send.cancelledBiometric') });
+      set({
+        statusBanner: auth.deviceNotSecured
+          ? createNotice('error.DEVICE_NOT_SECURED')
+          : createNotice('send.cancelledBiometric'),
+      });
       return;
     }
 

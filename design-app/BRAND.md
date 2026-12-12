@@ -66,7 +66,7 @@ La marca es **nocturna por diseño**, pero la extensión, el móvil y el deck si
 | Texto e interfaz | **IBM Plex Sans** 400/600 | Todo el texto de lectura y los controles. |
 | Códigos | **IBM Plex Mono** 400/500 | Códigos de seguridad, huellas, TOTP y dominios. |
 
-Las tres son de licencia abierta (SIL OFL). Mientras no se empaqueten los archivos de fuente, cada app cae en la fuente del sistema definida en los tokens; el diseño está pensado para que esa caída no rompa la composición.
+Las tres son de licencia abierta (SIL OFL 1.1) y viajan empaquetadas con la extensión (`@fontsource/*`, solo subconjunto latino) y con la app móvil (`expo-font` + `@expo-google-fonts/*`). Si una fuente no carga, cada app cae en la fuente del sistema definida en los tokens sin romper la composición.
 
 ## 5. Voz y tono
 

@@ -55,7 +55,7 @@ export default function QrScannerScreen(): React.ReactElement {
         return;
       }
 
-      pairFromQrUri(result.data);
+      void pairFromQrUri(result.data);
       setTimeout(() => {
         setScannedLock(false);
         if (useMobileAppStore.getState().syncState === 'paired') {
@@ -68,7 +68,7 @@ export default function QrScannerScreen(): React.ReactElement {
 
   const handleManualPair = useCallback(() => {
     if (manualUri.trim().length > 0) {
-      pairFromQrUri(manualUri.trim());
+      void pairFromQrUri(manualUri.trim());
     }
   }, [manualUri, pairFromQrUri]);
 
@@ -133,11 +133,12 @@ const createStyles = (theme: MobileTheme) =>
     gap: theme.spacing.md,
   },
   title: {
+    fontFamily: theme.fonts.display,
     color: theme.colors.ink,
     fontSize: 20,
-    fontWeight: '800',
   },
   subtitle: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 13,
   },
@@ -160,6 +161,7 @@ const createStyles = (theme: MobileTheme) =>
     gap: theme.spacing.md,
   },
   permissionText: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.ink,
     textAlign: 'center',
     fontSize: 14,
@@ -175,6 +177,7 @@ const createStyles = (theme: MobileTheme) =>
     padding: theme.spacing.md,
   },
   statusText: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.ink,
     fontSize: 12,
     flex: 1,
@@ -183,6 +186,7 @@ const createStyles = (theme: MobileTheme) =>
     gap: theme.spacing.sm,
   },
   input: {
+    fontFamily: theme.fonts.regular,
     backgroundColor: theme.colors.panel,
     borderColor: theme.colors.border,
     borderWidth: 1,

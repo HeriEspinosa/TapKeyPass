@@ -1,19 +1,24 @@
 /**
  * Molécula de visualización de código 2FA TOTP en vivo con barra regresiva de 30 s.
  * Autor: Ing. Heri Espinosa
+ *
+ * El código no es seleccionable: se copia con el botón dedicado, que borra el portapapeles a
+ * los 30 s (así no queda un código o secreto olvidado en el portapapeles del sistema).
  */
 
 import { generateTotpToken } from '@tapkeypass/shared-crypto';
 import type { TotpConfig } from '@tapkeypass/shared-types';
-import { ShieldCheck } from 'lucide-react-native';
+import { Copy, ShieldCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, useThemedStyles } from '../../common/hooks/use-app-theme.js';
 import { type MobileTheme } from '../../common/tokens.js';
 
 interface TotpCodeCardProps {
   readonly config: TotpConfig;
+  /** Copia el código vigente con borrado automático del portapapeles. */
+  readonly onCopy?: (code: string) => void;
 }
 
 function formatCodeGroups(code: string): string {
@@ -22,7 +27,7 @@ function formatCodeGroups(code: string): string {
     : `${code.slice(0, 4)} ${code.slice(4)}`;
 }
 
-export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config }) => {
+export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config, onCopy }) => {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const styles = useThemedStyles(createStyles);
@@ -40,37 +45,50 @@ export const TotpCodeCard: React.FC<TotpCodeCardProps> = React.memo(({ config })
   const urgent = snapshot.remainingSeconds <= 5;
 
   return (
-    <View
-      accessible
-      accessibilityLabel={t('totp.a11yLabel', {
-        code: snapshot.code,
-        seconds: snapshot.remainingSeconds,
-      })}
-      style={styles.card}
-    >
-      <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <ShieldCheck size={16} color={theme.colors.brandInk} />
-          <Text style={styles.title}>{t('totp.title', { algorithm: config.algorithm })}</Text>
+    <View style={styles.card}>
+      <View
+        accessible
+        accessibilityLabel={t('totp.a11yLabel', {
+          code: snapshot.code,
+          seconds: snapshot.remainingSeconds,
+        })}
+      >
+        <View style={styles.header}>
+          <View style={styles.titleRow}>
+            <ShieldCheck size={16} color={theme.colors.brandInk} />
+            <Text style={styles.title}>{t('totp.title', { algorithm: config.algorithm })}</Text>
+          </View>
+          <Text style={[styles.timerText, urgent && styles.timerUrgent]}>
+            {snapshot.remainingSeconds}s
+          </Text>
         </View>
-        <Text style={[styles.timerText, urgent && styles.timerUrgent]}>
-          {snapshot.remainingSeconds}s
+
+        <Text style={styles.code} selectable={false}>
+          {formatCodeGroups(snapshot.code)}
         </Text>
+
+        <View style={styles.track}>
+          <View
+            style={[
+              styles.bar,
+              { width: widthPercent },
+              urgent && styles.barUrgent,
+            ]}
+          />
+        </View>
       </View>
 
-      <Text style={styles.code} selectable>
-        {formatCodeGroups(snapshot.code)}
-      </Text>
-
-      <View style={styles.track}>
-        <View
-          style={[
-            styles.bar,
-            { width: widthPercent },
-            urgent && styles.barUrgent,
-          ]}
-        />
-      </View>
+      {onCopy ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('privacy.copyCode')}
+          onPress={() => onCopy(snapshot.code)}
+          style={({ pressed }) => [styles.copyButton, pressed && styles.copyPressed]}
+        >
+          <Copy size={16} color={theme.colors.brandInk} />
+          <Text style={styles.copyText}>{t('privacy.copyCode')}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 });
@@ -98,25 +116,44 @@ const createStyles = (theme: MobileTheme) =>
     gap: 6,
   },
   title: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.brandInk,
     fontSize: 12,
-    fontWeight: '700',
   },
   timerText: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.brandInk,
     fontSize: 13,
-    fontWeight: '800',
   },
   timerUrgent: {
     color: theme.colors.dangerInk,
   },
   code: {
+    fontFamily: theme.fonts.mono,
     color: theme.colors.ink,
     fontSize: 30,
-    fontWeight: '800',
     letterSpacing: 4,
     textAlign: 'center',
     paddingVertical: 4,
+  },
+  copyButton: {
+    minHeight: theme.touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    borderRadius: theme.radius.md,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    marginTop: theme.spacing.sm,
+  },
+  copyPressed: {
+    opacity: 0.8,
+  },
+  copyText: {
+    fontFamily: theme.fonts.semibold,
+    color: theme.colors.brandInk,
+    fontSize: theme.fontSize.sm,
   },
   track: {
     height: 6,

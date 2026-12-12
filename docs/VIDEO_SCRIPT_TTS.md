@@ -19,6 +19,8 @@
   - *Argon2id*: «Argon dos i de».
   - *Zero-Knowledge*: «Cero conocimiento».
   - *DTCG*: «De Te Ce Ge».
+  - *ML-DSA-87*: «Eme Ele De Ese A ochenta y siete».
+  - *Ed25519*: «E De veinticinco cinco diecinueve».
   - *WCAG*: «Doble u Cag».
 
 ---
@@ -118,3 +120,18 @@
 > Todos los colores, tipografías y espacios viven en un solo paquete de tokens en formato De Te Ce Ge. De ahí salen las variables de la extensión y el tema de la aplicación móvil, en modo claro y en modo oscuro.
 >
 > Antes de generar nada, el build mide el contraste de noventa y seis combinaciones de texto y fondo. Si una sola no cumple el nivel doble A de Doble u Cag, el build se detiene. Así, la accesibilidad no depende de la memoria de nadie.
+
+---
+
+## Escena 7 — Dispositivos de Confianza: Sin QR Después de la Primera Vez (5:10 – 6:00)
+
+**Acción en pantalla:** Mostrar la ventana de la extensión con «Verifica el código de seguridad» junto al teléfono con «¿Confías en este navegador?», tocar «Los códigos coinciden», cerrar y reabrir el navegador, y ver «Reconectado sin QR». Terminar en Sincronía → Navegadores de confianza → Revocar.
+
+**Guion para Qwen3-TTS:**
+> Escanear un código QR cada vez que abres el navegador es incómodo. Por eso, TapKeyPass le da a cada dispositivo una identidad propia con dos firmas a la vez: Eme Ele De Ese A ochenta y siete, post-cuántica, y E De veinticinco cinco diecinueve, clásica. Una firma solo vale si las dos son correctas.
+>
+> La primera vez, después del QR, el navegador y el teléfono muestran el mismo código de treinta dígitos. Tú lo comparas y confirmas en el teléfono. Si alguien se hubiera interpuesto, los códigos serían distintos.
+>
+> Desde ese momento, cada vez que abres el navegador, ambos se encuentran solos. El navegador firma su oferta, el teléfono firma su respuesta, y se negocian claves nuevas para esa sesión. El servidor relay solo ve datos cifrados y no puede hacerse pasar por ninguno de los dos.
+>
+> Y si pierdes un equipo, lo revocas con un toque. Además, la app bloquea capturas de pantalla, pide tu huella para mostrar una contraseña y borra el portapapeles a los treinta segundos.

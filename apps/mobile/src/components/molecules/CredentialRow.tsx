@@ -123,12 +123,13 @@ const createStyles = (theme: MobileTheme) =>
     gap: 6,
   },
   serviceName: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.ink,
     fontSize: 16,
-    fontWeight: '700',
     flexShrink: 1,
   },
   username: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 13,
   },
@@ -139,6 +140,7 @@ const createStyles = (theme: MobileTheme) =>
     marginTop: 2,
   },
   domain: {
+    fontFamily: theme.fonts.regular,
     color: theme.colors.muted,
     fontSize: 12,
     flexShrink: 1,
@@ -150,9 +152,9 @@ const createStyles = (theme: MobileTheme) =>
     borderRadius: theme.radius.full,
   },
   matchPillText: {
+    fontFamily: theme.fonts.bold,
     color: theme.colors.brandInk,
     fontSize: 11,
-    fontWeight: '700',
   },
   sendButton: {
     width: 44,
