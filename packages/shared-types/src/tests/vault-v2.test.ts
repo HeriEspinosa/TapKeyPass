@@ -112,3 +112,13 @@ describe('Bóveda v2 — modelo y migración', () => {
     expect(getServicePresetByKey('custom').supports2fa).toBe(false);
   });
 });
+
+describe('Origen HTTP del relay', () => {
+  it('convierte ws/wss en http/https y rechaza otros esquemas', async () => {
+    const { relayHttpOrigin } = await import('../index.js');
+    expect(relayHttpOrigin('wss://relay.example.com/ws')).toBe('https://relay.example.com');
+    expect(relayHttpOrigin('ws://192.168.1.25:8787/ws')).toBe('http://192.168.1.25:8787');
+    expect(() => relayHttpOrigin('file:///etc/passwd')).toThrow();
+    expect(() => relayHttpOrigin('no es url')).toThrow();
+  });
+});

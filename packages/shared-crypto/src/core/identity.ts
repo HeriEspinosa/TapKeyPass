@@ -37,7 +37,13 @@ import {
 } from './bytes.js';
 
 /** Contextos en los que una identidad puede firmar. Cada uno produce firmas incompatibles. */
-export type SignatureDomain = 'handshake-offer' | 'handshake-answer';
+export type SignatureDomain =
+  | 'handshake-offer'
+  | 'handshake-answer'
+  | 'kem-prekey'
+  | 'mailbox-register'
+  | 'mailbox-auth'
+  | 'sealed-envelope';
 
 export interface DeviceIdentityKeyPair {
   readonly publicIdentity: DeviceIdentityPublic;

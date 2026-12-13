@@ -68,6 +68,8 @@ flowchart LR
 ### 2.3. `apps/relay-server` (Transporte Zero-Knowledge)
 - **`src/core/session-hub.ts`**: Lógica pura de salas efímeras (máximo 2 roles: `extension` y `mobile`), límite de tasa por socket, caché acotada de oferta PQ inicial y barrido por TTL. No importa Fastify ni `ws`.
 - **`src/infrastructure/server.ts`**: Adaptador Fastify 5 con `@fastify/helmet`, `@fastify/rate-limit`, `@fastify/websocket`, validación de `Origin` y redacción automática de campos sensibles en Pino.
+- **`src/core/mailbox/`** (Fase 4a): puertos de repositorio y `MailboxService` (registro, reto, depósito, recogida, acuse, purga y recuperación). No importa Prisma ni Fastify.
+- **`src/infrastructure/mailbox/`**: repositorios Prisma 7 (PostgreSQL, adaptador `@prisma/adapter-pg`) y en memoria, rutas HTTP `/v1/*` y notificador Expo Push.
 
 ### 2.4. `apps/extension` (Cliente de Navegador Manifest V3)
 - **`src/core/`**: `dom-detector.ts` (búsqueda recursiva en DOM y Shadow DOM abierto), `dom-injector.ts` (overlay visual en Shadow DOM aislado, limpieza previa del input, setter nativo de `HTMLInputElement.prototype.value`, `_valueTracker` de React y verificación anti-phishing) e `internal-messages.ts`.
@@ -201,6 +203,75 @@ flowchart TD
 - **`apps/mobile/src/core/breach-scan.ts`**: consulta una sola vez por contraseña distinta, en serie, y conserva lo obtenido si el servicio falla.
 - **Adaptadores:** `ZxcvbnStrengthAdapter` (diccionarios común, inglés y español, todo local) y `HibpRangeBreachAdapter` (solo envía 5 caracteres del hash, con `Add-Padding: true`, URL fija y tiempo límite de 10 s).
 - **Interfaz:** selector de espacios en la bóveda y en el formulario, formularios por tipo, detalle de notas y secretos con revelado biométrico, pantalla «Nuevo espacio» y pestaña **Salud**.
+
+---
+
+## 4-bis. Buzón Cifrado, Recuperación y Avisos (Fase 4a)
+
+El WebSocket solo sirve cuando los dos dispositivos están conectados a la vez. El **buzón** cubre el resto: un dispositivo deja un **sobre sellado** para otro y este lo recoge cuando vuelve. El relay guarda bytes que no puede leer.
+
+### 4-bis.1. Capas
+
+```mermaid
+flowchart LR
+    subgraph Cliente["Teléfono / extensión"]
+        MDC["MailboxDeviceClient (shared-crypto)"] --> API["FetchMailboxApi (HTTP + Zod)"]
+        MDC --> SEAL["sealEnvelope / openEnvelope"]
+        MDC --> PK["Claves KEM de buzón (semillas en Keychain o selladas con AES-GCM)"]
+    end
+    API -- "HTTPS /v1/*" --> ROUTES["mailbox-routes.ts (Fastify)"]
+    subgraph Relay["relay-server"]
+        ROUTES --> SVC["MailboxService (core)"]
+        SVC --> PORTS["Puertos de repositorio"]
+        PORTS --> PRISMA["Prisma 7 → PostgreSQL"]
+        PORTS --> MEM["Memoria (pruebas / sin DATABASE_URL)"]
+        SVC --> PUSH["PushNotifierPort → Expo Push (sin contenido)"]
+    end
+```
+
+### 4-bis.2. Revocación con el otro dispositivo desconectado
+
+```mermaid
+sequenceDiagram
+    participant T as Teléfono
+    participant R as Relay (buzón)
+    participant E as Extensión (navegador cerrado)
+    T->>R: POST /v1/auth/challenge
+    R-->>T: reto de un solo uso (60 s)
+    T->>R: POST /v1/auth/token (reto firmado ML-DSA-87 + Ed25519)
+    R-->>T: token opaco (15 min)
+    T->>R: GET /v1/devices/{extensión}/prekey
+    R-->>T: clave KEM firmada por la extensión
+    Note over T: Verifica la firma con la identidad de confianza y sella el aviso
+    T->>R: POST /v1/mailbox (sobre sellado)
+    Note over R: Comprueba remitente, frescura, firma y cuota. No puede abrirlo
+    R-->>T: 202 Aceptado
+    Note over E: El usuario vuelve a abrir el navegador
+    E->>R: GET /v1/mailbox (con su token)
+    R-->>E: sobres pendientes
+    Note over E: Verifica firma, abre el sobre y comprueba que el remitente revoca su propio vínculo
+    E->>R: POST /v1/mailbox/ack
+    Note over E: Olvida el teléfono y vuelve a pedir QR
+```
+
+### 4-bis.3. Recuperación en un teléfono nuevo
+
+```mermaid
+flowchart TD
+    W["24 palabras (BIP-39 es/en)"] --> ENT["Entropía de 256 bits"]
+    ENT -- "HKDF" --> LOC["recoveryId + authKey"]
+    W -- "Argon2id + salt" --> WK["Clave de envoltura"]
+    LOC -- "POST /v1/recovery/fetch" --> BLOB["Copia cifrada en el relay"]
+    BLOB --> UNWRAP["Desenvolver la Clave Raíz con WK"]
+    WK --> UNWRAP
+    UNWRAP --> CHECK["Abrir la bóveda v2 sellada (MAC del manifiesto)"]
+    CHECK -- "válida" --> INSTALL["Guardar Raíz en Keychain/Keystore y la bóveda en disco"]
+    CHECK -- "inválida" --> STOP["No se toca nada del teléfono"]
+```
+
+- **Móvil:** `RecoveryService` (core) activa, actualiza (5 s después de cada cambio de la bóveda), desactiva y restaura. `RecoveryKitCard` guía los tres pasos: crear, anotar y comprobar tres palabras al azar. La restauración vive en `app/recovery/restore.tsx`.
+- **Extensión:** `SealedPrekeySeedStore` guarda las semillas de buzón cifradas con la misma `CryptoKey` no extraíble que protege la identidad. `PairingController` revisa el buzón al hidratarse y avisa por el buzón al desvincular.
+- **Avisos:** `ExpoPushRegistrationAdapter` pide permiso y crea el canal Android `mailbox`. El aviso solo dispara `syncMailbox`; el contenido real siempre se recoge cifrado.
 
 ---
 

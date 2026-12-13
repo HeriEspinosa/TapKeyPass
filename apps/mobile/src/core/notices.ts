@@ -44,7 +44,14 @@ export type FlowNoticeCode =
   | 'workspace.deleted'
   | 'item.moved'
   | 'breach.done'
-  | 'breach.partial';
+  | 'breach.partial'
+  | 'mailbox.revokeNotDelivered'
+  | 'recovery.enabled'
+  | 'recovery.disabled'
+  | 'recovery.restored'
+  | 'push.enabled'
+  | 'push.disabled'
+  | 'push.unavailable';
 
 /** Códigos de error de dominio traducibles (`notices.error.<TapKeyPassErrorCode>`). */
 export type ErrorNoticeCode = `error.${TapKeyPassErrorCode}`;

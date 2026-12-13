@@ -10,16 +10,22 @@
  *
  * Fase 3: bóveda v2 con espacios (`workspaces`), elementos tipados (`items`), panel de salud
  * y consulta opcional de filtraciones por rango.
+ *
+ * Fase 4: buzón cifrado del relay (revocaciones aunque el otro lado esté desconectado),
+ * avisos push sin contenido y kit de recuperación de 24 palabras.
  */
 
+import { FetchMailboxApi, MailboxDeviceClient } from '@tapkeypass/shared-crypto';
 import {
   isLoginItem,
+  relayHttpOrigin,
   type ApiSecretItem,
   type CreateApiSecretInput,
   type CreateCredentialInput,
   type CreateSecureNoteInput,
   type CreateWorkspaceInput,
   type LoginItem,
+  type RecoveryWordlist,
   type SecureNoteItem,
   type TrustedDeviceRecord,
   type UpdateCredentialInput,
@@ -34,6 +40,7 @@ import { scanLoginsForBreaches } from '../core/breach-scan.js';
 import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
+import { RecoveryService } from '../core/recovery-service.js';
 import { evaluateVaultHealth, type VaultHealthReport } from '../core/vault-health.js';
 import { VaultService } from '../core/vault-service.js';
 import { pickEncryptedBackupFile, shareEncryptedBackupFile } from '../infrastructure/backup-file.adapter.js';
@@ -42,6 +49,8 @@ import { ExpoClipboardAdapter, systemTimers } from '../infrastructure/clipboard.
 import { ensureMobileCryptoBootstrap } from '../infrastructure/crypto-bootstrap.js';
 import { EncryptedFileStorageAdapter } from '../infrastructure/encrypted-file-storage.adapter.js';
 import { HibpRangeBreachAdapter } from '../infrastructure/hibp-breach.adapter.js';
+import { SecretPrekeySeedStore } from '../infrastructure/prekey-seed-store.adapter.js';
+import { ExpoPushRegistrationAdapter } from '../infrastructure/push-registration.adapter.js';
 import {
   MobileRelaySyncClient,
   type InjectionResultNotice,
@@ -56,19 +65,41 @@ import {
 import { TrustedDeviceFileAdapter } from '../infrastructure/trusted-device-file.adapter.js';
 import { ZxcvbnStrengthAdapter } from '../infrastructure/zxcvbn-strength.adapter.js';
 import i18n from './i18n.js';
+import { defaultRelayOrigin } from './relay-config.js';
 
 ensureMobileCryptoBootstrap();
 
 const biometricsAdapter = new ExpoBiometricAuthAdapter();
+const keyringAdapter = new ExpoSecureKeyringAdapter();
+const vaultStorage = new EncryptedFileStorageAdapter();
+const secretStore = new ExpoSecretStoreAdapter();
 const vaultService = new VaultService({
-  keyring: new ExpoSecureKeyringAdapter(),
-  storage: new EncryptedFileStorageAdapter(),
+  keyring: keyringAdapter,
+  storage: vaultStorage,
   biometrics: biometricsAdapter,
 });
 const trustService = new DeviceTrustService({
-  secrets: new ExpoSecretStoreAdapter(),
+  secrets: secretStore,
   storage: new TrustedDeviceFileAdapter(),
 });
+const mailboxApi = new FetchMailboxApi();
+const mailboxClient = new MailboxDeviceClient({
+  api: mailboxApi,
+  seeds: new SecretPrekeySeedStore(secretStore),
+  signer: () => trustService.getSigner(),
+  platform: 'mobile',
+});
+const recoveryService = new RecoveryService({
+  api: mailboxApi,
+  secrets: secretStore,
+  keyring: keyringAdapter,
+  storage: vaultStorage,
+});
+const pushRegistration = new ExpoPushRegistrationAdapter();
+/** Token de Expo Push guardado si el usuario activó los avisos (no es un secreto de la bóveda). */
+const PUSH_TOKEN_ALIAS = 'tapkeypass_push_token_v1';
+/** Espera tras un cambio antes de actualizar el respaldo de recuperación (agrupa ráfagas de cambios). */
+const RECOVERY_REFRESH_DEBOUNCE_MS = 5_000;
 const secureClipboard = new SecureClipboard(new ExpoClipboardAdapter(), systemTimers);
 const passwordStrength = new ZxcvbnStrengthAdapter();
 const breachCheck = new HibpRangeBreachAdapter();
@@ -87,6 +118,10 @@ interface MobileAppStore {
   activeWorkspaceId: string | null;
   revision: number;
   breachScan: BreachScanProgress;
+  /** Respaldo de recuperación activo en el relay. */
+  recoveryEnabled: boolean;
+  /** Avisos push sin contenido activados. */
+  pushEnabled: boolean;
   syncState: MobileSyncState;
   syncNotice: AppNotice | null;
   peerOnline: boolean;
@@ -126,7 +161,30 @@ interface MobileAppStore {
   sendCredentialToBrowser: (credential: LoginItem, allowDomainOverride?: boolean) => Promise<void>;
   exportVaultBackup: (passphrase: string) => Promise<string>;
   importVaultBackup: (passphrase: string, mode?: 'merge' | 'replace') => Promise<number>;
+  /** Recoge el buzón de cada relay de confianza y aplica las revocaciones recibidas. */
+  syncMailbox: () => Promise<void>;
+  refreshProtectionStatus: () => Promise<void>;
+  generateRecoveryWords: (wordlist: RecoveryWordlist) => string[];
+  enableRecovery: (words: readonly string[]) => Promise<void>;
+  disableRecovery: () => Promise<void>;
+  /** Restaura la bóveda desde el relay con el código de 24 palabras (teléfono nuevo). */
+  restoreFromRecovery: (input: string, overwrite: boolean) => Promise<void>;
+  setPushEnabled: (enabled: boolean) => Promise<void>;
   clearBanner: () => void;
+}
+
+/** Orígenes HTTP distintos de los relays de los dispositivos de confianza. */
+function trustedOrigins(devices: readonly TrustedDeviceRecord[]): Map<string, TrustedDeviceRecord[]> {
+  const byOrigin = new Map<string, TrustedDeviceRecord[]>();
+  for (const device of devices) {
+    try {
+      const origin = relayHttpOrigin(device.relayUrl);
+      byOrigin.set(origin, [...(byOrigin.get(origin) ?? []), device]);
+    } catch {
+      // URL inválida en un registro antiguo: se ignora para el buzón.
+    }
+  }
+  return byOrigin;
 }
 
 let relayClient: MobileRelaySyncClient | null = null;
@@ -170,6 +228,15 @@ function getRelayClient(): MobileRelaySyncClient {
             trustedDevices: devices,
             statusBanner: createNotice('trust.confirmed', { device: record.label }),
           });
+          // Publica la prekey del teléfono para que este navegador pueda dejarle avisos sellados.
+          void (async () => {
+            const origin = relayHttpOrigin(record.relayUrl);
+            await mailboxClient.ensureRegistered(origin);
+            const pushToken = await secretStore.getSecret(PUSH_TOKEN_ALIAS);
+            if (pushToken) {
+              await mailboxClient.setPushToken(origin, pushToken);
+            }
+          })().catch(() => undefined);
         },
         onDeviceRevoked: (deviceId) => {
           void trustService.revoke(deviceId).then((devices) => {
@@ -210,6 +277,8 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   activeWorkspaceId: null,
   revision: 0,
   breachScan: { running: false, done: 0, total: 0 },
+  recoveryEnabled: false,
+  pushEnabled: false,
   syncState: 'disconnected',
   syncNotice: null,
   peerOnline: false,
@@ -231,6 +300,9 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       // Con la bóveda abierta, el teléfono vuelve a encontrarse solo con el último navegador
       // de confianza (sin QR).
       await get().loadTrustedDevices();
+      // Antes de reconectar, aplica las revocaciones que llegaron al buzón con el teléfono apagado.
+      await get().syncMailbox();
+      void get().refreshProtectionStatus();
       const latest = get().trustedDevices[0];
       if (latest && !getRelayClient().isPaired()) {
         await get().connectTrustedDevice(latest.deviceId);
@@ -395,10 +467,27 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   revokeTrustedDevice: async (deviceId) => {
+    const record = get().trustedDevices.find((d) => d.deviceId === deviceId);
+    // Aviso inmediato si el navegador está conectado...
     getRelayClient().revokeTrusted(deviceId);
+    // ...y aviso sellado en su buzón por si no lo está (lo recoge al volver).
+    let delivered = true;
+    if (record) {
+      try {
+        await mailboxClient.sendRevocation(relayHttpOrigin(record.relayUrl), {
+          deviceId: record.deviceId,
+          identity: record.identity,
+        });
+      } catch {
+        delivered = false;
+      }
+    }
     const devices = await trustService.revoke(deviceId);
-    const label = get().trustedDevices.find((d) => d.deviceId === deviceId)?.label ?? '';
-    set({ trustedDevices: devices, statusBanner: createNotice('trust.revoked', { device: label }) });
+    const label = record?.label ?? '';
+    set({
+      trustedDevices: devices,
+      statusBanner: createNotice(delivered ? 'trust.revoked' : 'mailbox.revokeNotDelivered', { device: label }),
+    });
   },
 
   authorizeReveal: async (serviceName) => {
@@ -478,5 +567,100 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     return updatedVault.items.length;
   },
 
+  syncMailbox: async () => {
+    if (!get().unlocked) {
+      return;
+    }
+    for (const [origin, devices] of trustedOrigins(get().trustedDevices)) {
+      try {
+        const result = await mailboxClient.processInbox(
+          origin,
+          devices.map((device) => ({ deviceId: device.deviceId, identity: device.identity })),
+        );
+        for (const revokedId of result.revokedBy) {
+          const label = devices.find((device) => device.deviceId === revokedId)?.label ?? '';
+          if (getRelayClient().connectedTrustedDeviceId() === revokedId) {
+            getRelayClient().disconnect();
+          }
+          const remaining = await trustService.revoke(revokedId);
+          set({
+            trustedDevices: remaining,
+            connectedTrustedId: null,
+            statusBanner: createNotice('trust.revokedByBrowser', { device: label }),
+          });
+        }
+      } catch {
+        // Relay inalcanzable: se reintentará en el próximo desbloqueo o aviso push.
+      }
+    }
+  },
+
+  refreshProtectionStatus: async () => {
+    set({
+      recoveryEnabled: await recoveryService.isOnlineBackupEnabled(),
+      pushEnabled: (await secretStore.getSecret(PUSH_TOKEN_ALIAS)) !== null,
+    });
+  },
+
+  generateRecoveryWords: (wordlist) => recoveryService.generateWords(wordlist),
+
+  enableRecovery: async (words) => {
+    try {
+      await recoveryService.enableOnlineBackup(defaultRelayOrigin(), words);
+      set({ recoveryEnabled: true, statusBanner: createNotice('recovery.enabled') });
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+      throw err;
+    }
+  },
+
+  disableRecovery: async () => {
+    try {
+      await recoveryService.disableOnlineBackup();
+      set({ recoveryEnabled: false, statusBanner: createNotice('recovery.disabled') });
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+    }
+  },
+
+  restoreFromRecovery: async (input, overwrite) => {
+    await recoveryService.restore(defaultRelayOrigin(), input, { overwrite });
+    vaultService.lock();
+    set({ unlocked: false, items: [], workspaces: [], recoveryEnabled: true, statusBanner: createNotice('recovery.restored') });
+  },
+
+  setPushEnabled: async (enabled) => {
+    const origins = Array.from(trustedOrigins(get().trustedDevices).keys());
+    if (!enabled) {
+      await Promise.allSettled(origins.map((origin) => mailboxClient.setPushToken(origin, null)));
+      await secretStore.deleteSecret(PUSH_TOKEN_ALIAS);
+      set({ pushEnabled: false, statusBanner: createNotice('push.disabled') });
+      return;
+    }
+    const pushToken = await pushRegistration.requestPushToken();
+    if (!pushToken) {
+      set({ pushEnabled: false, statusBanner: createNotice('push.unavailable') });
+      return;
+    }
+    await secretStore.saveSecret(PUSH_TOKEN_ALIAS, pushToken);
+    await Promise.allSettled(origins.map((origin) => mailboxClient.setPushToken(origin, pushToken)));
+    set({ pushEnabled: true, statusBanner: createNotice('push.enabled') });
+  },
+
   clearBanner: () => set({ statusBanner: null }),
 }));
+
+// Cada cambio de la bóveda actualiza (agrupado) el respaldo de recuperación, si está activo.
+let recoveryRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+useMobileAppStore.subscribe((state, previous) => {
+  if (!state.unlocked || !state.recoveryEnabled || state.revision === previous.revision) {
+    return;
+  }
+  if (recoveryRefreshTimer) {
+    clearTimeout(recoveryRefreshTimer);
+  }
+  recoveryRefreshTimer = setTimeout(() => {
+    recoveryRefreshTimer = null;
+    recoveryService.refreshOnlineBackup().catch(() => undefined);
+  }, RECOVERY_REFRESH_DEBOUNCE_MS);
+});

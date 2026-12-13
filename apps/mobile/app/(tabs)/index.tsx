@@ -191,6 +191,12 @@ export default function VaultHomeScreen(): React.ReactElement {
             disabled={busy}
             onPress={() => void unlockVault()}
           />
+          <PrimaryButton
+            label={t('restore.entry')}
+            variant="secondary"
+            disabled={busy}
+            onPress={() => router.push('/recovery/restore')}
+          />
         </View>
         {statusBanner ? <Text style={styles.lockNotice}>{noticeText(statusBanner)}</Text> : null}
       </SafeAreaView>
@@ -315,6 +321,7 @@ const createStyles = (theme: MobileTheme) =>
   lockActions: {
     width: '100%',
     marginTop: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
   lockNotice: {
     fontFamily: theme.fonts.regular,

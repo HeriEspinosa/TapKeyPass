@@ -1,6 +1,7 @@
 /**
  * E2E real de dispositivos de confianza (Fase 2): código de seguridad, reconexión sin QR tras
  * reiniciar el navegador, inyección por el canal firmado y revocación.
+ * Fase 4: revocación hecha desde el teléfono con el navegador cerrado, entregada por el buzón.
  * Autor: Ing. Heri Espinosa
  *
  * Usa la extensión MV3 compilada, el proceso real del relay y el Sandbox HTTP, igual que
@@ -13,8 +14,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { computeSafetyCode, randomUuid } from '../packages/shared-crypto/dist/index.js';
-import { DEFAULT_KEM_SUITE } from '../packages/shared-types/dist/index.js';
+import {
+  FetchMailboxApi,
+  MailboxDeviceClient,
+  computeSafetyCode,
+  randomUuid,
+  type HandshakeSigner,
+  type StoredPrekeySeeds,
+} from '../packages/shared-crypto/dist/index.js';
+import { DEFAULT_KEM_SUITE, relayHttpOrigin } from '../packages/shared-types/dist/index.js';
 import { createSandboxServer } from '../tools/sandbox/server.mjs';
 import { PhoneSimulator, createPhoneIdentity, type TrustedExtension } from './support/phone-simulator.js';
 
@@ -78,6 +86,38 @@ async function openPopup(context: BrowserContext, extensionId: string): Promise<
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/index.html`);
   return popup;
+}
+
+/** Cliente del buzón del teléfono simulado (mismas piezas que la app móvil). */
+function phoneMailbox(self: HandshakeSigner): MailboxDeviceClient {
+  let stored: StoredPrekeySeeds | null = null;
+  return new MailboxDeviceClient({
+    api: new FetchMailboxApi(),
+    seeds: {
+      load: async () => stored,
+      save: async (seeds) => {
+        stored = seeds;
+      },
+    },
+    signer: async () => self,
+    platform: 'mobile',
+  });
+}
+
+/** Reintenta mientras la extensión todavía no publicó su prekey en el relay. */
+async function retryUntil(action: () => Promise<void>, timeoutMs = 10_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      await action();
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) {
+        throw error;
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
 }
 
 test.describe('TapKeyPass E2E — Dispositivos de confianza y reconexión sin QR', () => {
@@ -236,5 +276,61 @@ test.describe('TapKeyPass E2E — Dispositivos de confianza y reconexión sin QR
       () => false,
     );
     expect(offerArrived).toBe(false);
+  });
+
+  test('una revocación hecha desde el teléfono con el navegador cerrado llega por el buzón', async () => {
+    const phoneIdentity = createPhoneIdentity();
+    const label = 'Pixel Buzón';
+    const mailboxUserDir = mkdtempSync(resolve(tmpdir(), 'tapkeypass-mailbox-e2e-'));
+    let browser = await launchBrowser(mailboxUserDir);
+
+    try {
+      // 1) Emparejamiento y confianza (igual que la primera prueba)
+      let popup = await openPopup(browser.context, browser.extensionId);
+      await popup.locator('#relay-url-input').fill(relayWsUrl);
+      await popup.getByRole('button', { name: /Guardar relay/i }).click();
+      await popup.getByRole('button', { name: /Vincular app móvil/i }).click();
+      await expect(popup.getByText(/Esperando escaneo QR/i)).toBeVisible({ timeout: 10_000 });
+      const qrUri = await popup.evaluate(async () => {
+        const api = (globalThis as unknown as ChromeBridgeGlobal).chrome;
+        const response = (await api.runtime.sendMessage({ action: 'GET_STATE' })) as { state?: { qrUri?: string } };
+        return response.state?.qrUri ?? '';
+      });
+      const qrPhone = await PhoneSimulator.pairWithQr(qrUri, label);
+      phones.push(qrPhone);
+      const channelId = randomUuid();
+      qrPhone.sendEncrypted({
+        kind: 'device_identity_announce',
+        deviceId: phoneIdentity.deviceId,
+        label,
+        platform: 'mobile',
+        identity: phoneIdentity.identity.publicIdentity,
+        channelId,
+        announcedAt: Date.now(),
+      });
+      const extensionAnnounce = await qrPhone.nextDecrypted('device_identity_announce');
+      qrPhone.sendEncrypted({ kind: 'device_trust_confirm', channelId, approved: true, confirmedAt: Date.now() });
+      qrPhone.close();
+      await expect(popup.getByText(`Teléfono de confianza: ${label}`)).toBeVisible({ timeout: 10_000 });
+
+      // 2) Se cierra el navegador; el teléfono rompe el vínculo y deja un aviso sellado
+      await browser.context.close();
+      const mailbox = phoneMailbox(phoneIdentity);
+      const origin = relayHttpOrigin(relayWsUrl);
+      await test.step('el teléfono deposita la revocación sellada', () =>
+        retryUntil(() =>
+          mailbox.sendRevocation(origin, { deviceId: extensionAnnounce.deviceId, identity: extensionAnnounce.identity }),
+        ),
+      );
+
+      // 3) Al reabrir, la extensión recoge el buzón y olvida al teléfono antes de reconectar
+      browser = await launchBrowser(mailboxUserDir);
+      popup = await openPopup(browser.context, browser.extensionId);
+      await expect(popup.getByRole('button', { name: /Vincular app móvil/i })).toBeVisible({ timeout: 10_000 });
+      await expect(popup.getByText(`Teléfono de confianza: ${label}`)).toHaveCount(0);
+    } finally {
+      await browser.context.close();
+      rmSync(mailboxUserDir, { recursive: true, force: true });
+    }
   });
 });

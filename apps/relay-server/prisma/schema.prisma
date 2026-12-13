@@ -1,0 +1,95 @@
+// ==============================================================================
+// TapKeyPass — Esquema Prisma del buzón cifrado zero-knowledge (Fase 4)
+// Autor: Ing. Heri Espinosa
+//
+// El relay NUNCA guarda secretos legibles:
+// - Device guarda solo claves PÚBLICAS (identidad híbrida y prekey KEM firmada).
+// - MailboxItem guarda sobres sellados opacos con caducidad (14 días).
+// - AccessToken guarda el HASH SHA-256 del token, nunca el token.
+// - RecoveryBackup guarda un blob cifrado y el hash de su clave de autorización.
+// Las migraciones son solo aditivas (sin DROP ni cambios destructivos).
+// ==============================================================================
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Cuenta anónima: agrupa dispositivos para cuotas. No guarda correo ni nombre.
+model Account {
+  id        String   @id @db.Uuid
+  createdAt DateTime @default(now())
+  devices   Device[]
+}
+
+model Device {
+  id         String        @id @db.Uuid
+  accountId  String        @db.Uuid
+  account    Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// `browser_extension` o `mobile`.
+  platform   String        @db.VarChar(32)
+  /// Identidad pública híbrida ML-DSA-87 + Ed25519 (JSON validado con Zod).
+  identity   Json
+  /// Prekey ML-KEM-1024 + X25519 firmada (JSON validado con Zod).
+  prekey     Json
+  /// Token de Expo Push para avisos sin contenido; `null` si el usuario no los activó.
+  pushToken  String?       @db.VarChar(128)
+  createdAt  DateTime
+  lastSeenAt DateTime
+  revokedAt  DateTime?
+  inbox      MailboxItem[]
+
+  @@index([accountId])
+}
+
+model AuthChallenge {
+  id        String   @id @db.Uuid
+  deviceId  String   @db.Uuid
+  nonce     String   @db.VarChar(64)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model AccessToken {
+  /// SHA-256 hexadecimal del token opaco.
+  tokenHash String   @id @db.Char(64)
+  deviceId  String   @db.Uuid
+  expiresAt DateTime
+
+  @@index([deviceId])
+  @@index([expiresAt])
+}
+
+model MailboxItem {
+  id                String   @id @db.Uuid
+  envelopeId        String   @unique @db.Uuid
+  recipientDeviceId String   @db.Uuid
+  recipient         Device   @relation(fields: [recipientDeviceId], references: [id], onDelete: Cascade)
+  senderDeviceId    String   @db.Uuid
+  kind              String   @db.VarChar(32)
+  /// Sobre sellado completo (opaco para el relay).
+  envelope          Json
+  sizeBytes         Int
+  receivedAt        DateTime
+  expiresAt         DateTime
+
+  @@index([recipientDeviceId, expiresAt])
+  @@index([expiresAt])
+}
+
+model RecoveryBackup {
+  /// Identificador derivado del código de 24 palabras (base64url, 16 bytes).
+  id          String   @id @db.VarChar(32)
+  /// SHA-256 hexadecimal de la clave de autorización.
+  authKeyHash String   @db.Char(64)
+  backup      Json
+  sizeBytes   Int
+  updatedAt   DateTime
+}

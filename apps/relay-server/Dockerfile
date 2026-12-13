@@ -15,17 +15,29 @@ WORKDIR /workspace
 # Copiamos manifiestos primero para maximizar caché de capas Docker
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/shared-types/package.json packages/shared-types/tsconfig.json ./packages/shared-types/
-COPY apps/relay-server/package.json apps/relay-server/tsconfig.json ./apps/relay-server/
+COPY packages/shared-crypto/package.json packages/shared-crypto/tsconfig.json ./packages/shared-crypto/
+COPY apps/relay-server/package.json apps/relay-server/tsconfig.json apps/relay-server/prisma.config.ts ./apps/relay-server/
 
 RUN pnpm install --frozen-lockfile --filter @tapkeypass/relay-server...
 
 # Copiamos código fuente estrictamente necesario
 COPY packages/shared-types/src ./packages/shared-types/src
+COPY packages/shared-crypto/src ./packages/shared-crypto/src
+COPY apps/relay-server/prisma ./apps/relay-server/prisma
 COPY apps/relay-server/src ./apps/relay-server/src
 
+# `build` del relay ejecuta `prisma generate` (cliente tipado) antes de compilar con tsc.
 RUN pnpm --filter @tapkeypass/shared-types build \
+  && pnpm --filter @tapkeypass/shared-crypto build \
   && pnpm --filter @tapkeypass/relay-server build \
   && pnpm --filter @tapkeypass/relay-server --prod deploy --legacy /prod/relay-server
+
+# Etapa de migraciones: aplica SOLO migraciones versionadas y aditivas (`prisma migrate deploy`).
+# Se ejecuta como servicio de un solo uso antes de arrancar el relay (ver docker-compose.yml).
+FROM builder AS migrator
+WORKDIR /workspace/apps/relay-server
+USER node
+CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
 
 FROM node:24-alpine AS runner
 WORKDIR /app

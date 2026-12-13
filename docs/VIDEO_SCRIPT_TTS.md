@@ -26,6 +26,9 @@
   - *SHA-1*: «Sha uno».
   - *HMAC*: «Ache Mac».
   - *API*: «A Pe I».
+  - *BIP-39*: «Bip treinta y nueve».
+  - *PostgreSQL*: «Póstgres Cu Ele».
+  - *push*: «push».
 
 ---
 
@@ -158,3 +161,24 @@
 > La pestaña Salud revisa tus cuentas sin conexión y te da una puntuación de cero a cien. Te dice qué contraseñas son débiles, cuáles se repiten, cuáles llevan más de un año sin cambiar y dónde te falta la verificación en dos pasos.
 >
 > Y si quieres, comprueba filtraciones. Del teléfono solo salen cinco caracteres de la huella de cada contraseña. La comparación final ocurre aquí. Tus contraseñas nunca salen del teléfono.
+
+---
+
+## Escena 9 — Buzón Cifrado y Kit de Recuperación (7:00 – 8:00)
+
+**Acción en pantalla:** En la pestaña Sincronía, cerrar el navegador y revocar el navegador de confianza desde el teléfono. Volver a abrir el navegador y mostrar que pide QR de nuevo. Luego, en la tarjeta «Kit de recuperación», tocar «Crear código de 24 palabras», mostrar las palabras, tocar «Ya las anoté», completar las tres palabras y tocar «Activar recuperación». Por último, en un segundo teléfono, tocar «¿Teléfono nuevo? Recupera tu bóveda», escribir las palabras y tocar «Recuperar mi bóveda».
+
+**Guion para Qwen3-TTS:**
+> Hasta ahora, el teléfono y el navegador tenían que estar conectados a la vez. Con el buzón cifrado, ya no.
+>
+> Si desvinculas un navegador que está cerrado, el teléfono deja un sobre sellado en el relay. Ese sobre va cifrado con Eme Ele Kem mil veinticuatro y equis veinticinco cinco diecinueve, y firmado con la identidad del teléfono. El relay lo guarda, pero no puede abrirlo. Cuando el navegador vuelve, lo recoge, comprueba la firma y se desvincula solo.
+>
+> Para entrar al buzón no hay contraseñas. El relay envía un reto, el dispositivo lo firma, y recibe un permiso que dura quince minutos.
+>
+> Ahora, el kit de recuperación. TapKeyPass crea un código de veinticuatro palabras, en español o en inglés. Lo escribes en papel y la app te pide tres palabras al azar para comprobar que lo anotaste bien.
+>
+> Al activarlo, se guarda en el relay una copia cifrada de tu bóveda. La llave de esa copia sale de tus veinticuatro palabras con Argon dos i de. El relay no conoce tus palabras y no puede abrir la copia.
+>
+> Si cambias de teléfono, escribes las veinticuatro palabras y recuperas todo: espacios, cuentas, notas y secretos. Antes de instalar nada, TapKeyPass comprueba que la bóveda esté completa e intacta.
+>
+> Y si activas los avisos, el teléfono te dice que hay algo nuevo, sin mostrar nunca qué es.

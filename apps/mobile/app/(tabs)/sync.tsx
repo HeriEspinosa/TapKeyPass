@@ -16,6 +16,7 @@ import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
 import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
 import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
+import { RecoveryKitCard } from '../../src/components/organisms/RecoveryKitCard.js';
 import { TrustedDevicesCard } from '../../src/components/organisms/TrustedDevicesCard.js';
 import { noticeFromError } from '../../src/core/notices.js';
 
@@ -104,6 +105,8 @@ export default function SyncAndBackupScreen(): React.ReactElement {
         </View>
 
         <TrustedDevicesCard />
+
+        <RecoveryKitCard />
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('sync.backupTitle')}</Text>

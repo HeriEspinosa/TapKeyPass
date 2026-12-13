@@ -86,3 +86,8 @@ export interface PasswordStrengthPort {
 export interface BreachCheckPort {
   countBreaches: (password: string) => Promise<number>;
 }
+
+/** Permiso y token de avisos push del sistema; `null` si el usuario no los concede. */
+export interface PushRegistrationPort {
+  requestPushToken: () => Promise<string | null>;
+}

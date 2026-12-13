@@ -170,6 +170,43 @@ Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa 
 
 ---
 
+## 9-bis. Kit de Recuperación de 24 Palabras
+
+Si pierdes o cambias de teléfono, un código de 24 palabras te devuelve toda tu bóveda. TapKeyPass nunca guarda esas palabras: solo las tienes tú, en papel.
+
+### Paso 1: Crear el código
+
+1. Abre la pestaña **Sincronía** y busca la tarjeta **Kit de recuperación**.
+2. Elige el idioma de las palabras (español o inglés).
+3. Toca **Crear código de 24 palabras**.
+
+### Paso 2: Anotarlo en papel
+
+1. Escribe las 24 palabras en orden, a mano.
+2. No les hagas foto ni las copies en otra app. Quien las tenga puede abrir tu bóveda.
+3. Toca **Ya las anoté**.
+
+### Paso 3: Comprobar y activar
+
+1. La app te pide tres palabras al azar. Escríbelas.
+2. Toca **Activar recuperación**. Se guarda en el relay una copia cifrada que el relay no puede abrir.
+3. Verás **Recuperación activa**. La copia se actualiza sola cada vez que cambias la bóveda.
+
+Para desactivarla, toca **Desactivar recuperación**. La copia cifrada se borra del relay y el código deja de servir.
+
+### Paso 4: Recuperar en un teléfono nuevo
+
+1. Instala TapKeyPass y, en la pantalla de bloqueo, toca **¿Teléfono nuevo? Recupera tu bóveda**.
+2. Escribe las 24 palabras separadas por espacios. No importan las mayúsculas ni los acentos. El contador te dice cuántas llevas.
+3. Toca **Recuperar mi bóveda**. Si el teléfono ya tenía una bóveda, la app te pide confirmar que quieres reemplazarla.
+4. Desbloquea con la biometría del teléfono nuevo. Vuelve a vincular tus navegadores con el QR.
+
+## 9-ter. Avisos del Buzón
+
+- Debajo del kit de recuperación está el interruptor **Avisos del buzón**. Al activarlo, el teléfono pide permiso de notificaciones.
+- Los avisos no llevan contenido: solo dicen que hay algo nuevo. Nunca muestran cuentas ni contraseñas.
+- Si un navegador te desvincula mientras el teléfono está apagado, te enterarás la próxima vez que abras la app, con o sin avisos.
+
 ## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
@@ -186,6 +223,11 @@ Si intentas enviar una credencial de `facebook.com` mientras la pestaña activa 
 | «La bóveda guardada fue alterada y no se abrió» | El archivo cifrado de la bóveda fue modificado fuera de TapKeyPass. | No se abre a propósito. Restaura tu último respaldo `.tkpv`. |
 | «El espacio todavía tiene elementos» | Intentaste borrar un espacio que no está vacío. | Mueve o elimina sus elementos y vuelve a intentarlo. |
 | «No se pudo consultar el servicio de filtraciones» | Sin conexión a internet o el servicio no respondió. | Revisa tu conexión y toca «Comprobar ahora» de nuevo; lo ya revisado quedó guardado. |
+| «El código no es válido» | Falta una palabra, hay una fuera de la lista o están en otro orden. | Revisa tu papel palabra por palabra; deben ser 24 y en orden. |
+| «No hay ninguna copia para ese código en este relay» | La recuperación estaba desactivada, el código es otro o el teléfono apunta a otro relay. | Comprueba que la app use el mismo relay que el teléfono anterior. Si no activaste la recuperación, usa un respaldo `.tkpv`. |
+| «No se pudo contactar el buzón del relay» | Sin conexión o la dirección del relay es incorrecta. | Revisa la red y la dirección del relay; vuelve a intentarlo. |
+| «Desvinculaste …, pero no se pudo avisar al navegador» | El relay no estaba disponible al revocar. | Desvincula también desde la extensión, en la vista del dispositivo vinculado. |
+| «No se pudieron activar los avisos» | Se negó el permiso de notificaciones o la app no tiene configuración de avisos. | Concede el permiso en los ajustes del teléfono y vuelve a activar el interruptor. |
 
 ---
 

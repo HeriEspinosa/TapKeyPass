@@ -6,7 +6,7 @@
  * para desarrollo local y validación estricta en el arranque (fail-fast).
  */
 
-import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
+import { MAILBOX, SECURITY_LIMITS } from '@tapkeypass/shared-types';
 import { z } from 'zod';
 
 const RelayConfigSchema = z.object({
@@ -43,6 +43,20 @@ const RelayConfigSchema = z.object({
   rateLimitWindowMs: z.coerce.number().int().min(1_000).max(3_600_000).default(60_000),
   wsMaxMessagesPerWindow: z.coerce.number().int().min(10).max(1_000).default(90),
   logLevel: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Cadena de conexión PostgreSQL del buzón. Sin ella, el buzón usa memoria (solo desarrollo). */
+  databaseUrl: z
+    .string()
+    .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL debe ser una URL postgres://')
+    .optional(),
+  mailboxItemTtlMs: z.coerce.number().int().min(3_600_000).max(30 * 86_400_000).default(MAILBOX.ITEM_TTL_MS),
+  mailboxMaxPending: z.coerce.number().int().min(10).max(1_000).default(MAILBOX.MAX_PENDING_PER_DEVICE),
+  mailboxPurgeIntervalMs: z.coerce.number().int().min(10_000).max(86_400_000).default(600_000),
+  /** Avisos push sin contenido vía Expo. Desactivados por defecto en instalaciones propias. */
+  pushEnabled: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  expoAccessToken: z.string().min(1).optional(),
 });
 
 export type RelayConfig = z.infer<typeof RelayConfigSchema>;
@@ -59,6 +73,12 @@ export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConf
     rateLimitWindowMs: env['RELAY_RATE_LIMIT_WINDOW_MS'],
     wsMaxMessagesPerWindow: env['RELAY_WS_MAX_MESSAGES_PER_WINDOW'],
     logLevel: env['RELAY_LOG_LEVEL'],
+    databaseUrl: env['DATABASE_URL'] || undefined,
+    mailboxItemTtlMs: env['RELAY_MAILBOX_ITEM_TTL_MS'],
+    mailboxMaxPending: env['RELAY_MAILBOX_MAX_PENDING'],
+    mailboxPurgeIntervalMs: env['RELAY_MAILBOX_PURGE_INTERVAL_MS'],
+    pushEnabled: env['RELAY_PUSH_ENABLED'],
+    expoAccessToken: env['EXPO_ACCESS_TOKEN'] || undefined,
   });
 }
 

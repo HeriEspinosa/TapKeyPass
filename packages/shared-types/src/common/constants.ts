@@ -148,3 +148,41 @@ export const SECURITY_LIMITS = {
   /** Tiempo tras el cual se borra del portapapeles una contraseña o código copiado (30 s). */
   CLIPBOARD_CLEAR_MS: 30_000,
 } as const;
+
+/**
+ * Buzón cifrado del relay (Fase 4). El relay guarda sobres opacos que no puede leer;
+ * estos límites acotan su tamaño, su vida útil y la ventana de las credenciales temporales.
+ */
+export const MAILBOX = {
+  /** Suite única de los sobres sellados y de las prekeys de largo plazo. */
+  ENVELOPE_SUITE: 'TKP-KEM1024-X25519',
+  /** Cada dispositivo publica una prekey KEM nueva al menos cada 30 días. */
+  PREKEY_TTL_MS: 30 * 86_400_000,
+  /** Un sobre sin recoger se borra a los 14 días. */
+  ITEM_TTL_MS: 14 * 86_400_000,
+  /** Tamaño máximo del texto cifrado de un sobre (256 KiB). */
+  MAX_ENVELOPE_CIPHERTEXT_BYTES: 262_144,
+  /** Sobres pendientes máximos por destinatario (cuota anti-abuso). */
+  MAX_PENDING_PER_DEVICE: 200,
+  /** Vida del reto de autenticación (un solo uso). */
+  CHALLENGE_TTL_MS: 60_000,
+  /** Vida del token opaco de acceso al buzón (se guarda como hash en el servidor). */
+  TOKEN_TTL_MS: 15 * 60_000,
+  /** Tamaño máximo del respaldo de recuperación (sobre de la bóveda + clave envuelta). */
+  MAX_RECOVERY_BYTES: 8 * 1_048_576,
+  /** Bytes del identificador de prekey (SHA-256 truncado). */
+  PREKEY_ID_BYTES: 16,
+  /** Bytes del identificador y de la clave de autorización del respaldo de recuperación. */
+  RECOVERY_ID_BYTES: 16,
+  RECOVERY_AUTH_KEY_BYTES: 32,
+  /** Bytes del token opaco de acceso. */
+  TOKEN_BYTES: 32,
+} as const;
+
+/** Formato del respaldo de recuperación guardado (opcionalmente) en el buzón. */
+export const RECOVERY_BACKUP_FORMAT = 'tapkeypass-recovery-v1' as const;
+
+/** Listas de palabras BIP-39 admitidas para el código de recuperación de 24 palabras. */
+export const RECOVERY_WORDLISTS = ['es', 'en'] as const;
+export type RecoveryWordlist = (typeof RECOVERY_WORDLISTS)[number];
+

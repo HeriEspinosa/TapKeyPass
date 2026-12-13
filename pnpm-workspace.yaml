@@ -11,3 +11,11 @@ minimumReleaseAgeExclude:
 
 allowBuilds:
   esbuild: true
+  # Prisma 7 (buzón del relay): descarga el motor de migraciones oficial durante la instalación.
+  "@prisma/engines": true
+  prisma: true
+
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS, High): @prisma/config@7.10.1 fija effect@3.20.0.
+  # 3.22.6 es la última corrección dentro de la misma versión mayor (compatible hacia atrás).
+  effect: 3.22.6

@@ -24,6 +24,7 @@ import { useAppTheme } from '../src/common/hooks/use-app-theme.js';
 import { SafetyCodeSheet } from '../src/components/organisms/SafetyCodeSheet.js';
 import { BRAND_FONT_ASSETS } from '../src/infrastructure/brand-fonts.js';
 import { ensureMobileCryptoBootstrap } from '../src/infrastructure/crypto-bootstrap.js';
+import { listenForMailboxNotifications } from '../src/infrastructure/push-registration.adapter.js';
 
 ensureMobileCryptoBootstrap();
 
@@ -39,7 +40,12 @@ export default function RootLayout(): React.ReactElement {
   }, []);
   const lockVault = useMobileAppStore((state) => state.lockVault);
   const unlocked = useMobileAppStore((state) => state.unlocked);
+  const syncMailbox = useMobileAppStore((state) => state.syncMailbox);
   const backgroundSinceRef = useRef<number | null>(null);
+
+  // Un aviso push (sin contenido) solo significa «hay algo en el buzón»: se recoge al instante
+  // si la bóveda está abierta; si no, se recogerá en el próximo desbloqueo.
+  useEffect(() => listenForMailboxNotifications(() => void syncMailbox()), [syncMailbox]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
@@ -50,6 +56,8 @@ export default function RootLayout(): React.ReactElement {
         backgroundSinceRef.current = null;
         if (elapsed >= SECURITY_LIMITS.VAULT_AUTO_LOCK_MS) {
           lockVault();
+        } else {
+          void syncMailbox();
         }
       }
     });
@@ -57,7 +65,7 @@ export default function RootLayout(): React.ReactElement {
     return () => {
       subscription.remove();
     };
-  }, [lockVault, unlocked]);
+  }, [lockVault, syncMailbox, unlocked]);
 
   // Mientras cargan las tipografías se mantiene la pantalla de inicio. Si fallan, la app
   // continúa con la fuente del sistema: la tipografía nunca bloquea el acceso a la bóveda.
@@ -85,6 +93,10 @@ export default function RootLayout(): React.ReactElement {
           options={{ title: t('detail.title') }}
         />
         <Stack.Screen name="item/[id]" options={{ title: t('items.detailTitle') }} />
+        <Stack.Screen
+          name="recovery/restore"
+          options={{ title: t('restore.title'), presentation: 'modal' }}
+        />
         <Stack.Screen
           name="workspace/new"
           options={{ title: t('workspaces.newTitle'), presentation: 'modal' }}

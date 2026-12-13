@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/.expo/**',
       '**/.turbo/**',
       '**/coverage/**',
+      'apps/relay-server/src/generated/**',
       'playwright-report/**',
       'test-results/**',
       'apps/mobile/babel.config.cjs',

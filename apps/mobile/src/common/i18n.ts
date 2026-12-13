@@ -234,6 +234,53 @@ const resources = {
           running: 'Comprobando… {{done}} de {{total}}',
         },
       },
+      recovery: {
+        title: 'Kit de recuperación',
+        intro:
+          'Si pierdes o cambias de teléfono, un código de 24 palabras te permite recuperar toda tu bóveda. TapKeyPass nunca guarda esas palabras: solo tú las tendrás, escritas en papel.',
+        language: 'Idioma de las palabras',
+        languages: { es: 'Español', en: 'Inglés' },
+        generate: 'Crear código de 24 palabras',
+        writeDown:
+          'Escribe estas 24 palabras en papel, en orden, y guárdalas en un lugar seguro. Quien las tenga puede abrir tu bóveda. No les hagas foto ni las copies en otra app.',
+        wordsA11y: 'Código de recuperación de 24 palabras',
+        wroteThem: 'Ya las anoté',
+        verifyIntro: 'Para comprobar que las anotaste bien, escribe estas tres palabras:',
+        wordNumber: 'Palabra {{number}}',
+        uploadExplainer:
+          'Al activar, se guarda en el relay una copia cifrada de tu bóveda. El relay no puede abrirla: solo tu código de 24 palabras puede hacerlo.',
+        activate: 'Activar recuperación',
+        showAgain: 'Ver las palabras otra vez',
+        enabledStatus: 'Recuperación activa',
+        enabledHint: 'La copia cifrada se actualiza sola cada vez que cambias la bóveda.',
+        disable: 'Desactivar recuperación',
+        disableTitle: '¿Desactivar la recuperación?',
+        disableBody:
+          'Se borrará la copia cifrada del relay. Tu código de 24 palabras dejará de servir para restaurar la bóveda.',
+        disableConfirm: 'Desactivar',
+      },
+      restore: {
+        title: 'Recuperar bóveda',
+        entry: '¿Teléfono nuevo? Recupera tu bóveda',
+        intro:
+          'Escribe tus 24 palabras de recuperación separadas por espacios. No importan las mayúsculas ni los acentos.',
+        placeholder: 'palabra1 palabra2 palabra3 …',
+        inputLabel: 'Código de recuperación de 24 palabras',
+        counter_one: '{{count}} palabra de 24',
+        counter_other: '{{count}} palabras de 24',
+        cta: 'Recuperar mi bóveda',
+        privacy:
+          'Tus palabras no salen del teléfono: de ellas se calcula una llave que busca y abre la copia cifrada.',
+        overwriteTitle: '¿Reemplazar la bóveda de este teléfono?',
+        overwriteBody:
+          'Este teléfono ya tiene una bóveda. Si continúas, se reemplazará por la que vas a recuperar.',
+        overwriteConfirm: 'Reemplazar',
+        errorTitle: 'No se pudo recuperar',
+      },
+      push: {
+        title: 'Avisos del buzón',
+        hint: 'Avisos sin contenido: solo te dicen que hay algo nuevo. Nunca muestran cuentas ni contraseñas.',
+      },
       notices: {
         relay: {
           connecting: 'Conectando al servidor relay cifrado...',
@@ -282,6 +329,20 @@ const resources = {
           copied: 'Copiado. Se borrará del portapapeles en {{seconds}} s.',
           revealCancelled: 'La contraseña sigue oculta: no se completó la verificación.',
         },
+        mailbox: {
+          revokeNotDelivered:
+            'Desvinculaste {{device}}, pero no se pudo avisar al navegador. Desvincúlalo también desde la extensión.',
+        },
+        recovery: {
+          enabled: 'Recuperación activada. Guarda bien tus 24 palabras.',
+          disabled: 'Recuperación desactivada y copia cifrada borrada del relay.',
+          restored: 'Bóveda recuperada. Desbloquéala con la biometría de este teléfono.',
+        },
+        push: {
+          enabled: 'Avisos del buzón activados.',
+          disabled: 'Avisos del buzón desactivados.',
+          unavailable: 'No se pudieron activar los avisos: revisa el permiso de notificaciones.',
+        },
         workspace: {
           created: 'Espacio «{{workspace}}» creado con su propia clave de cifrado.',
           deleted: 'Espacio eliminado.',
@@ -320,6 +381,13 @@ const resources = {
           VAULT_MIGRATION_FAILED: 'No se pudo actualizar la bóveda al nuevo formato. Tus datos siguen intactos; inténtalo de nuevo.',
           WORKSPACE_NOT_EMPTY: 'El espacio todavía tiene elementos. Muévelos o elimínalos antes de borrarlo.',
           BREACH_CHECK_FAILED: 'No se pudo consultar el servicio de filtraciones. Revisa tu conexión.',
+          MAILBOX_UNAVAILABLE: 'No se pudo contactar el buzón del relay. Revisa la conexión y la dirección del relay.',
+          MAILBOX_AUTH_FAILED: 'El relay no reconoció este dispositivo. Vuelve a intentarlo.',
+          MAILBOX_QUOTA_EXCEEDED: 'El buzón del destinatario está lleno. Inténtalo más tarde.',
+          ENVELOPE_INVALID: 'Se descartó un aviso cifrado que no era válido.',
+          RECOVERY_PHRASE_INVALID: 'El código no es válido: revisa que sean 24 palabras de la lista y en orden.',
+          RECOVERY_NOT_FOUND: 'No hay ninguna copia para ese código en este relay.',
+          RECOVERY_OVERWRITE_REQUIRED: 'Este teléfono ya tiene una bóveda: confirma que quieres reemplazarla.',
         },
       },
     },
@@ -545,6 +613,51 @@ const resources = {
           running: 'Checking… {{done}} of {{total}}',
         },
       },
+      recovery: {
+        title: 'Recovery kit',
+        intro:
+          'If you lose or replace your phone, a 24-word code lets you recover your whole vault. TapKeyPass never stores those words: only you will have them, written on paper.',
+        language: 'Word language',
+        languages: { es: 'Spanish', en: 'English' },
+        generate: 'Create 24-word code',
+        writeDown:
+          'Write these 24 words on paper, in order, and keep them somewhere safe. Anyone who has them can open your vault. Do not photograph them or copy them into another app.',
+        wordsA11y: '24-word recovery code',
+        wroteThem: 'I wrote them down',
+        verifyIntro: 'To check you wrote them correctly, type these three words:',
+        wordNumber: 'Word {{number}}',
+        uploadExplainer:
+          'When you turn it on, an encrypted copy of your vault is stored on the relay. The relay cannot open it: only your 24-word code can.',
+        activate: 'Turn on recovery',
+        showAgain: 'Show the words again',
+        enabledStatus: 'Recovery is on',
+        enabledHint: 'The encrypted copy updates itself every time you change the vault.',
+        disable: 'Turn off recovery',
+        disableTitle: 'Turn off recovery?',
+        disableBody:
+          'The encrypted copy will be deleted from the relay. Your 24-word code will no longer restore the vault.',
+        disableConfirm: 'Turn off',
+      },
+      restore: {
+        title: 'Recover vault',
+        entry: 'New phone? Recover your vault',
+        intro: 'Type your 24 recovery words separated by spaces. Capital letters and accents do not matter.',
+        placeholder: 'word1 word2 word3 …',
+        inputLabel: '24-word recovery code',
+        counter_one: '{{count}} word of 24',
+        counter_other: '{{count}} words of 24',
+        cta: 'Recover my vault',
+        privacy:
+          'Your words never leave the phone: they are turned into a key that finds and opens the encrypted copy.',
+        overwriteTitle: 'Replace the vault on this phone?',
+        overwriteBody: 'This phone already has a vault. If you continue, it will be replaced by the one you are recovering.',
+        overwriteConfirm: 'Replace',
+        errorTitle: 'Could not recover',
+      },
+      push: {
+        title: 'Mailbox notices',
+        hint: 'Content-free notices: they only tell you something new arrived. They never show accounts or passwords.',
+      },
       notices: {
         relay: {
           connecting: 'Connecting to the encrypted relay server...',
@@ -593,6 +706,20 @@ const resources = {
           copied: 'Copied. It will be cleared from the clipboard in {{seconds}} s.',
           revealCancelled: 'The password stays hidden: verification was not completed.',
         },
+        mailbox: {
+          revokeNotDelivered:
+            'You unlinked {{device}}, but the browser could not be notified. Unlink it from the extension too.',
+        },
+        recovery: {
+          enabled: 'Recovery turned on. Keep your 24 words safe.',
+          disabled: 'Recovery turned off and the encrypted copy deleted from the relay.',
+          restored: 'Vault recovered. Unlock it with this phone’s biometrics.',
+        },
+        push: {
+          enabled: 'Mailbox notices turned on.',
+          disabled: 'Mailbox notices turned off.',
+          unavailable: 'Notices could not be turned on: check the notification permission.',
+        },
         workspace: {
           created: 'Space “{{workspace}}” created with its own encryption key.',
           deleted: 'Space deleted.',
@@ -630,6 +757,13 @@ const resources = {
           VAULT_MIGRATION_FAILED: 'The vault could not be upgraded to the new format. Your data is intact; please try again.',
           WORKSPACE_NOT_EMPTY: 'The space still has items. Move or delete them before removing it.',
           BREACH_CHECK_FAILED: 'Could not reach the breach service. Check your connection.',
+          MAILBOX_UNAVAILABLE: 'Could not reach the relay mailbox. Check your connection and the relay address.',
+          MAILBOX_AUTH_FAILED: 'The relay did not recognize this device. Please try again.',
+          MAILBOX_QUOTA_EXCEEDED: 'The recipient mailbox is full. Try again later.',
+          ENVELOPE_INVALID: 'An invalid encrypted notice was discarded.',
+          RECOVERY_PHRASE_INVALID: 'The code is not valid: check that it is 24 words from the list, in order.',
+          RECOVERY_NOT_FOUND: 'There is no copy for that code on this relay.',
+          RECOVERY_OVERWRITE_REQUIRED: 'This phone already has a vault: confirm that you want to replace it.',
         },
       },
     },

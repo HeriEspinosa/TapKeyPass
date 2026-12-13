@@ -16,3 +16,6 @@ web-build/
 Thumbs.db
 *.log
 *.tkpv
+
+# Cliente Prisma generado (se regenera con `pnpm --filter @tapkeypass/relay-server prisma:generate`)
+apps/relay-server/src/generated/

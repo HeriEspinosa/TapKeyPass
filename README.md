@@ -22,6 +22,8 @@
 
 **Bóveda v2 (Fase 3):** los secretos se organizan en **espacios** (por ejemplo «Personal» y uno por cliente), cada uno con su propia clave de cifrado. Además de cuentas web con TOTP, la bóveda guarda **notas seguras** y **secretos de API**. La pestaña **Salud** puntúa la bóveda de 0 a 100 en el propio teléfono y, si el usuario lo pide, comprueba filtraciones enviando solo 5 caracteres del hash de cada contraseña.
 
+**Buzón cifrado y recuperación (Fase 4a):** el relay suma un **buzón** en PostgreSQL que guarda sobres sellados que no puede leer, con caducidad de 14 días. Así, una revocación hecha con el navegador cerrado llega igual. Con un **código de 24 palabras** el usuario puede recuperar su bóveda en un teléfono nuevo; la copia en el relay está cifrada y el relay no puede abrirla. Los avisos push son opcionales y no llevan contenido.
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -34,6 +36,7 @@ Tap_key_pass/
 │   └── design-tokens/     # Tokens DTCG de la marca: tokens.css (extensión/web), tema TS (móvil) y auditoría de contraste WCAG AA
 ├── apps/
 │   ├── relay-server/      # Servidor Relay WebSocket Zero-Knowledge (Fastify 5 + Helmet + Rate Limit + Pino redaction)
+│   │   └── prisma/        # Esquema y migraciones del buzón cifrado (PostgreSQL 17, Prisma 7)
 │   ├── extension/         # Extensión Chrome/Edge/Brave Manifest V3 (Vite 8 + React 19 + Tailwind 4 + SW resiliente + Content Script)
 │   └── mobile/            # App Móvil React Native Expo SDK 58 (Expo Router, FlashList, Biometría, SecureStore, QR Camera, .tkpv)
 ├── design-app/            # Referencia de diseño: BRAND.md y logos SVG fuente (design-app/logo/)
@@ -81,6 +84,15 @@ pnpm dev:relay
 
 Comprueba salud en `http://127.0.0.1:8787/health`.
 
+Sin `DATABASE_URL`, el buzón funciona **en memoria** (se pierde al reiniciar) y `/health` responde `mailbox: "memory"`. Para un buzón persistente en local:
+
+```powershell
+# Define POSTGRES_PASSWORD y DATABASE_URL en tu .env (ver .env.example)
+docker compose up -d postgres
+pnpm --filter @tapkeypass/relay-server prisma:migrate:deploy
+pnpm dev:relay   # /health → mailbox: "persistent"
+```
+
 ### Paso 4: Cargar la extensión Manifest V3 en Chrome / Edge / Brave
 
 1. Abre `chrome://extensions/`.
@@ -106,6 +118,7 @@ pnpm dev:mobile
 pnpm typecheck       # Verificación TypeScript estricta (cero `any`)
 pnpm lint            # ESLint 10 + typescript-eslint + react-hooks
 pnpm test            # Suite completa Vitest (cripto PQ, TOTP RFC 6238, relay E2E, DOM/Shadow DOM, móvil y nav.js)
+# Con TEST_DATABASE_URL definido, la suite del buzón se repite contra PostgreSQL real
 pnpm test:e2e        # E2E real en Chromium cargando la extensión MV3 compilada + Relay + Sandbox + Presentación
 pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login
 pnpm build           # Compilación total de paquetes, servidor y extensión MV3
@@ -116,6 +129,7 @@ pnpm brand:assets    # Regenera los iconos PNG de la extensión y la app desde d
 ### Despliegue en producción con Docker + Caddy TLS 1.3 (`wss://`)
 
 ```powershell
+# Levanta PostgreSQL, aplica las migraciones (servicio relay-migrate) y arranca el relay
 # Desarrollo en contenedor local (puerto 8787)
 docker compose up --build relay-server
 
@@ -162,6 +176,11 @@ npx eas build --profile production --platform all
 - [x] **Filtraciones con anonimato k (opcional):** solo sale un prefijo SHA-1 de 5 caracteres, con relleno de respuesta; el resultado se guarda cifrado.
 - [x] **Custodia Hardware en Móvil (OWASP MASVS):** Clave maestra de 256 bits únicamente en Keychain/Keystore (`expo-secure-store`), bóveda en disco siempre cifrada y bloqueo biométrico (`expo-local-authentication`).
 - [x] **Principio de Privilegio Mínimo en MV3:** Permisos acotados (`activeTab`, `storage`, `scripting`), sin `<all_urls>`, sin `eval()` ni scripts remotos, claves efímeras únicamente en `chrome.storage.session` (RAM) y limpieza explícita de memoria tras inyectar.
+- [x] **Buzón cifrado de conocimiento cero:** el relay guarda sobres sellados opacos (ML-KEM-1024 + X25519 → HKDF → XChaCha20-Poly1305, firmados con ML-DSA-87 + Ed25519) con caducidad de 14 días, cuota por destinatario y acuse por elemento. Verifica la firma del remitente antes de aceptar, pero no puede abrirlos.
+- [x] **Claves KEM de buzón firmadas y rotadas:** cada dispositivo publica una clave de buzón firmada con su identidad, válida 30 días y renovada 7 días antes de caducar; la anterior se conserva para leer lo pendiente.
+- [x] **Autenticación sin contraseñas:** reto de un solo uso (60 s) firmado con la identidad híbrida → token opaco de 15 min guardado como hash SHA-256. El relay responde igual a dispositivos desconocidos (sin oráculo de existencia).
+- [x] **Kit de recuperación de 24 palabras (BIP-39, es/en):** Argon2id sobre el código envuelve la Clave Raíz; el relay solo guarda `SHA-256(authKey)` y responde el mismo 404 ante código erróneo o inexistente.
+- [x] **Push sin contenido (opcional):** el aviso solo dice que hay algo nuevo; desactivado por defecto en el relay (`RELAY_PUSH_ENABLED=false`).
 - [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.
 
 ---

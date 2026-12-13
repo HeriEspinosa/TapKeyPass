@@ -28,7 +28,14 @@ export type TapKeyPassErrorCode =
   | 'VAULT_INTEGRITY_FAILED'
   | 'VAULT_MIGRATION_FAILED'
   | 'WORKSPACE_NOT_EMPTY'
-  | 'BREACH_CHECK_FAILED';
+  | 'BREACH_CHECK_FAILED'
+  | 'MAILBOX_UNAVAILABLE'
+  | 'MAILBOX_AUTH_FAILED'
+  | 'MAILBOX_QUOTA_EXCEEDED'
+  | 'ENVELOPE_INVALID'
+  | 'RECOVERY_PHRASE_INVALID'
+  | 'RECOVERY_NOT_FOUND'
+  | 'RECOVERY_OVERWRITE_REQUIRED';
 
 export class TapKeyPassError extends Error {
   public readonly code: TapKeyPassErrorCode;
@@ -55,7 +62,8 @@ export class CryptoError extends TapKeyPassError {
       | 'PQ_KEY_PIN_MISMATCH'
       | 'KEY_CONFIRMATION_FAILED'
       | 'IDENTITY_SIGNATURE_INVALID'
-      | 'VAULT_INTEGRITY_FAILED',
+      | 'VAULT_INTEGRITY_FAILED'
+      | 'ENVELOPE_INVALID',
     message: string,
     details?: Record<string, string | number | boolean>,
   ) {

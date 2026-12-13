@@ -26,10 +26,13 @@ import {
   generateExtensionHybridKeyPair,
   randomUuid,
   type ExtensionHybridKeyPair,
+  type InboxResult,
+  type KnownPeer,
 } from '@tapkeypass/shared-crypto';
 import {
   KEM_SUITE_DESCRIPTORS,
   TapKeyPassError,
+  relayHttpOrigin,
   type DecryptedChannelMessage,
   type DeviceIdentityAnnounce,
   type DeviceRevoked,
@@ -60,6 +63,19 @@ export interface PairingControllerDeps {
   readonly onDecryptedMessage: (message: DecryptedChannelMessage) => Promise<void>;
   /** Se invoca al reiniciar la sesión para que otros controladores borren secretos pendientes. */
   readonly onSessionReset: () => void;
+  /** Buzón cifrado del relay (Fase 4): revocaciones aunque el otro lado esté desconectado. */
+  readonly mailbox?: ExtensionMailboxPort;
+}
+
+/** Subconjunto del cliente del buzón que usa este controlador (`MailboxDeviceClient`). */
+export interface ExtensionMailboxPort {
+  ensureRegistered: (origin: string) => Promise<void>;
+  sendRevocation: (origin: string, peer: KnownPeer) => Promise<void>;
+  processInbox: (origin: string, knownPeers: readonly KnownPeer[]) => Promise<InboxResult>;
+}
+
+function phonePeer(record: TrustedDeviceRecord): KnownPeer {
+  return { deviceId: record.deviceId, identity: record.identity };
 }
 
 /** Vínculo en curso: el teléfono anunció su identidad y falta la confirmación del usuario. */
@@ -105,6 +121,12 @@ export class PairingController {
         repository.update({ relayUrl: storedRelayUrl });
       }
       this.trustedPhone = await trust.load();
+      // Antes de reconectar, mira si el teléfono revocó el vínculo mientras el navegador estaba cerrado.
+      if (this.trustedPhone && (await this.phoneRevokedThroughMailbox(this.trustedPhone))) {
+        await this.forgetTrustedPhone();
+        await this.closeSession(createEvent('trust.revoked'));
+        return;
+      }
 
       const snapshot = await repository.loadSessionSnapshot();
       if (snapshot.publicState) {
@@ -158,6 +180,10 @@ export class PairingController {
     if (this.trustedPhone && this.sessionEngine) {
       const signer = await this.deps.identity.loadSigner();
       this.sendEncrypted({ kind: 'device_revoked', deviceId: signer.deviceId, revokedAt: Date.now() });
+    }
+    if (this.trustedPhone) {
+      // Aviso sellado en el buzón del teléfono por si no está conectado ahora mismo.
+      await this.sendMailboxRevocation(this.trustedPhone);
     }
     await this.forgetTrustedPhone();
     return this.closeSession(createEvent('session.closed'));
@@ -508,6 +534,8 @@ export class PairingController {
     };
     await this.deps.trust.save(record);
     this.trustedPhone = record;
+    // Publica la prekey de la extensión para que el teléfono pueda dejarle avisos sellados.
+    void this.deps.mailbox?.ensureRegistered(relayHttpOrigin(record.relayUrl)).catch(() => undefined);
     await this.migrateToTrustedChannel(record);
   }
 
@@ -533,6 +561,28 @@ export class PairingController {
     }
     await this.forgetTrustedPhone();
     await this.closeSession(createEvent('trust.revoked'));
+  }
+
+  /** Recoge el buzón y devuelve `true` si el teléfono de confianza revocó el vínculo. */
+  private async phoneRevokedThroughMailbox(phone: TrustedDeviceRecord): Promise<boolean> {
+    if (!this.deps.mailbox) {
+      return false;
+    }
+    try {
+      const result = await this.deps.mailbox.processInbox(relayHttpOrigin(phone.relayUrl), [phonePeer(phone)]);
+      return result.revokedBy.includes(phone.deviceId);
+    } catch {
+      // Relay inalcanzable: se reintentará en el próximo arranque del Service Worker.
+      return false;
+    }
+  }
+
+  private async sendMailboxRevocation(phone: TrustedDeviceRecord): Promise<void> {
+    try {
+      await this.deps.mailbox?.sendRevocation(relayHttpOrigin(phone.relayUrl), phonePeer(phone));
+    } catch {
+      // Sin relay no hay aviso diferido; el teléfono verá el vínculo roto al intentar reconectar.
+    }
   }
 
   private async forgetTrustedPhone(): Promise<void> {

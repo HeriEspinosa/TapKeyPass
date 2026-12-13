@@ -37,7 +37,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#0E1F1B',
       },
-      permissions: ['CAMERA', 'USE_BIOMETRIC', 'USE_FINGERPRINT'],
+      permissions: ['CAMERA', 'USE_BIOMETRIC', 'USE_FINGERPRINT', 'POST_NOTIFICATIONS'],
     },
     plugins: [
       'expo-router',
@@ -49,6 +49,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             'Permite a TapKeyPass escanear el código QR de la extensión del navegador.',
         },
       ],
+      // Avisos push SIN contenido del buzón cifrado (Fase 4); el usuario los activa en Sincronía.
+      ['expo-notifications', { color: '#1F6B4A' }],
       [
         'expo-local-authentication',
         {

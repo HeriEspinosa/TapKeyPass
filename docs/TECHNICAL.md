@@ -81,7 +81,7 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 
 **Límites conocidos.**
 - El teléfono mantiene un canal activo a la vez (el último navegador usado, o el que el usuario elija en «Conectar ahora»).
-- Si el navegador revoca estando el teléfono desconectado, el teléfono no se entera hasta que el usuario lo revoca también. El buzón cifrado de la Fase 4 resolverá ambos casos.
+- Si el navegador revoca estando el teléfono desconectado, el teléfono no se entera hasta que el usuario lo revoca también. **Actualización Fase 4a:** la revocación ahora viaja también por el buzón cifrado (ADR-010), así que llega aunque el otro dispositivo esté apagado. El canal único activo sigue igual.
 
 ### 1.6. Política de Autenticación Local y Privacidad en Pantalla (ADR-007)
 
@@ -116,6 +116,64 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 - **Filtraciones (opcional, lo inicia el usuario):** se calcula `SHA-1(contraseña)` en el teléfono; solo sale el prefijo de 5 caracteres hexadecimales hacia `https://api.pwnedpasswords.com/range/{prefijo}` con `Add-Padding: true`. El sufijo se compara en local. SHA-1 aquí no protege nada: es el identificador que exige ese protocolo; la privacidad la da el diseño por rango. El resultado (`breach.count`, `breach.checkedAt`) se guarda **dentro de la bóveda cifrada** y se descarta al cambiar la contraseña.
 - **Errores:** si el servicio falla, se guarda lo revisado y se avisa (`BREACH_CHECK_FAILED`). La URL es una constante (sin SSRF).
 
+### 1.9. Buzón Cifrado en el Relay (ADR-010)
+
+**Contexto.** El canal WebSocket exige que los dos dispositivos estén conectados a la vez. Revocaciones, y más adelante la replicación entre teléfonos y el compartir espacios, necesitan entrega diferida sin que el relay pueda leer nada.
+
+**Decisión.**
+1. **Persistencia:** PostgreSQL 17 con Prisma 7.10.1 (`prisma-client`, ESM, adaptador `@prisma/adapter-pg` sobre `pg`). El dominio (`MailboxService`) solo conoce puertos; hay un adaptador Prisma y otro en memoria, y la **misma batería de pruebas** corre contra los dos.
+2. **Modelos:** `Account` (anónima), `Device` (identidad pública, clave KEM firmada, `pushToken`, `revokedAt`), `AuthChallenge`, `AccessToken` (solo hash), `MailboxItem` (`envelopeId` único, destinatario, remitente, tipo, sobre, `expiresAt`) y `RecoveryBackup`.
+3. **Migraciones solo aditivas:** la inicial se generó con `prisma migrate diff --from-empty` y no contiene `DROP`. En Docker, el servicio `relay-migrate` (etapa `migrator`) ejecuta `prisma migrate deploy` antes de arrancar el relay.
+4. **Reglas de depósito:** el remitente del sobre debe ser el dueño del token; marca de tiempo dentro de ±5 min; firma híbrida del remitente válida; destinatario activo; máximo 200 pendientes por destinatario (429). Un `envelopeId` repetido no duplica nada (idempotente).
+5. **Recogida y acuse:** cada dispositivo solo ve y confirma **sus** elementos (sin IDOR). Los elementos caducan a los 14 días y una tarea periódica los purga.
+6. **Sin base de datos:** si falta `DATABASE_URL` el relay usa memoria, lo registra como advertencia y `/health` lo dice (`mailbox: "memory"`).
+
+**Rutas (`/v1`).** `POST /devices` · `POST /auth/challenge` · `POST /auth/token` · `PUT /devices/me/prekey` · `PUT /devices/me/push-token` · `DELETE /devices/me` · `GET /devices/:id/prekey` · `POST /mailbox` · `GET /mailbox` · `POST /mailbox/ack` · `PUT /recovery` · `POST /recovery/fetch` · `POST /recovery/delete`. CORS solo para orígenes permitidos (`chrome-extension://…`).
+
+### 1.10. Sobre Sellado y Claves KEM de Buzón Firmadas (ADR-011)
+
+- **Clave de buzón:** de una semilla de 32 bytes salen, con HKDF, un par ML-KEM-1024 y uno X25519. `prekeyId = SHA-256(mlKemPub ‖ x25519Pub)[0..16]`. Se firma con la identidad híbrida (dominio `kem-prekey`), vale 30 días y se renueva 7 días antes de caducar, conservando la semilla anterior para abrir lo pendiente. Las semillas viven en Keychain/Keystore (móvil) o selladas con AES-GCM no extraíble (extensión).
+- **Sellado:** encapsulación híbrida hacia la clave del destinatario → `HKDF(salt = SHA-256(cabecera), info = tapkeypass:sealed-envelope:v1)` → XChaCha20-Poly1305 con la cabecera como AAD. El remitente firma (dominio `sealed-envelope`) `cabecera | nonce | SHA-256(texto cifrado)`.
+- **Apertura:** primero se verifica la firma con la identidad **de confianza** del remitente, después se decapsula. Se rechazan destinatario equivocado, sobres viejos y cargas que no cumplan su esquema Zod (`ENVELOPE_INVALID`).
+- **Separación de dominios de firma:** `kem-prekey`, `mailbox-register`, `mailbox-auth` y `sealed-envelope` se suman a los de la Fase 2; una firma de un contexto no sirve en otro.
+- **Revocación por buzón:** carga `trust_revocation`. Un dispositivo solo puede revocar **su propio** vínculo (`revokedDeviceId` = remitente); los sobres de remitentes desconocidos se descartan y se confirman para no acumularse.
+
+### 1.11. Autenticación por Reto sin Contraseñas (ADR-012)
+
+1. **Registro:** el dispositivo envía su identidad pública y su clave de buzón, firmados (dominio `mailbox-register`, prueba de posesión, frescura ±5 min).
+2. **Reto:** `POST /auth/challenge` devuelve un reto aleatorio de un solo uso (60 s). También se devuelve para dispositivos desconocidos: el relay no revela quién existe.
+3. **Token:** el reto firmado (dominio `mailbox-auth`) se canjea por un token opaco de 32 bytes que dura 15 min. En la base solo se guarda `SHA-256(token)`; el consumo del reto ocurre dentro de una transacción.
+4. **Revocar en el relay:** `DELETE /devices/me` marca el dispositivo como revocado; desde ahí no recibe ni deposita nada.
+
+### 1.12. Kit de Recuperación de 24 Palabras (ADR-013)
+
+- **Código:** BIP-39 de 24 palabras (`@scure/bip39@2.5.0`, mismo autor auditado que `@noble`), listas en español e inglés, 256 bits de entropía del CSPRNG. Al escribirlo no importan mayúsculas ni acentos; se detecta el idioma.
+- **Derivación:** `HKDF(entropía)` produce `recoveryId` (16 B, localizador) y `authKey` (32 B, autorización). Por separado, `Argon2id(código canónico, salt aleatorio)` produce la clave que envuelve la Clave Raíz (XChaCha20-Poly1305; el idioma, los parámetros y el salt van en el AAD).
+- **Contenido de la copia:** Clave Raíz envuelta + bóveda v2 sellada tal cual está en disco (las Claves de Espacio ya van envueltas con la Raíz).
+- **Relay:** guarda la copia y `SHA-256(authKey)`; compara en tiempo constante. Código erróneo y copia inexistente responden **el mismo 404**. Tamaño máximo 8 MiB.
+- **Restaurar:** se abre la bóveda completa (MAC del manifiesto incluido) **antes** de instalar nada; si el teléfono ya tiene bóveda, se pide confirmación explícita (`RECOVERY_OVERWRITE_REQUIRED`).
+- **Actualización automática:** con la recuperación activa, la copia se vuelve a subir 5 s después de cada cambio de la bóveda.
+
+### 1.13. Avisos Push sin Contenido (ADR-014)
+
+- `expo-notifications@58.1.11` en el móvil; el relay llama a Expo Push en una URL fija con 5 s de límite y sin reintentos (no hay SSRF ni bloqueo del depósito).
+- El aviso dice solo «Nuevo aviso cifrado». Al tocarlo, la app recoge el buzón cifrado.
+- Desactivado por defecto en el relay (`RELAY_PUSH_ENABLED=false`) y opcional para el usuario (interruptor «Avisos del buzón»). Requiere un `projectId` de EAS para obtener el token.
+
+### 1.14. Decisiones de Cadena de Suministro (Fase 4a)
+
+- **`allowBuilds` para `@prisma/engines` y `prisma`** en `pnpm-workspace.yaml`: pnpm bloquea scripts de instalación por defecto y Prisma necesita el suyo para descargar el motor de esquema. Se permiten solo esos dos.
+- **Override `effect: 3.22.6`:** `@prisma/config@7.10.1` fija `effect@3.20.0`, afectado por un ReDoS de severidad alta (GHSA-7589-6fvf-x4pw). El override deja la auditoría sin High/Critical; se retirará cuando Prisma actualice.
+- **`passThroughEnv: ["TEST_DATABASE_URL"]`** en la tarea `test` de Turborepo: sin él, la variable se filtra y la batería contra PostgreSQL se omite en silencio.
+- **Cliente Prisma generado** en `apps/relay-server/src/generated/` (ignorado por git y ESLint); se regenera en `dev`, `build`, `typecheck` y `test`.
+
+**Límites conocidos (Fase 4a).**
+- La app móvil no se ha probado todavía en un dispositivo físico; el push necesita un `projectId` de EAS.
+- La copia de recuperación se guarda en el relay configurado en `EXPO_PUBLIC_RELAY_URL`.
+- Registrar primero el `deviceId` de otro dispositivo solo provoca denegación de servicio: el relay exige firma de la identidad, así que no permite suplantarlo.
+- La sustitución completa de la bóveda local por una copia antigua íntegra sigue sin detectarse en local.
+- Varios teléfonos con la misma bóveda y compartir espacios llegan en la Fase 4b.
+
 ## 2. Modelos de Datos Canónicos (Zod)
 
 | Entidad | Ubicación | Propósito |
@@ -127,6 +185,10 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 | `VaultDocumentV2Schema` | `packages/shared-types/src/core/vault-v2.ts` | `version: 2`, `vaultId`, `revision`, `workspaces` (1–64) e `items` (hasta 10 000), con identificadores únicos y sin elementos huérfanos. |
 | `SealedVaultV2Schema` | `packages/shared-crypto/src/protocol/vault-v2-cipher.ts` | Sobre en disco: claves de espacio envueltas, metadatos y elementos cifrados por separado, y `manifestMacB64`. |
 | `EncryptedVaultBackupSchema` | `packages/shared-types/src/core/credential.ts` | Archivo `.tkpv` (v1 o v2) cifrado con Argon2id + AEAD. |
+| `SignedKemPrekeySchema` | `packages/shared-types/src/protocol/mailbox.ts` | Clave de buzón publicada: suite, `prekeyId`, claves públicas ML-KEM-1024 y X25519, `issuedAt`, `expiresAt` y firma híbrida. |
+| `SealedEnvelopeSchema` | `packages/shared-types/src/protocol/mailbox.ts` | Sobre sellado: `envelopeId`, remitente, destinatario, tipo, `prekeyId`, encapsulaciones, nonce, texto cifrado (≤ 256 KiB), `sentAt` y firma. |
+| `TrustRevocationPayloadSchema` | `packages/shared-types/src/protocol/mailbox.ts` | Carga cifrada de una revocación (`revokedDeviceId`, `revokedAt`). |
+| `RecoveryBackupSchema` | `packages/shared-types/src/protocol/mailbox.ts` | Copia de recuperación: formato, idioma, parámetros Argon2id, salt, Clave Raíz envuelta y bóveda v2 sellada. |
 | `PairingQrPayloadSchema` | `packages/shared-types/src/protocol/pairing.ts` | Contrato estricto del código QR efímero con TTL máximo de 120 s. |
 | `EncryptedFrameSchema` | `packages/shared-types/src/protocol/messages.ts` | Envoltorio cifrado opaco que atraviesa el relay. |
 | `DecryptedChannelMessageSchema` | `packages/shared-types/src/protocol/messages.ts` | Unión discriminada de comandos internos (`ready_for_credential`, `credential_inject`, `injection_ack`, `ping`, etc.; la bóveda nunca viaja por este canal, ver ADR-004). |
@@ -137,16 +199,16 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 
 | Amenaza / Categoría | Mitigación Implementada en TapKeyPass |
 | :--- | :--- |
-| **A01 Broken Access Control** | Salas del relay limitadas a máximo 2 roles (`extension` y `mobile`). Un tercer cliente recibe `ROLE_ALREADY_OCCUPIED`. |
+| **A01 Broken Access Control** | Salas del relay limitadas a máximo 2 roles (`extension` y `mobile`). Un tercer cliente recibe `ROLE_ALREADY_OCCUPIED`. En el buzón, cada dispositivo solo lee y confirma sus propios elementos, y solo puede depositar como sí mismo. |
 | **A02 Cryptographic Failures** | Sin algoritmos débiles ni cifrados caseros. Librerías `@noble/*` auditadas, PQ híbrido `ML-KEM-1024 + X25519` con agilidad y anti-downgrade, `XChaCha20-Poly1305`, `Argon2id`, comparación en tiempo constante y `zeroize()`. |
 | **A03 Injection / XSS** | Validación Zod en cada entrada; esquemas `javascript:`/`data:`/`chrome:` bloqueados en `extractHostname`; Content Script jamás usa `innerHTML` con datos de usuario ni `eval()`. |
 | **A04 Insecure Design** | Modelo de amenazas STRIDE aplicado: anti-replay (`±30 s` + caché `msgId`), pinning anti-MITM en QR y anti-phishing de doble capa (`eTLD+1`). |
 | **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`). |
 | **A06 Vulnerable Components** | Versiones exactas fijadas en todos los `package.json`, lockfile verificado con políticas de cadena de suministro `pnpm` y auditoría `pnpm audit --audit-level=high`. |
-| **A07 Identification & Auth Failures** | Desbloqueo, envío, revelado y copia protegidos por biometría o PIN del sistema; un teléfono sin bloqueo de pantalla se rechaza (`DEVICE_NOT_SECURED`). Autenticación mutua de dispositivos con firmas híbridas ML-DSA-87 + Ed25519 y código de seguridad confirmado por el usuario. |
+| **A07 Identification & Auth Failures** | Desbloqueo, envío, revelado y copia protegidos por biometría o PIN del sistema; un teléfono sin bloqueo de pantalla se rechaza (`DEVICE_NOT_SECURED`). Autenticación mutua de dispositivos con firmas híbridas ML-DSA-87 + Ed25519 y código de seguridad confirmado por el usuario. Buzón: reto de un solo uso firmado, token opaco de 15 min guardado como hash y respuesta idéntica para dispositivos desconocidos. |
 | **A08 Software & Data Integrity** | Etiqueta Poly1305/GCM sobre ciphertext + AAD + validación estricta de esquemas Zod antes y después del descifrado. En la bóveda v2, MAC del manifiesto (HMAC-SHA256) contra borrado o mezcla de piezas y migración verificada con reversión. |
-| **A09 Logging & Monitoring Failures** | Logging estructurado Pino con redacción explícita de `authorization`, `cookie`, `ciphertextB64`, `password` y `username`. |
-| **A10 SSRF** | El relay no realiza peticiones HTTP salientes; favicons opcionales restringidos a `https://` y catálogo principal 100% SVG offline. La única petición saliente del móvil (consulta de filtraciones, opcional) va a una URL constante y solo lleva 5 caracteres de un hash. |
+| **A09 Logging & Monitoring Failures** | Logging estructurado Pino con redacción explícita de `authorization`, `cookie`, `ciphertextB64`, `password`, `username`, `authKeyB64`, `envelope`, `backup` y `token`. |
+| **A10 SSRF** | El relay no realiza peticiones HTTP salientes; favicons opcionales restringidos a `https://` y catálogo principal 100% SVG offline. La única petición saliente del móvil (consulta de filtraciones, opcional) va a una URL constante y solo lleva 5 caracteres de un hash. El relay solo llama a Expo Push, en una URL constante, si `RELAY_PUSH_ENABLED=true`. |
 | **OWASP MASVS (Móvil)** | Clave maestra y semilla de identidad únicamente en Keychain/Keystore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), lista de confianza sellada, cero uso de `AsyncStorage`, CSPRNG nativo con `expo-crypto`, borrado de RAM al bloquear, bloqueo de capturas (MASVS-PLATFORM) y portapapeles con borrado automático (MASVS-STORAGE). |
 
 ---

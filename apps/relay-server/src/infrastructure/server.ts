@@ -8,6 +8,9 @@
  * - Validación de `Origin` contra lista blanca configurable.
  * - Validación estricta con Zod de cada trama entrante y límite duro de bytes.
  * - Redacción automática de campos sensibles en logs Pino (nunca imprime payloads ni cabeceras auth).
+ *
+ * Fase 4: monta además el buzón cifrado (`/v1/...`) con PostgreSQL (Prisma) si hay `DATABASE_URL`,
+ * o en memoria para desarrollo, y una limpieza periódica de sobres, retos y tokens caducados.
  */
 
 import fastifyHelmet from '@fastify/helmet';
@@ -19,15 +22,29 @@ import {
   type RelayServerMessage,
 } from '@tapkeypass/shared-types';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { randomUUID } from 'node:crypto';
+import { randomBytes as nodeRandomBytes, randomUUID } from 'node:crypto';
 import type { RawData, WebSocket } from 'ws';
 import { isOriginAllowed, type RelayConfig } from '../common/config.js';
+import { MailboxService } from '../core/mailbox/mailbox-service.js';
+import type { MailboxRepositories, PushNotifierPort } from '../core/mailbox/ports.js';
 import { RelaySessionHub, type PeerSocketPort } from '../core/session-hub.js';
+import { registerMailboxRoutes } from './mailbox/mailbox-routes.js';
+import { createMemoryMailboxRepositories } from './mailbox/memory-repositories.js';
+import { createPrismaClient, createPrismaMailboxRepositories } from './mailbox/prisma-repositories.js';
+import { DisabledPushNotifier, ExpoPushNotifier } from './mailbox/push-notifiers.js';
 
 export interface RelayServerHandle {
   readonly app: FastifyInstance;
   readonly hub: RelaySessionHub;
+  readonly mailbox: MailboxService;
   readonly closeGracefully: () => Promise<void>;
+}
+
+/** Sustituciones para pruebas (repositorios y avisos push simulados). */
+export interface RelayServerOverrides {
+  readonly mailboxRepositories?: MailboxRepositories;
+  readonly push?: PushNotifierPort;
+  readonly now?: () => number;
 }
 
 function rawDataToString(data: RawData): string {
@@ -63,7 +80,10 @@ function createPeerSocketAdapter(socket: WebSocket): PeerSocketPort {
 /**
  * Construye e inicializa el servidor Fastify listo para escuchar conexiones HTTPS/WSS o locales.
  */
-export async function createRelayServer(config: RelayConfig): Promise<RelayServerHandle> {
+export async function createRelayServer(
+  config: RelayConfig,
+  overrides: RelayServerOverrides = {},
+): Promise<RelayServerHandle> {
   const app = Fastify({
     logger: {
       level: config.logLevel,
@@ -76,6 +96,10 @@ export async function createRelayServer(config: RelayConfig): Promise<RelayServe
           '*.mlKemCiphertextB64',
           '*.password',
           '*.username',
+          '*.authKeyB64',
+          '*.envelope',
+          '*.backup',
+          '*.token',
         ],
         censor: '[REDACTED]',
       },
@@ -121,6 +145,45 @@ export async function createRelayServer(config: RelayConfig): Promise<RelayServe
   }, 30_000);
   sweeperInterval.unref();
 
+  // ─────────────────────────── Buzón cifrado (Fase 4) ───────────────────────────
+  const prisma = !overrides.mailboxRepositories && config.databaseUrl ? createPrismaClient(config.databaseUrl) : null;
+  const repositories =
+    overrides.mailboxRepositories ?? (prisma ? createPrismaMailboxRepositories(prisma) : createMemoryMailboxRepositories());
+  if (!overrides.mailboxRepositories && !prisma) {
+    app.log.warn('Buzón en MEMORIA: define DATABASE_URL para persistirlo en PostgreSQL.');
+  }
+  const mailbox = new MailboxService({
+    repositories,
+    runtime: {
+      now: overrides.now ?? (() => Date.now()),
+      randomBytes: (length) => new Uint8Array(nodeRandomBytes(length)),
+      randomUuid: () => randomUUID(),
+    },
+    push:
+      overrides.push ?? (config.pushEnabled ? new ExpoPushNotifier(config.expoAccessToken) : new DisabledPushNotifier()),
+    options: { itemTtlMs: config.mailboxItemTtlMs, maxPendingPerDevice: config.mailboxMaxPending },
+    onBackgroundError: (error) => {
+      app.log.warn({ err: error instanceof Error ? error.message : 'error' }, 'Aviso push no entregado');
+    },
+  });
+  await app.register(async (scope) => {
+    await registerMailboxRoutes(scope, { service: mailbox, allowedOrigins: config.allowedOrigins });
+  });
+
+  const purgeInterval = setInterval(() => {
+    mailbox
+      .purgeExpired()
+      .then((purged) => {
+        if (purged.items + purged.challenges + purged.tokens > 0) {
+          app.log.info(purged, 'Buzón: elementos caducados eliminados');
+        }
+      })
+      .catch((error: unknown) => {
+        app.log.warn({ err: error instanceof Error ? error.message : 'error' }, 'Fallo al purgar el buzón');
+      });
+  }, config.mailboxPurgeIntervalMs);
+  purgeInterval.unref();
+
   app.get('/health', async () => {
     return {
       status: 'ok',
@@ -128,6 +191,7 @@ export async function createRelayServer(config: RelayConfig): Promise<RelayServe
       author: 'Ing. Heri Espinosa',
       protocolVersion: PROTOCOL_VERSION,
       zeroKnowledge: true,
+      mailbox: prisma || overrides.mailboxRepositories ? 'persistent' : 'memory',
       metrics: hub.getMetrics(),
       timestamp: new Date().toISOString(),
     };
@@ -197,8 +261,10 @@ export async function createRelayServer(config: RelayConfig): Promise<RelayServe
 
   const closeGracefully = async (): Promise<void> => {
     clearInterval(sweeperInterval);
+    clearInterval(purgeInterval);
     await app.close();
+    await prisma?.$disconnect();
   };
 
-  return { app, hub, closeGracefully };
+  return { app, hub, mailbox, closeGracefully };
 }

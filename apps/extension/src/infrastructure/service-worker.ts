@@ -11,6 +11,8 @@
  * - `ExtensionIdentityStore` (sw/identity-store.ts): identidad ML-DSA-87 + Ed25519 de la extensión,
  *   con la semilla cifrada por una CryptoKey AES-GCM no extraíble guardada en IndexedDB.
  * - `ChromeTrustRepository` (sw/trust-repository.ts): teléfono de confianza (solo datos públicos).
+ * - `MailboxDeviceClient` (shared-crypto) + `SealedPrekeySeedStore` (sw/prekey-seed-store.ts):
+ *   buzón cifrado del relay para enviar y recibir revocaciones aunque el otro lado no esté conectado.
  * - `InjectionController` (sw/injection-controller.ts): detección de campos, anti-phishing e inyección.
  * - `ChromeTabGateway` (sw/tab-gateway.ts): adaptador de `chrome.tabs` / `chrome.scripting`.
  *
@@ -20,6 +22,7 @@
  * volátil un máximo de 60 segundos y se borra al resolverse.
  */
 
+import { FetchMailboxApi, MailboxDeviceClient } from '@tapkeypass/shared-crypto';
 import {
   PopupToSwMessageSchema,
   type ExtensionPublicState,
@@ -33,6 +36,7 @@ import {
 } from './sw/identity-store.js';
 import { InjectionController } from './sw/injection-controller.js';
 import { PairingController } from './sw/pairing-controller.js';
+import { SealedPrekeySeedStore } from './sw/prekey-seed-store.js';
 import { RelayConnection } from './sw/relay-connection.js';
 import { ExtensionStateRepository } from './sw/state-repository.js';
 import { ChromeTabGateway } from './sw/tab-gateway.js';
@@ -47,8 +51,9 @@ interface SwCommandResponse {
 const repository = new ExtensionStateRepository();
 const tabs = new ChromeTabGateway();
 const trust = new ChromeTrustRepository();
+const wrappingKey = new IndexedDbWrappingKeyStore();
 const identity = new ExtensionIdentityStore({
-  wrappingKey: new IndexedDbWrappingKeyStore(),
+  wrappingKey,
   records: new ChromeIdentityRecordStore(),
   // Si la identidad anterior quedó ilegible, el vínculo firmado con ella ya no sirve.
   onIdentityReset: () => trust.clear(),
@@ -78,6 +83,12 @@ const pairing: PairingController = new PairingController({
   deviceLabel: describeBrowser(navigator.userAgent),
   onDecryptedMessage: (message): Promise<void> => injection.handleMobileMessage(message),
   onSessionReset: () => injection.clearPendingOverride(),
+  mailbox: new MailboxDeviceClient({
+    api: new FetchMailboxApi(),
+    seeds: new SealedPrekeySeedStore(wrappingKey),
+    signer: () => identity.loadSigner(),
+    platform: 'browser_extension',
+  }),
 });
 
 /**
