@@ -8,10 +8,13 @@
  * 2) Bloquear secuestro de sesión (un tercer participante no puede reemplazar a uno activo).
  * 3) Reenviar ofertas/respuestas PQ y tramas `encrypted_frame` con latencia sub-milisegundo.
  * 4) Aplicar límite de tasa por conexión y expiración automática por TTL.
+ * 5) Fase 7a: si la política lo exige, rechazar ofertas cuya suite KEM no sea la requerida (la
+ *    suite viaja en claro en la oferta; el resto del canal sigue siendo opaco para el relay).
  */
 
 import type {
   HandshakePqOffer,
+  KemSuiteId,
   PeerRole,
   RelayClientMessage,
   RelayServerMessage,
@@ -56,6 +59,8 @@ export interface RelaySessionHubOptions {
   readonly pairingTtlMs: number;
   readonly wsMaxMessagesPerWindow: number;
   readonly rateLimitWindowMs: number;
+  /** Suite KEM obligatoria (`RELAY_POLICY_REQUIRE_KEM1024`); `null`: se admite cualquiera. */
+  readonly requiredKemSuite?: KemSuiteId | null;
 }
 
 export class RelaySessionHub {
@@ -305,6 +310,16 @@ export class RelaySessionHub {
         type: 'relay_error',
         code: 'UNAUTHORIZED_PEER',
         message: 'Solo la extensión vinculada a la sesión puede emitir la oferta post-cuántica.',
+      });
+      return;
+    }
+
+    const requiredSuite = this.options.requiredKemSuite ?? null;
+    if (requiredSuite !== null && offer.suite !== requiredSuite) {
+      socket.sendMessage({
+        type: 'relay_error',
+        code: 'POLICY_DENIED',
+        message: 'La política del relay exige la suite ' + requiredSuite + '.',
       });
       return;
     }

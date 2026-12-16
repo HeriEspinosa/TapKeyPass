@@ -6,6 +6,9 @@
  * - Cada respuesta se valida con Zod antes de devolverla (el relay no es de confianza).
  * - Los errores del relay se traducen a `TapKeyPassError` con su código; los de red, a
  *   `MAILBOX_UNAVAILABLE`. Nunca se registran tokens ni cuerpos.
+ *
+ * Fase 7a: lectura del documento público de políticas (`GET /v1/policy`) y los códigos
+ * `DEVICE_PENDING_APPROVAL`, `POLICY_DENIED` y `PLAN_FEATURE_UNAVAILABLE`.
  */
 
 import {
@@ -14,6 +17,8 @@ import {
   PendingItemsResponseSchema,
   PrekeyLookupResponseSchema,
   RecoveryBackupSchema,
+  RelayPolicyDocumentSchema,
+  type RelayPolicyDocument,
   TapKeyPassError,
   type TapKeyPassErrorCode,
 } from '@tapkeypass/shared-types';
@@ -37,6 +42,9 @@ const KNOWN_ERROR_CODES: readonly TapKeyPassErrorCode[] = [
   'DEVICE_NOT_TRUSTED',
   'RECOVERY_NOT_FOUND',
   'MAILBOX_QUOTA_EXCEEDED',
+  'DEVICE_PENDING_APPROVAL',
+  'POLICY_DENIED',
+  'PLAN_FEATURE_UNAVAILABLE',
 ];
 
 const ErrorBodySchema = z.object({ error: z.string() });
@@ -55,7 +63,16 @@ function parseJson(text: string): unknown {
   }
 }
 
-export class FetchMailboxApi implements MailboxApi {
+/**
+ * Lectura de las políticas que publica el relay. Es un puerto aparte de `MailboxApi` porque no
+ * forma parte del protocolo del buzón: solo lo consultan las apps para mostrarlo y para
+ * endurecer (nunca relajar) sus propios límites locales.
+ */
+export interface RelayPolicyApi {
+  policy: (origin: string) => Promise<RelayPolicyDocument>;
+}
+
+export class FetchMailboxApi implements MailboxApi, RelayPolicyApi {
   private readonly fetchFn: MailboxFetch;
   private readonly timeoutMs: number;
 
@@ -66,6 +83,11 @@ export class FetchMailboxApi implements MailboxApi {
 
   public async register(origin: string, request: Parameters<MailboxApi['register']>[1]): Promise<void> {
     await this.call(origin, 'POST', '/v1/devices', AnyOkSchema, { body: request });
+  }
+
+  /** Documento público de políticas del relay, validado con Zod (sin autenticación). */
+  public policy(origin: string): Promise<RelayPolicyDocument> {
+    return this.call(origin, 'GET', '/v1/policy', RelayPolicyDocumentSchema);
   }
 
   public challenge(origin: string, deviceId: string) {

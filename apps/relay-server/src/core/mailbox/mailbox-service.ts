@@ -16,6 +16,14 @@
  * - El relay verifica firmas de identidad (registro, reto, prekey y sobre), pero nunca descifra.
  * - Un reto pedido para un dispositivo inexistente se responde igual (sin oráculo de existencia).
  * - Un respaldo inexistente y una clave de autorización incorrecta dan el mismo error.
+ *
+ * Fase 7a (políticas y planes):
+ * - Con `deviceApproval`, un dispositivo nuevo queda `pending`: no obtiene token, no recibe
+ *   sobres y nadie puede consultar su prekey hasta que un administrador lo apruebe.
+ * - Con `maxDevices`, el alta se rechaza (`POLICY_DENIED`) al llegar al máximo.
+ * - Los sobres y la subida del respaldo exigen la función de plan correspondiente
+ *   (`PLAN_FEATURE_UNAVAILABLE`). Revocar, salir de un espacio, autenticarse, darse de baja y
+ *   descargar o borrar el respaldo propio nunca dependen del plan.
  */
 
 import {
@@ -33,19 +41,25 @@ import {
 } from '@tapkeypass/shared-crypto';
 import {
   MAILBOX,
+  MAILBOX_KIND_FEATURE,
+  RECOVERY_UPLOAD_FEATURE,
   SECURITY_LIMITS,
   TapKeyPassError,
+  planIncludes,
   type AuthenticateRequest,
   type AuthenticateResponse,
   type ChallengeResponse,
+  type DeviceApproval,
   type DeviceRegistrationRequest,
   type PendingItem,
   type PrekeyLookupResponse,
   type RecoveryBackup,
   type RecoveryLocator,
   type SealedEnvelope,
+  type PlanFeatureId,
   type SignedKemPrekey,
 } from '@tapkeypass/shared-types';
+import type { PlanResolverPort } from '../policy/plan-resolver.js';
 import type {
   DeviceRecord,
   MailboxRepositories,
@@ -59,12 +73,17 @@ const FRESHNESS_WINDOW_MS = 5 * 60_000;
 export interface MailboxServiceOptions {
   readonly itemTtlMs: number;
   readonly maxPendingPerDevice: number;
+  /** Los dispositivos nuevos quedan pendientes hasta que un administrador los apruebe. */
+  readonly deviceApproval: boolean;
+  /** Máximo de dispositivos activos en el relay (`null`: sin límite). */
+  readonly maxDevices: number | null;
 }
 
 export interface MailboxServiceDeps {
   readonly repositories: MailboxRepositories;
   readonly runtime: MailboxRuntimePort;
   readonly push: PushNotifierPort;
+  readonly plans: PlanResolverPort;
   readonly options: MailboxServiceOptions;
   /** Registro de errores no críticos (p. ej. un aviso push que falló). */
   readonly onBackgroundError?: (error: unknown) => void;
@@ -86,6 +105,16 @@ function authFailed(message: string): TapKeyPassError {
   return new TapKeyPassError('MAILBOX_AUTH_FAILED', message);
 }
 
+/**
+ * Baja de un dispositivo: deja de recibir sobres, se borran los pendientes y sus tokens dejan de
+ * valer. La comparten la baja voluntaria y la de la administración.
+ */
+export async function revokeDeviceData(repositories: MailboxRepositories, deviceId: string, nowMs: number): Promise<void> {
+  await repositories.devices.markRevoked(deviceId, nowMs);
+  await repositories.mailbox.deleteAllFor(deviceId);
+  await repositories.tokens.revokeAllForDevice(deviceId);
+}
+
 export class MailboxService {
   private readonly deps: MailboxServiceDeps;
 
@@ -103,7 +132,8 @@ export class MailboxService {
 
   // ───────────────────────────── Dispositivos ─────────────────────────────
 
-  public async registerDevice(request: DeviceRegistrationRequest): Promise<void> {
+  /** Alta (o re-alta) del dispositivo; devuelve si queda aprobado o pendiente de aprobación. */
+  public async registerDevice(request: DeviceRegistrationRequest): Promise<DeviceApproval> {
     const nowMs = this.now();
     if (Math.abs(nowMs - request.requestedAt) > FRESHNESS_WINDOW_MS) {
       throw new TapKeyPassError('VALIDATION_ERROR', 'La solicitud de registro está fuera de plazo.');
@@ -126,9 +156,14 @@ export class MailboxService {
       }
       await this.repos.devices.updatePrekey(request.deviceId, request.prekey);
       await this.repos.devices.touch(request.deviceId, nowMs);
-      return;
+      return existing.approval;
     }
 
+    const { maxDevices, deviceApproval } = this.deps.options;
+    if (maxDevices !== null && (await this.repos.devices.countActive()) >= maxDevices) {
+      throw new TapKeyPassError('POLICY_DENIED', 'El relay alcanzó el máximo de dispositivos.', { reason: 'device_limit' });
+    }
+    const approval: DeviceApproval = deviceApproval ? 'pending' : 'approved';
     await this.repos.devices.create({
       deviceId: request.deviceId,
       accountId: this.deps.runtime.randomUuid(),
@@ -139,7 +174,9 @@ export class MailboxService {
       createdAt: nowMs,
       lastSeenAt: nowMs,
       revokedAt: null,
+      approval,
     });
+    return approval;
   }
 
   public async issueChallenge(deviceId: string): Promise<ChallengeResponse> {
@@ -167,6 +204,10 @@ export class MailboxService {
     const payload = challengeSigningPayload(challenge.challengeId, challenge.nonceB64, challenge.deviceId);
     if (!verifyHybridSignature(device.identity, 'mailbox-auth', payload, request.signature)) {
       throw authFailed('La firma del reto no es válida.');
+    }
+    // Solo después de verificar la firma: quien recibe este aviso ya demostró ser el dispositivo.
+    if (device.approval !== 'approved') {
+      throw new TapKeyPassError('DEVICE_PENDING_APPROVAL', 'Un administrador debe aprobar este dispositivo.');
     }
 
     const token = encodeBase64Url(this.deps.runtime.randomBytes(MAILBOX.TOKEN_BYTES));
@@ -196,7 +237,7 @@ export class MailboxService {
 
   public async lookupPrekey(deviceId: string): Promise<PrekeyLookupResponse> {
     const device = await this.repos.devices.findById(deviceId);
-    if (!device || device.revokedAt !== null || device.prekey.expiresAt <= this.now()) {
+    if (!device || device.revokedAt !== null || device.approval !== 'approved' || device.prekey.expiresAt <= this.now()) {
       throw new TapKeyPassError('DEVICE_NOT_TRUSTED', 'El dispositivo no tiene una prekey vigente.');
     }
     return { deviceId: device.deviceId, identity: device.identity, prekey: device.prekey };
@@ -210,9 +251,7 @@ export class MailboxService {
   /** Baja voluntaria: el dispositivo deja de recibir sobres y sus tokens dejan de valer. */
   public async revokeSelf(deviceId: string): Promise<void> {
     await this.requireActiveDevice(deviceId);
-    await this.repos.devices.markRevoked(deviceId, this.now());
-    await this.repos.mailbox.deleteAllFor(deviceId);
-    await this.repos.tokens.revokeAllForDevice(deviceId);
+    await revokeDeviceData(this.repos, deviceId, this.now());
   }
 
   // ─────────────────────────────── Buzón ───────────────────────────────
@@ -229,8 +268,9 @@ export class MailboxService {
     if (!verifyEnvelopeSignature(envelope, sender.identity)) {
       throw new TapKeyPassError('ENVELOPE_INVALID', 'La firma del sobre no corresponde al remitente.');
     }
+    await this.requirePlanFeature(senderDeviceId, MAILBOX_KIND_FEATURE[envelope.kind]);
     const recipient = await this.repos.devices.findById(envelope.recipientDeviceId);
-    if (!recipient || recipient.revokedAt !== null) {
+    if (!recipient || recipient.revokedAt !== null || recipient.approval !== 'approved') {
       throw new TapKeyPassError('DEVICE_NOT_TRUSTED', 'El destinatario no existe o fue dado de baja.');
     }
     if ((await this.repos.mailbox.countPending(recipient.deviceId, nowMs)) >= this.deps.options.maxPendingPerDevice) {
@@ -279,6 +319,7 @@ export class MailboxService {
   // ─────────────────────────── Recuperación ───────────────────────────
 
   public async putRecovery(locator: RecoveryLocator, backup: RecoveryBackup): Promise<void> {
+    await this.requirePlanFeature(null, RECOVERY_UPLOAD_FEATURE);
     const authKeyHash = sha256Hex(decodeBase64Url(locator.authKeyB64));
     const existing = await this.repos.recovery.find(locator.recoveryId);
     if (existing && !this.sameHash(existing.authKeyHash, authKeyHash)) {
@@ -310,6 +351,20 @@ export class MailboxService {
       throw new TapKeyPassError('RECOVERY_NOT_FOUND', 'No existe un respaldo para ese código.');
     }
     return stored;
+  }
+
+  /** Lanza `PLAN_FEATURE_UNAVAILABLE` si el plan no incluye la función (`null`: siempre permitido). */
+  private async requirePlanFeature(deviceId: string | null, feature: PlanFeatureId | null): Promise<void> {
+    if (feature === null) {
+      return;
+    }
+    const plan = await this.deps.plans.planFor(deviceId);
+    if (!planIncludes(plan, feature)) {
+      throw new TapKeyPassError('PLAN_FEATURE_UNAVAILABLE', 'El plan de este relay no incluye esa función.', {
+        feature,
+        plan,
+      });
+    }
   }
 
   private sameHash(a: string, b: string): boolean {

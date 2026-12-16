@@ -669,7 +669,7 @@
       },
       "selfHost": {
         "question": "Can I run the relay on my own server?",
-        "answer": "Yes. The relay is deployed with Docker Compose and PostgreSQL. Organization policies for self-hosted setups are on the roadmap."
+        "answer": "Yes. The relay is deployed with Docker Compose and PostgreSQL, and it accepts organization policies: approval of new devices, allowed networks, time windows, a device limit, mandatory ML-KEM-1024 encryption and a shorter auto-lock. They are set with RELAY_POLICY_* variables documented in .env.example."
       },
       "clientWorkspaces": {
         "question": "How do I keep each client's credentials apart?",

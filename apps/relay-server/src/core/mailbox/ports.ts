@@ -8,6 +8,7 @@
  */
 
 import type {
+  DeviceApproval,
   DeviceIdentityPublic,
   DevicePlatform,
   MailboxItemKind,
@@ -26,6 +27,14 @@ export interface DeviceRecord {
   readonly createdAt: number;
   readonly lastSeenAt: number;
   readonly revokedAt: number | null;
+  /** Fase 7a: con la política de aprobación, un dispositivo nuevo queda `pending`. */
+  readonly approval: DeviceApproval;
+}
+
+export interface DeviceListFilter {
+  readonly approval?: DeviceApproval;
+  readonly includeRevoked: boolean;
+  readonly limit: number;
 }
 
 export interface DeviceRepository {
@@ -36,6 +45,11 @@ export interface DeviceRepository {
   updatePushToken: (deviceId: string, pushToken: string | null) => Promise<void>;
   touch: (deviceId: string, nowMs: number) => Promise<void>;
   markRevoked: (deviceId: string, nowMs: number) => Promise<void>;
+  /** Dispositivos no dados de baja (para `RELAY_POLICY_MAX_DEVICES`). */
+  countActive: () => Promise<number>;
+  /** Listado para la administración, del más reciente al más antiguo. */
+  list: (filter: DeviceListFilter) => Promise<DeviceRecord[]>;
+  setApproval: (deviceId: string, approval: DeviceApproval) => Promise<void>;
 }
 
 export interface ChallengeRecord {

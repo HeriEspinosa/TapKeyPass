@@ -18,6 +18,7 @@ import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { LinkedPhonesCard } from '../../src/components/organisms/LinkedPhonesCard.js';
 import { RecoveryKitCard } from '../../src/components/organisms/RecoveryKitCard.js';
+import { RelayPolicyCard } from '../../src/components/organisms/RelayPolicyCard.js';
 import { SharedSpacesCard } from '../../src/components/organisms/SharedSpacesCard.js';
 import { TrustedDevicesCard } from '../../src/components/organisms/TrustedDevicesCard.js';
 import { noticeFromError } from '../../src/core/notices.js';
@@ -113,6 +114,8 @@ export default function SyncAndBackupScreen(): React.ReactElement {
         <SharedSpacesCard />
 
         <RecoveryKitCard />
+
+        <RelayPolicyCard />
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('sync.backupTitle')}</Text>

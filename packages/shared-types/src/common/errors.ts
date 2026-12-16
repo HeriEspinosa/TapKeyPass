@@ -39,7 +39,10 @@ export type TapKeyPassErrorCode =
   | 'CONTACT_CARD_INVALID'
   | 'LINK_OVERWRITE_REQUIRED'
   | 'WORKSPACE_READ_ONLY'
-  | 'WORKSPACE_SHARE_DENIED';
+  | 'WORKSPACE_SHARE_DENIED'
+  | 'DEVICE_PENDING_APPROVAL'
+  | 'POLICY_DENIED'
+  | 'PLAN_FEATURE_UNAVAILABLE';
 
 export class TapKeyPassError extends Error {
   public readonly code: TapKeyPassErrorCode;

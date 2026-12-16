@@ -22,6 +22,9 @@
  *
  * Fase 5b: el teléfono es el autenticador de llaves de acceso (passkeys) de los sitios. Crear o
  * usar una llave exige biometría; la clave privada vive cifrada en la bóveda y solo viajan firmas.
+ *
+ * Fase 7a: lee la política pública del relay de la app (`GET /v1/policy`) para mostrarla y para
+ * acortar el bloqueo automático si la empresa lo exige. Nunca relaja un límite local.
  */
 
 import { FetchMailboxApi, MailboxDeviceClient, generateTotpToken } from '@tapkeypass/shared-crypto';
@@ -39,6 +42,7 @@ import {
   type LoginItem,
   type PasskeyRequest,
   type PasskeyResult,
+  type RelayPolicyDocument,
   type RecoveryWordlist,
   type SecureNoteItem,
   type TrustedDeviceRecord,
@@ -63,6 +67,7 @@ import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
 import { RecoveryService } from '../core/recovery-service.js';
+import { shouldFetchRelayPolicy } from '../core/relay-policy.js';
 import { evaluateVaultHealth, type VaultHealthReport } from '../core/vault-health.js';
 import { SyncStateRepository } from '../core/sync-state.js';
 import { VaultService } from '../core/vault-service.js';
@@ -268,6 +273,8 @@ interface MobileAppStore {
   passkeyRequest: PendingPasskeyRequest | null;
   trustedDevices: TrustedDeviceRecord[];
   connectedTrustedId: string | null;
+  /** Política pública del relay de la app; `null` si no se consultó o no hay relay en uso. */
+  relayPolicy: RelayPolicyDocument | null;
   unlockVault: () => Promise<void>;
   lockVault: () => void;
   setActiveWorkspace: (workspaceId: string | null) => void;
@@ -303,6 +310,8 @@ interface MobileAppStore {
   /** Recoge el buzón de cada relay de confianza y aplica las revocaciones recibidas. */
   syncMailbox: () => Promise<void>;
   refreshProtectionStatus: () => Promise<void>;
+  /** Lee la política del relay de la app, solo si el teléfono ya usa ese relay. */
+  refreshRelayPolicy: () => Promise<void>;
   generateRecoveryWords: (wordlist: RecoveryWordlist) => string[];
   enableRecovery: (words: readonly string[]) => Promise<void>;
   disableRecovery: () => Promise<void>;
@@ -515,6 +524,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   passkeyRequest: null,
   trustedDevices: [],
   connectedTrustedId: null,
+  relayPolicy: null,
   syncOverview: null,
 
   unlockVault: async () => {
@@ -532,7 +542,10 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       // Antes de reconectar, aplica las revocaciones que llegaron al buzón con el teléfono apagado.
       await get().syncMailbox();
       void get().publishVaultChanges();
-      void get().refreshProtectionStatus();
+      // La política se consulta después de saber si la recuperación en línea está activa.
+      void get()
+        .refreshProtectionStatus()
+        .finally(() => void get().refreshRelayPolicy());
       const latest = get().trustedDevices[0];
       if (latest && !getRelayClient().isPaired()) {
         await get().connectTrustedDevice(latest.deviceId);
@@ -1115,6 +1128,24 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       recoveryEnabled: await recoveryService.isOnlineBackupEnabled(),
       pushEnabled: (await secretStore.getSecret(PUSH_TOKEN_ALIAS)) !== null,
     });
+  },
+
+  refreshRelayPolicy: async () => {
+    const overview = await vaultSync.overview().catch(() => null);
+    const usage = {
+      trustedBrowsers: get().trustedDevices.length,
+      syncActive: overview?.active === true,
+      recoveryEnabled: get().recoveryEnabled,
+    };
+    if (!shouldFetchRelayPolicy(usage)) {
+      return;
+    }
+    try {
+      set({ relayPolicy: await mailboxApi.policy(defaultRelayOrigin()) });
+    } catch {
+      // Sin respuesta válida se conserva la última política conocida: un corte de red no debe
+      // devolver el bloqueo automático a un valor más laxo que el que la empresa pidió.
+    }
   },
 
   generateRecoveryWords: (wordlist) => recoveryService.generateWords(wordlist),

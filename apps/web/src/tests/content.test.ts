@@ -18,7 +18,7 @@ import {
   PLAN_FEATURE_MATRIX,
   PLAN_IDS,
   PLANS,
-} from '../core/plans';
+} from '@tapkeypass/shared-types';
 import { ROADMAP, ROADMAP_MILESTONE_IDS, ROADMAP_STATUSES } from '../core/roadmap';
 import { LEGAL_DOCUMENT_IDS, LEGAL_SECTIONS, SITE_PAGE_IDS, SITE_PAGES } from '../core/site-pages';
 

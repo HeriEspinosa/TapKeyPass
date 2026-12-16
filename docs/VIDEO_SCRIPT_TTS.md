@@ -254,3 +254,22 @@
 > El sitio no usa cookies, ni siquiera para recordar el idioma, y una prueba automática lo verifica en cada página.
 >
 > Puedes instalarlo como aplicación, y si te quedas sin red, te avisa con claridad en lugar de mostrar un error.
+
+---
+
+## Escena 14 — Planes y Políticas de tu Organización (12:00 – 13:00)
+
+**Acción en pantalla:** Mostrar el `.env` de un relay propio con `RELAY_POLICY_DEVICE_APPROVAL=true`, una franja `08:00-19:00` y `RELAY_POLICY_MAX_AUTO_LOCK_SECONDS=30`. Arrancar el relay. Registrar un teléfono nuevo y mostrar el aviso «Tu organización debe aprobar este dispositivo». En la terminal, listar los pendientes con `curl` y aprobar el teléfono. Volver al teléfono, abrir **Sincronía** y bajar hasta **Políticas de tu organización**. Por último, enviar la app a segundo plano 30 segundos y volver: la bóveda está bloqueada.
+
+**Guion para Qwen3-TTS:**
+> Cuando una empresa instala su propio relay, puede poner sus propias reglas.
+>
+> Por ejemplo: que cada teléfono nuevo espere la aprobación de un administrador, que solo se use desde la red de la oficina o en horario laboral, y que la bóveda se bloquee antes.
+>
+> Este teléfono acaba de llegar y todavía no puede usar el relay. El administrador lo aprueba con una sola llamada, y desde ese momento funciona.
+>
+> Las reglas nunca dejan a nadie sin control. Fuera de horario siempre se puede revocar un teléfono perdido o recuperar la bóveda.
+>
+> Y el teléfono solo acepta reglas que lo hagan más seguro. Si un servidor pidiera un bloqueo más largo, el teléfono lo ignoraría.
+>
+> En la pestaña Sincronía, cualquiera puede ver qué exige su organización. Sin letra pequeña.

@@ -10,6 +10,7 @@
  */
 
 import {
+  DeviceApprovalSchema,
   DeviceIdentityPublicSchema,
   DevicePlatformSchema,
   MailboxItemKindSchema,
@@ -66,6 +67,7 @@ interface DeviceRow {
   createdAt: Date;
   lastSeenAt: Date;
   revokedAt: Date | null;
+  approval: string;
 }
 
 function toDeviceRecord(row: DeviceRow): DeviceRecord {
@@ -79,6 +81,7 @@ function toDeviceRecord(row: DeviceRow): DeviceRecord {
     createdAt: ms(row.createdAt),
     lastSeenAt: ms(row.lastSeenAt),
     revokedAt: row.revokedAt ? ms(row.revokedAt) : null,
+    approval: parseColumn(DeviceApprovalSchema, row.approval, 'Device.approval'),
   };
 }
 
@@ -133,6 +136,7 @@ export function createPrismaMailboxRepositories(prisma: PrismaClient): MailboxRe
                 pushToken: record.pushToken,
                 createdAt: new Date(record.createdAt),
                 lastSeenAt: new Date(record.lastSeenAt),
+                approval: record.approval,
               },
             },
           },
@@ -152,6 +156,21 @@ export function createPrismaMailboxRepositories(prisma: PrismaClient): MailboxRe
           where: { id: deviceId },
           data: { revokedAt: new Date(nowMs), pushToken: null },
         });
+      },
+      countActive: async () => prisma.device.count({ where: { revokedAt: null } }),
+      list: async (filter) => {
+        const rows = await prisma.device.findMany({
+          where: {
+            ...(filter.includeRevoked ? {} : { revokedAt: null }),
+            ...(filter.approval ? { approval: filter.approval } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+          take: filter.limit,
+        });
+        return rows.map(toDeviceRecord);
+      },
+      setApproval: async (deviceId, approval) => {
+        await prisma.device.update({ where: { id: deviceId }, data: { approval } });
       },
     },
     challenges: {

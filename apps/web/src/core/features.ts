@@ -47,6 +47,6 @@ export const BUSINESS_POINT_STATUS: Readonly<Record<BusinessPointId, 'available'
   clientWorkspaces: 'available',
   roles: 'available',
   selfHosted: 'available',
-  policies: 'planned',
+  policies: 'available',
   audit: 'planned',
 };

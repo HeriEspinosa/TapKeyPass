@@ -1,20 +1,24 @@
 /**
- * Planes de TapKeyPass y su matriz de funciones, tal como se muestran en el sitio.
+ * Planes de TapKeyPass y sus derechos (Fase 7): fuente única para el sitio público, el relay y
+ * las apps.
  * Autor: Ing. Heri Espinosa
  *
- * Regla: una función solo se marca como incluida si ya existe en el código. Lo que aún no está
- * construido se marca con el estado del plan (`inDevelopment`). Los precios de los planes de
- * pago no están decididos, así que el sitio muestra «Precio por anunciar».
- *
- * Nota de arquitectura: en la Fase 7 los derechos de cada plan pasan a
- * `packages/shared-types/src/core/plans.ts` para que el relay los aplique como cuotas; en ese
- * momento este módulo debe leer de allí en lugar de declarar su propia matriz.
+ * Reglas:
+ * - Una función solo se marca como incluida si ya existe en el código. Los planes cuyas
+ *   funciones aún dependen de trabajo pendiente se marcan `inDevelopment`.
+ * - Los precios de los planes de pago no están decididos («Precio por anunciar»).
+ * - Los planes son acumulativos: cada plan incluye todo lo del anterior (lo comprueba una prueba).
+ * - Un plan NUNCA impide revocar dispositivos, autenticarse ni recuperar o borrar los datos
+ *   propios: solo limita funciones que consumen infraestructura (ver `relay-policy.ts`).
  */
 
-export const PLAN_IDS = ['free', 'plus', 'teams', 'enterprise'] as const;
-export type PlanId = (typeof PLAN_IDS)[number];
+import { z } from 'zod';
 
-/** `available`: todas sus funciones existen hoy. `inDevelopment`: parte llega en la Fase 7. */
+export const PLAN_IDS = ['free', 'plus', 'teams', 'enterprise'] as const;
+export const PlanIdSchema = z.enum(PLAN_IDS);
+export type PlanId = z.infer<typeof PlanIdSchema>;
+
+/** `available`: todas sus funciones existen hoy. `inDevelopment`: parte llega en la Fase 7b. */
 export type PlanStatus = 'available' | 'inDevelopment';
 export type PlanPrice = 'free' | 'toBeAnnounced';
 
@@ -47,7 +51,8 @@ export const PLAN_FEATURE_IDS = [
   'selfHostedRelay',
   'policies',
 ] as const;
-export type PlanFeatureId = (typeof PLAN_FEATURE_IDS)[number];
+export const PlanFeatureIdSchema = z.enum(PLAN_FEATURE_IDS);
+export type PlanFeatureId = z.infer<typeof PlanFeatureIdSchema>;
 
 /** `limited`: incluido con un límite que el texto de la celda explica. */
 export type FeatureAvailability = 'included' | 'limited' | 'excluded';
@@ -76,8 +81,8 @@ export const PLAN_FEATURE_MATRIX: Readonly<Record<PlanFeatureId, Row>> = {
 };
 
 /**
- * Funciones que tienen un texto de límite en i18n (`Pricing.limits.<id>`). La prueba
- * `plans.test.ts` comprueba que toda celda `limited` pertenece a una de ellas.
+ * Funciones con un texto de límite en el sitio (`Pricing.limits.<id>`). Una prueba comprueba
+ * que toda celda `limited` pertenece a una de ellas.
  */
 export const LIMITED_FEATURE_IDS = ['devices'] as const satisfies readonly PlanFeatureId[];
 export type LimitedFeatureId = (typeof LIMITED_FEATURE_IDS)[number];
@@ -89,4 +94,9 @@ export function isLimitedFeature(featureId: PlanFeatureId): featureId is Limited
 /** Funciones que un plan incluye (total o con límite), en el orden de la matriz. */
 export function featuresForPlan(planId: PlanId): readonly PlanFeatureId[] {
   return PLAN_FEATURE_IDS.filter((featureId) => PLAN_FEATURE_MATRIX[featureId][planId] !== 'excluded');
+}
+
+/** ¿El plan incluye la función (aunque sea con límite)? */
+export function planIncludes(planId: PlanId, featureId: PlanFeatureId): boolean {
+  return PLAN_FEATURE_MATRIX[featureId][planId] !== 'excluded';
 }

@@ -12,9 +12,11 @@
  * registra la pantalla de registro asistido (`credential/signup`).
  *
  * Fase 5b: hoja global de peticiones de llaves de acceso y detalle de cada llave (`passkey/[id]`).
+ *
+ * Fase 7a: el bloqueo automático usa el menor entre el límite de la app y el que fije la política
+ * del relay (`effectiveAutoLockMs`): una política solo puede acortarlo.
  */
 
-import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
 import { useFonts } from 'expo-font';
 import * as ScreenCapture from 'expo-screen-capture';
 import { Stack } from 'expo-router';
@@ -25,6 +27,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../src/common/app-store.js';
 import '../src/common/i18n.js';
+import { effectiveAutoLockMs } from '../src/core/relay-policy.js';
 import { useAppTheme } from '../src/common/hooks/use-app-theme.js';
 import { SafetyCodeSheet } from '../src/components/organisms/SafetyCodeSheet.js';
 import { PasskeySheet } from '../src/components/organisms/PasskeySheet.js';
@@ -48,6 +51,7 @@ export default function RootLayout(): React.ReactElement {
   const lockVault = useMobileAppStore((state) => state.lockVault);
   const unlocked = useMobileAppStore((state) => state.unlocked);
   const syncMailbox = useMobileAppStore((state) => state.syncMailbox);
+  const relayPolicy = useMobileAppStore((state) => state.relayPolicy);
   const backgroundSinceRef = useRef<number | null>(null);
 
   // Un aviso push (sin contenido) solo significa «hay algo en el buzón»: se recoge al instante
@@ -61,7 +65,7 @@ export default function RootLayout(): React.ReactElement {
       } else if (nextState === 'active' && backgroundSinceRef.current !== null && unlocked) {
         const elapsed = Date.now() - backgroundSinceRef.current;
         backgroundSinceRef.current = null;
-        if (elapsed >= SECURITY_LIMITS.VAULT_AUTO_LOCK_MS) {
+        if (elapsed >= effectiveAutoLockMs(relayPolicy)) {
           lockVault();
         } else {
           void syncMailbox();
@@ -72,7 +76,7 @@ export default function RootLayout(): React.ReactElement {
     return () => {
       subscription.remove();
     };
-  }, [lockVault, syncMailbox, unlocked]);
+  }, [lockVault, relayPolicy, syncMailbox, unlocked]);
 
   // Mientras cargan las tipografías se mantiene la pantalla de inicio. Si fallan, la app
   // continúa con la fuente del sistema: la tipografía nunca bloquea el acceso a la bóveda.

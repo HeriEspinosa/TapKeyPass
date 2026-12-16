@@ -37,7 +37,7 @@ export const ROADMAP: readonly RoadmapMilestone[] = [
   { id: 'smarterAutofill', status: 'shipped' },
   { id: 'passkeys', status: 'shipped' },
   { id: 'website', status: 'building' },
-  { id: 'teamsAndPlans', status: 'next' },
+  { id: 'teamsAndPlans', status: 'building' },
   { id: 'launchAndAudit', status: 'next' },
   { id: 'safari', status: 'exploring' },
   { id: 'mobileAutofill', status: 'exploring' },

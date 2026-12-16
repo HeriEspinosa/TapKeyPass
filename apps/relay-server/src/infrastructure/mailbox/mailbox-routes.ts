@@ -6,6 +6,8 @@
  * - Las rutas protegidas exigen `Authorization: Bearer <token>`; el token se resuelve en el núcleo.
  * - Los errores del dominio se traducen a códigos HTTP sin filtrar detalles internos.
  * - CORS solo para los orígenes de la lista blanca (la extensión usa `chrome-extension://...`).
+ * - Fase 7a: cada ruta pasa por la puerta de políticas con su tipo de operación (red permitida y
+ *   horario); `GET /v1/policy` publica las políticas sin datos de usuarios.
  */
 
 import {
@@ -26,6 +28,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { isOriginAllowed } from '../../common/config.js';
 import type { MailboxService } from '../../core/mailbox/mailbox-service.js';
+import type { PolicyGate, RelayOperation } from '../../core/policy/policy-gate.js';
 
 const STATUS_BY_CODE: Partial<Record<TapKeyPassErrorCode, number>> = {
   VALIDATION_ERROR: 400,
@@ -34,6 +37,9 @@ const STATUS_BY_CODE: Partial<Record<TapKeyPassErrorCode, number>> = {
   DEVICE_NOT_TRUSTED: 404,
   RECOVERY_NOT_FOUND: 404,
   MAILBOX_QUOTA_EXCEEDED: 429,
+  DEVICE_PENDING_APPROVAL: 403,
+  POLICY_DENIED: 403,
+  PLAN_FEATURE_UNAVAILABLE: 403,
 };
 
 const DeviceIdParamsSchema = z.object({ deviceId: z.string().uuid() });
@@ -52,10 +58,17 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
 export interface MailboxRoutesOptions {
   readonly service: MailboxService;
   readonly allowedOrigins: readonly string[];
+  readonly gate: PolicyGate;
+  readonly now: () => number;
 }
 
 export async function registerMailboxRoutes(app: FastifyInstance, options: MailboxRoutesOptions): Promise<void> {
-  const { service } = options;
+  const { service, gate } = options;
+
+  /** Aplica la política de red y horario a la operación; lanza `POLICY_DENIED` si no procede. */
+  const allow = (request: FastifyRequest, operation: RelayOperation): void => {
+    gate.assert(operation, request.ip, options.now());
+  };
 
   const authenticatedDevice = async (request: FastifyRequest): Promise<string> => {
     const header = request.headers.authorization;
@@ -108,36 +121,47 @@ export async function registerMailboxRoutes(app: FastifyInstance, options: Mailb
 
   // ─────────────────────────── Dispositivos y acceso ───────────────────────────
 
+  app.get('/v1/policy', async () => gate.document());
+
   app.post('/v1/devices', async (request, reply) => {
-    await service.registerDevice(parseBody(DeviceRegistrationRequestSchema, request.body));
-    return reply.code(201).send({ ok: true });
+    allow(request, 'register');
+    const approval = await service.registerDevice(parseBody(DeviceRegistrationRequestSchema, request.body));
+    return reply.code(201).send({ ok: true, approval });
   });
 
   app.post('/v1/auth/challenge', async (request) => {
+    allow(request, 'security');
     const body = parseBody(ChallengeRequestSchema, request.body);
     return service.issueChallenge(body.deviceId);
   });
 
-  app.post('/v1/auth/token', async (request) => service.authenticate(parseBody(AuthenticateRequestSchema, request.body)));
+  app.post('/v1/auth/token', async (request) => {
+    allow(request, 'security');
+    return service.authenticate(parseBody(AuthenticateRequestSchema, request.body));
+  });
 
   app.put('/v1/devices/me/prekey', async (request) => {
+    allow(request, 'sync');
     const deviceId = await authenticatedDevice(request);
     await service.updatePrekey(deviceId, parseBody(PrekeyUpdateRequestSchema, request.body).prekey);
     return { ok: true };
   });
 
   app.put('/v1/devices/me/push-token', async (request) => {
+    allow(request, 'sync');
     const deviceId = await authenticatedDevice(request);
     await service.setPushToken(deviceId, parseBody(PushTokenRequestSchema, request.body).token);
     return { ok: true };
   });
 
   app.delete('/v1/devices/me', async (request) => {
+    allow(request, 'security');
     await service.revokeSelf(await authenticatedDevice(request));
     return { ok: true };
   });
 
   app.get('/v1/devices/:deviceId/prekey', async (request) => {
+    allow(request, 'security');
     await authenticatedDevice(request);
     return service.lookupPrekey(parseBody(DeviceIdParamsSchema, request.params).deviceId);
   });
@@ -145,14 +169,21 @@ export async function registerMailboxRoutes(app: FastifyInstance, options: Mailb
   // ─────────────────────────────── Buzón ───────────────────────────────
 
   app.post('/v1/mailbox', async (request, reply) => {
+    const envelope = parseBody(DepositRequestSchema, request.body).envelope;
+    // Revocar un vínculo es una operación de seguridad: no depende del horario.
+    allow(request, envelope.kind === 'trust_revocation' ? 'security' : 'sync');
     const deviceId = await authenticatedDevice(request);
-    const result = await service.depositItem(deviceId, parseBody(DepositRequestSchema, request.body).envelope);
+    const result = await service.depositItem(deviceId, envelope);
     return reply.code(202).send(result);
   });
 
-  app.get('/v1/mailbox', async (request) => ({ items: await service.fetchPending(await authenticatedDevice(request)) }));
+  app.get('/v1/mailbox', async (request) => {
+    allow(request, 'sync');
+    return { items: await service.fetchPending(await authenticatedDevice(request)) };
+  });
 
   app.post('/v1/mailbox/ack', async (request) => {
+    allow(request, 'sync');
     const deviceId = await authenticatedDevice(request);
     return { removed: await service.acknowledge(deviceId, parseBody(AckRequestSchema, request.body).ids) };
   });
@@ -160,16 +191,19 @@ export async function registerMailboxRoutes(app: FastifyInstance, options: Mailb
   // ─────────────────────────── Recuperación ───────────────────────────
 
   app.put('/v1/recovery', { bodyLimit: MAILBOX.MAX_RECOVERY_BYTES + 4_096 }, async (request) => {
+    allow(request, 'recovery');
     const body = parseBody(RecoveryUploadRequestSchema, request.body);
     await service.putRecovery({ recoveryId: body.recoveryId, authKeyB64: body.authKeyB64 }, body.backup);
     return { ok: true };
   });
 
-  app.post('/v1/recovery/fetch', async (request) => ({
-    backup: await service.getRecovery(parseBody(RecoveryLocatorSchema, request.body)),
-  }));
+  app.post('/v1/recovery/fetch', async (request) => {
+    allow(request, 'recovery');
+    return { backup: await service.getRecovery(parseBody(RecoveryLocatorSchema, request.body)) };
+  });
 
   app.post('/v1/recovery/delete', async (request) => {
+    allow(request, 'recovery');
     await service.deleteRecovery(parseBody(RecoveryLocatorSchema, request.body));
     return { ok: true };
   });

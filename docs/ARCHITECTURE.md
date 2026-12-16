@@ -447,7 +447,7 @@ sequenceDiagram
 
 | Pieza | Ubicación | Qué hace |
 | :--- | :--- | :--- |
-| Contenido tipado | `apps/web/src/core/` | Ids de páginas, planes, preguntas, hitos, plataformas, residencia de datos y afirmaciones con evidencia. |
+| Contenido tipado | `apps/web/src/core/` | Ids de páginas, preguntas, hitos, plataformas, residencia de datos y afirmaciones con evidencia. Desde la Fase 7a, los planes se importan de `@tapkeypass/shared-types`. |
 | Textos | `apps/web/src/common/i18n/messages/{es,en}.json` | Todos los textos; el español define las claves y el inglés debe tener las mismas (lo comprueba una prueba). |
 | Enrutado por idioma | `src/common/i18n/routing.ts` + `src/proxy.ts` | `/es/...` y `/en/...`; la raíz elige por `Accept-Language`; sin cookie de idioma. |
 | Render estático | `src/app/[locale]/**` con `generateStaticParams` | 37 rutas generadas en el build; ninguna página necesita servidor. |
@@ -469,6 +469,65 @@ flowchart TD
 ```
 
 **Afirmaciones verificables.** Cada afirmación de la página de Seguridad declara en `claims.ts` las rutas del repositorio que la demuestran (código y, al menos, una prueba). `claims.test.ts` falla si alguna ruta deja de existir y la página muestra esas rutas (enlazadas al repositorio si se configura `NEXT_PUBLIC_SOURCE_URL`).
+
+---
+
+## 4-septies. Planes y Políticas del Relay (Fase 7a)
+
+El relay puede aplicar dos tipos de reglas: **planes** (qué funciones con coste de infraestructura ofrece) y **políticas** (qué exige una organización que instala su propio relay). Ninguna de las dos le da acceso al contenido: el relay sigue viendo solo cabeceras de sobres (tipo, remitente, destinatario y tamaño).
+
+### 4-septies.1. Piezas
+
+| Pieza | Ubicación | Qué hace |
+| :--- | :--- | :--- |
+| Matriz de planes | `packages/shared-types/src/core/plans.ts` | Fuente única para el sitio, el relay y las apps. Los planes son acumulativos (lo comprueba una prueba). |
+| Derechos por tipo de sobre | `packages/shared-types/src/protocol/relay-policy.ts` | `MAILBOX_KIND_FEATURE`: cada tipo de sobre exige una función o ninguna. `trust_revocation` y `workspace_exit` nunca se limitan. |
+| Resolución de plan | `apps/relay-server/src/core/policy/plan-resolver.ts` | Puerto `PlanResolverPort` (Strategy). Hoy `StaticPlanResolver` con `RELAY_DEFAULT_PLAN`; en la Fase 7b, un resolvedor por organización. |
+| Puerta de políticas | `apps/relay-server/src/core/policy/policy-gate.ts` | Clasifica cada ruta en una operación y decide con la red y la franja horaria. |
+| Lista de redes | `apps/relay-server/src/infrastructure/policy/network-allowlist.ts` | `BlockList` de Node, con IPv4 dentro de IPv6 normalizada. |
+| Aprobación y administración | `apps/relay-server/src/core/admin/` + `infrastructure/admin/admin-routes.ts` | Estado `approved` o `pending` por dispositivo; listar, aprobar y revocar. |
+| Documento público | `GET /v1/policy` | Lo leen las apps para mostrar la política y endurecer sus límites. |
+| Teléfono | `apps/mobile/src/core/relay-policy.ts` + `RelayPolicyCard` | Bloqueo automático = mínimo entre el de la app y el de la política. Tarjeta informativa en Sincronía. |
+
+### 4-septies.2. Qué regla se aplica a cada operación
+
+| Operación | Rutas | Red permitida | Franja horaria | Plan |
+| :--- | :--- | :--- | :--- | :--- |
+| `public` | `/health`, `/v1/policy` | No | No | No |
+| `live-channel` | WebSocket `/ws` (al conectar y en cada mensaje) | Sí | Sí | No (el contenido va cifrado de extremo a extremo) |
+| `register` | `POST /v1/devices` | Sí | Sí | No (el máximo de dispositivos es una política) |
+| `sync` | Buzón, acuses, token push, prekey propia | Sí | Sí | Por tipo de sobre |
+| `security` | Reto, token, prekey de otro, baja propia, `trust_revocation` | Sí | No | Nunca |
+| `recovery` | Subir, leer y borrar la copia de recuperación | Sí | No | Solo subir (`onlineRecovery`) |
+| `admin` | `/v1/admin/*` | Sí | No | No |
+
+La franja horaria no se aplica a las operaciones de seguridad ni a la recuperación: fuera de horario siempre se puede revocar un dispositivo perdido o recuperar la bóveda.
+
+### 4-septies.3. Alta de un dispositivo con aprobación
+
+```mermaid
+sequenceDiagram
+    participant D as Dispositivo nuevo
+    participant R as Relay
+    participant A as Administrador
+    D->>R: POST /v1/devices (registro firmado)
+    R-->>D: { ok: true, approval: "pending" }
+    D->>R: POST /v1/auth/challenge + /v1/auth/token (firma válida)
+    R-->>D: 403 DEVICE_PENDING_APPROVAL
+    A->>R: GET /v1/admin/devices?approval=pending (Bearer token)
+    R-->>A: lista con plataforma, huella y fechas
+    A->>R: POST /v1/admin/devices/:id/approve
+    D->>R: reto + token
+    R-->>D: token de 15 min
+```
+
+Mientras está pendiente, el dispositivo no recibe sobres y su prekey no se entrega a nadie (404). El relay comprueba la firma antes de responder `DEVICE_PENDING_APPROVAL`, para no revelar el estado de un dispositivo a quien no tiene su identidad.
+
+### 4-septies.4. Límites conocidos (Fase 7a)
+
+- El relay asigna un `accountId` aleatorio a cada dispositivo y no puede agrupar dispositivos por persona. Por eso el límite «1 navegador + 1 teléfono» del plan Gratis no se aplica aún: llega en la Fase 7b con las organizaciones. Hoy solo existe el máximo de dispositivos del relay entero.
+- Las funciones que viajan dentro del canal en vivo cifrado (por ejemplo, llaves de acceso) no se pueden limitar por plan en el relay, porque el relay no ve el contenido. Es una consecuencia buscada del diseño.
+- La consola web de administración con SSO es la Fase 7c; hoy la API se usa con `curl` o cualquier cliente HTTP.
 
 ---
 

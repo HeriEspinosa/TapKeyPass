@@ -7,7 +7,7 @@
  */
 import { Check, Minus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { isLimitedFeature, PLAN_FEATURE_IDS, PLAN_FEATURE_MATRIX, PLAN_IDS } from '../../core/plans';
+import { isLimitedFeature, PLAN_FEATURE_IDS, PLAN_FEATURE_MATRIX, PLAN_IDS } from '@tapkeypass/shared-types';
 
 export function PlanComparisonTable() {
   const t = useTranslations('Pricing');

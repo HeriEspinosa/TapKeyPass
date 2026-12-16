@@ -7,7 +7,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { resolveLocale } from '../../../common/i18n/locale';
 import { buildPageMetadata } from '../../../common/seo/metadata';
-import { featuresForPlan, isLimitedFeature, PLAN_FEATURE_MATRIX, PLANS } from '../../../core/plans';
+import { featuresForPlan, isLimitedFeature, PLAN_FEATURE_MATRIX, PLANS } from '@tapkeypass/shared-types';
 import { PlanCard } from '../../../components/molecules/PlanCard';
 import { SectionHeading } from '../../../components/molecules/SectionHeading';
 import { PlanComparisonTable } from '../../../components/organisms/PlanComparisonTable';

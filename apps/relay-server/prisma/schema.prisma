@@ -43,9 +43,12 @@ model Device {
   createdAt  DateTime
   lastSeenAt DateTime
   revokedAt  DateTime?
+  /// Fase 7a: `approved` o `pending` (con RELAY_POLICY_DEVICE_APPROVAL=true).
+  approval   String        @default("approved") @db.VarChar(16)
   inbox      MailboxItem[]
 
   @@index([accountId])
+  @@index([approval])
 }
 
 model AuthChallenge {

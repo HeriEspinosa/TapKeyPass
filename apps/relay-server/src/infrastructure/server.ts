@@ -11,12 +11,16 @@
  *
  * Fase 4: monta además el buzón cifrado (`/v1/...`) con PostgreSQL (Prisma) si hay `DATABASE_URL`,
  * o en memoria para desarrollo, y una limpieza periódica de sobres, retos y tokens caducados.
+ *
+ * Fase 7a: proxies de confianza configurables, puerta de políticas (red permitida y horario) en
+ * HTTP y WebSocket, plan del relay, suite KEM obligatoria y API de administración opcional.
  */
 
 import fastifyHelmet from '@fastify/helmet';
 import fastifyRateLimit from '@fastify/rate-limit';
 import fastifyWebsocket from '@fastify/websocket';
 import {
+  KEM_SUITES,
   PROTOCOL_VERSION,
   RelayClientMessageSchema,
   type RelayServerMessage,
@@ -24,19 +28,25 @@ import {
 import Fastify, { type FastifyInstance } from 'fastify';
 import { randomBytes as nodeRandomBytes, randomUUID } from 'node:crypto';
 import type { RawData, WebSocket } from 'ws';
-import { isOriginAllowed, type RelayConfig } from '../common/config.js';
+import { accessHoursFromConfig, isOriginAllowed, type RelayConfig } from '../common/config.js';
+import { DeviceAdminService } from '../core/admin/device-admin-service.js';
 import { MailboxService } from '../core/mailbox/mailbox-service.js';
+import { StaticPlanResolver, type PlanResolverPort } from '../core/policy/plan-resolver.js';
+import { PolicyGate } from '../core/policy/policy-gate.js';
+import { registerAdminRoutes } from './admin/admin-routes.js';
 import type { MailboxRepositories, PushNotifierPort } from '../core/mailbox/ports.js';
 import { RelaySessionHub, type PeerSocketPort } from '../core/session-hub.js';
 import { registerMailboxRoutes } from './mailbox/mailbox-routes.js';
 import { createMemoryMailboxRepositories } from './mailbox/memory-repositories.js';
 import { createPrismaClient, createPrismaMailboxRepositories } from './mailbox/prisma-repositories.js';
 import { DisabledPushNotifier, ExpoPushNotifier } from './mailbox/push-notifiers.js';
+import { NetworkAllowlist } from './policy/network-allowlist.js';
 
 export interface RelayServerHandle {
   readonly app: FastifyInstance;
   readonly hub: RelaySessionHub;
   readonly mailbox: MailboxService;
+  readonly gate: PolicyGate;
   readonly closeGracefully: () => Promise<void>;
 }
 
@@ -45,6 +55,8 @@ export interface RelayServerOverrides {
   readonly mailboxRepositories?: MailboxRepositories;
   readonly push?: PushNotifierPort;
   readonly now?: () => number;
+  /** Resolvedor de plan alternativo (por defecto, el plan fijo de `RELAY_DEFAULT_PLAN`). */
+  readonly plans?: PlanResolverPort;
 }
 
 function rawDataToString(data: RawData): string {
@@ -104,7 +116,8 @@ export async function createRelayServer(
         censor: '[REDACTED]',
       },
     },
-    trustProxy: true,
+    // Solo los proxies configurados pueden fijar la IP del cliente con X-Forwarded-For.
+    trustProxy: config.trustedProxies,
     bodyLimit: config.maxFrameBytes,
   });
 
@@ -130,11 +143,27 @@ export async function createRelayServer(
     },
   });
 
+  const now = overrides.now ?? (() => Date.now());
+
+  // ─────────────────────────── Políticas (Fase 7a) ───────────────────────────
+  const gate = new PolicyGate(
+    {
+      defaultPlan: config.defaultPlan,
+      requireKem1024: config.policyRequireKem1024,
+      deviceApproval: config.policyDeviceApproval,
+      maxDevices: config.policyMaxDevices ?? null,
+      maxAutoLockMs: config.policyMaxAutoLockSeconds ? config.policyMaxAutoLockSeconds * 1_000 : null,
+      accessHours: accessHoursFromConfig(config),
+    },
+    new NetworkAllowlist(config.policyAllowedNetworks),
+  );
+
   const hub = new RelaySessionHub({
     sessionTtlMs: config.sessionTtlMs,
     pairingTtlMs: config.pairingTtlMs,
     wsMaxMessagesPerWindow: config.wsMaxMessagesPerWindow,
     rateLimitWindowMs: config.rateLimitWindowMs,
+    requiredKemSuite: config.policyRequireKem1024 ? KEM_SUITES.HYBRID_1024 : null,
   });
 
   const sweeperInterval = setInterval(() => {
@@ -155,19 +184,34 @@ export async function createRelayServer(
   const mailbox = new MailboxService({
     repositories,
     runtime: {
-      now: overrides.now ?? (() => Date.now()),
+      now,
       randomBytes: (length) => new Uint8Array(nodeRandomBytes(length)),
       randomUuid: () => randomUUID(),
     },
     push:
       overrides.push ?? (config.pushEnabled ? new ExpoPushNotifier(config.expoAccessToken) : new DisabledPushNotifier()),
-    options: { itemTtlMs: config.mailboxItemTtlMs, maxPendingPerDevice: config.mailboxMaxPending },
+    plans: overrides.plans ?? new StaticPlanResolver(config.defaultPlan),
+    options: {
+      itemTtlMs: config.mailboxItemTtlMs,
+      maxPendingPerDevice: config.mailboxMaxPending,
+      deviceApproval: config.policyDeviceApproval,
+      maxDevices: config.policyMaxDevices ?? null,
+    },
     onBackgroundError: (error) => {
       app.log.warn({ err: error instanceof Error ? error.message : 'error' }, 'Aviso push no entregado');
     },
   });
+  const adminTokenSha256 = config.adminTokenSha256;
   await app.register(async (scope) => {
-    await registerMailboxRoutes(scope, { service: mailbox, allowedOrigins: config.allowedOrigins });
+    await registerMailboxRoutes(scope, { service: mailbox, allowedOrigins: config.allowedOrigins, gate, now });
+    if (adminTokenSha256) {
+      await registerAdminRoutes(scope, {
+        admin: new DeviceAdminService({ repositories, now }),
+        gate,
+        now,
+        adminTokenSha256,
+      });
+    }
   });
 
   const purgeInterval = setInterval(() => {
@@ -211,9 +255,31 @@ export async function createRelayServer(
       return;
     }
 
+    /** Red permitida y horario: al conectar y en cada mensaje (una sesión no sobrevive al horario). */
+    const policyDenied = (): boolean => {
+      if (gate.evaluate('live-channel', req.ip, now()) === null) {
+        return false;
+      }
+      socket.send(
+        JSON.stringify({
+          type: 'relay_error',
+          code: 'POLICY_DENIED',
+          message: 'La política del relay no permite esta conexión ahora o desde esta red.',
+        } satisfies RelayServerMessage),
+      );
+      socket.close(1008, 'Política del relay');
+      return true;
+    };
+    if (policyDenied()) {
+      return;
+    }
+
     const peerAdapter = createPeerSocketAdapter(socket);
 
     socket.on('message', (rawData: RawData) => {
+      if (policyDenied()) {
+        return;
+      }
       const payloadText = rawDataToString(rawData);
       if (Buffer.byteLength(payloadText, 'utf-8') > config.maxFrameBytes) {
         peerAdapter.sendMessage({
@@ -266,5 +332,5 @@ export async function createRelayServer(
     await prisma?.$disconnect();
   };
 
-  return { app, hub, mailbox, closeGracefully };
+  return { app, hub, mailbox, gate, closeGracefully };
 }

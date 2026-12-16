@@ -32,6 +32,8 @@
 
 **Sitio público (Fase 6):** `apps/web` presenta el producto en español e inglés: portada, cómo funciona, seguridad (imprimible como PDF), planes, empresas, preguntas frecuentes, roadmap, descargas, prensa y legal. Es estático, instalable como PWA, no usa cookies ni analítica y cada afirmación de seguridad enlaza al código y a la prueba que la demuestra; una prueba automática falla si alguna de esas rutas desaparece. Cada página pasa axe-core (WCAG 2.1 AA) en modo claro, y las principales también en modo oscuro.
 
+**Planes y políticas del relay (Fase 7a):** la matriz de planes (Gratis, Plus, Equipos, Enterprise) vive en `@tapkeypass/shared-types` y es la misma que muestra el sitio y que aplica el relay. El relay limita por plan solo lo que consume infraestructura (sincronía entre teléfonos, espacios compartidos y recuperación en línea) y nunca impide revocar un dispositivo ni recuperar o borrar tus datos. Quien instala su propio relay puede exigir, con variables `RELAY_POLICY_*`, aprobación de dispositivos nuevos, redes permitidas, franja horaria, máximo de dispositivos, cifrado ML-KEM-1024 obligatorio y un bloqueo automático más corto en el teléfono. Una API de administración opcional (`/v1/admin/devices`) permite aprobar y revocar dispositivos.
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -208,6 +210,10 @@ npx eas build --profile production --platform all
 - [x] **Push sin contenido (opcional):** el aviso solo dice que hay algo nuevo; desactivado por defecto en el relay (`RELAY_PUSH_ENABLED=false`).
 - [x] **Teléfonos vinculados sin cuenta ni contraseña:** QR con huella de identidad y código de un solo uso (prueba HMAC), código de seguridad comparado en las dos pantallas y aprobación con biometría. El relay no puede sustituir la identidad de ninguno de los dos.
 - [x] **Espacios compartidos con roles firmados:** registro de miembros firmado por un dueño (ML-DSA-87 + Ed25519), roles `owner`/`editor`/`viewer` que aplica cada teléfono al recibir, y lotes cifrados con la Clave de Espacio dentro de sobres sellados. Sacar a un miembro rota la clave.
+- [x] **Políticas de organización en el relay propio:** redes permitidas (CIDR, IPv4 e IPv6), franja horaria con zona IANA, aprobación de dispositivos, máximo de dispositivos y suite ML-KEM-1024 obligatoria. Una variable mal escrita detiene el arranque en lugar de ignorarse.
+- [x] **IP real del cliente sin suplantación:** el relay solo acepta `X-Forwarded-For` de proxies de confianza (`RELAY_TRUSTED_PROXIES`, por defecto redes locales), así nadie puede falsear su IP para saltarse la lista de redes o el límite de tasa.
+- [x] **Administración sin secretos en la configuración:** el entorno guarda solo el SHA-256 del token de administración, que se compara en tiempo constante; sin esa variable la API de administración no existe.
+- [x] **El teléfono solo endurece:** la política del relay puede acortar el bloqueo automático, nunca alargarlo; un relay malicioso no puede relajar la seguridad del teléfono.
 - [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.
 
 ---

@@ -669,7 +669,7 @@
       },
       "selfHost": {
         "question": "¿Puedo instalar el relay en mi servidor?",
-        "answer": "Sí. El relay se despliega con Docker Compose y PostgreSQL. Las políticas de organización para instalaciones propias están en el roadmap."
+        "answer": "Sí. El relay se despliega con Docker Compose y PostgreSQL, y acepta políticas de organización: aprobación de dispositivos nuevos, redes permitidas, franjas horarias, máximo de dispositivos, cifrado ML-KEM-1024 obligatorio y bloqueo automático más corto. Se configuran con variables RELAY_POLICY_* documentadas en .env.example."
       },
       "clientWorkspaces": {
         "question": "¿Cómo separo las credenciales de cada cliente?",

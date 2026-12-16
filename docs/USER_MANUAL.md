@@ -374,6 +374,40 @@ Pulsa **English** (o **Español**) en la cabecera. Te lleva a la misma página e
 
 En Chrome o Edge, usa **Instalar TapKeyPass** en la barra de direcciones. Las páginas que ya visitaste se abren sin conexión; si abres una nueva sin red, verás la página **Estás sin conexión** con un botón para volver al inicio.
 
+## 9-terdecies. Políticas de tu Organización en un Relay Propio
+
+Esta sección es para quien administra un relay instalado en su propio servidor. Las personas que usan la app solo ven el resultado: una tarjeta **Políticas de tu organización** en la pestaña **Sincronía**.
+
+### Paso 1: Elegir las políticas
+
+En el archivo `.env` del servidor (usa `.env.example` como plantilla) define las que necesites. Todas son opcionales:
+
+- `RELAY_POLICY_ALLOWED_NETWORKS`: redes desde las que se puede usar el relay, por ejemplo `10.0.0.0/8,203.0.113.7`.
+- `RELAY_POLICY_ACCESS_HOURS`, `RELAY_POLICY_ACCESS_DAYS` y `RELAY_POLICY_TIMEZONE`: franja de uso, por ejemplo `08:00-19:00`, `mon,tue,wed,thu,fri` y `America/Mexico_City`.
+- `RELAY_POLICY_DEVICE_APPROVAL=true`: cada dispositivo nuevo espera tu aprobación.
+- `RELAY_POLICY_MAX_DEVICES`: máximo de dispositivos activos.
+- `RELAY_POLICY_REQUIRE_KEM1024=true`: solo se admite el cifrado ML-KEM-1024.
+- `RELAY_POLICY_MAX_AUTO_LOCK_SECONDS`: bloqueo automático del teléfono, entre 15 y 120 segundos.
+
+Si una variable está mal escrita, el relay no arranca y el registro dice cuál es. Es a propósito: una política mal escrita nunca se ignora en silencio.
+
+### Paso 2: Crear el token de administración
+
+1. Ejecuta el comando que aparece en `.env.example`, junto a `RELAY_ADMIN_TOKEN_SHA256`. Muestra dos líneas: el token y su huella SHA-256.
+2. Guarda el token en tu gestor de contraseñas. Pon solo la huella en `RELAY_ADMIN_TOKEN_SHA256`.
+3. Reinicia el relay con `docker compose up -d relay-server`.
+
+### Paso 3: Aprobar dispositivos
+
+1. Lista los pendientes: `curl -H "Authorization: Bearer <token>" "https://<tu-relay>/v1/admin/devices?approval=pending"`.
+2. Comprueba la plataforma y la hora de alta: deben corresponder a la persona que está configurando su dispositivo.
+3. Aprueba: `curl -X POST -H "Authorization: Bearer <token>" "https://<tu-relay>/v1/admin/devices/<deviceId>/approve"`.
+4. Para quitar un dispositivo perdido, usa `/revoke` en lugar de `/approve`.
+
+### Paso 4: Comprobar en el teléfono
+
+Abre TapKeyPass, ve a **Sincronía** y busca **Políticas de tu organización**. Verás el plan, el horario, las redes y el bloqueo automático. Si la empresa pide 30 segundos, la bóveda se bloquea a los 30 segundos en segundo plano. El teléfono nunca acepta un bloqueo más largo que el suyo.
+
 ## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
@@ -411,6 +445,11 @@ En Chrome o Edge, usa **Instalar TapKeyPass** en la barra de direcciones. Las p�
 | El sitio público muestra «Estás sin conexión» | No hay red y esa página no estaba guardada en tu navegador. | Recupera la conexión y vuelve a abrirla; las páginas que ya visitaste sí funcionan sin red. |
 | En el sitio no aparecen los enlaces de contacto o de código fuente | Las variables `NEXT_PUBLIC_CONTACT_EMAIL` o `NEXT_PUBLIC_SOURCE_URL` están vacías. | Defínelas en `apps/web/.env.local` (ver `.env.example`) y vuelve a compilar el sitio. |
 | El build del sitio falla con un error de URL | `NEXT_PUBLIC_SITE_URL` no es una URL `http`/`https` válida, o `NEXT_PUBLIC_SOURCE_URL` no usa `https`. | Corrige el valor en `apps/web/.env.local`; el build se detiene a propósito para no publicar metadatos incorrectos. |
+| «Tu organización debe aprobar este dispositivo» | El relay de tu empresa exige aprobación y aún no te han aprobado. | Pide a tu administrador que lo apruebe y vuelve a intentarlo. |
+| «La política de tu organización no permite esta acción ahora» | Estás fuera del horario, en una red no autorizada o el relay llegó a su máximo de dispositivos. | Conéctate desde la red de la empresa o dentro del horario. Revocar un dispositivo y recuperar la bóveda funcionan siempre. |
+| «Tu plan no incluye esta función en este relay» | El relay ofrece un plan que no incluye esa función (por ejemplo, sincronía entre teléfonos en el plan Gratis). | Consulta los planes en el sitio o usa un relay con el plan adecuado. |
+| El relay no arranca después de cambiar el `.env` | Una variable `RELAY_POLICY_*` o `RELAY_ADMIN_TOKEN_SHA256` tiene un formato inválido. | Lee el registro del contenedor (`docker compose logs relay-server`), corrige el valor que indica y vuelve a arrancar. |
+| La API de administración responde 404 | `RELAY_ADMIN_TOKEN_SHA256` está vacía. | Define la huella del token (Paso 2 de la sección de políticas) y reinicia el relay. |
 
 ---
 
