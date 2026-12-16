@@ -7,6 +7,7 @@
  */
 
 import { create } from 'zustand';
+import { loadPasskeysEnabled, savePasskeysEnabled } from './passkey-settings.js';
 import type { ExtensionPublicState, PopupToSwMessage } from '../core/internal-messages.js';
 
 /** Errores de la interfaz del Popup, traducidos en `errors.<código>`. */
@@ -16,7 +17,8 @@ export type PopupErrorCode =
   | 'pairingFailed'
   | 'relayInvalid'
   | 'detectFailed'
-  | 'siteAccessFailed';
+  | 'siteAccessFailed'
+  | 'passkeysFailed';
 
 /** Estado del permiso de TapKeyPass para el sitio de la pestaña activa (Fase 5). */
 export interface SiteAccessState {
@@ -42,6 +44,10 @@ interface PopupStoreState {
   loadSiteAccess: () => Promise<void>;
   /** Pide (o retira) el permiso del sitio. Debe llamarse desde un clic del usuario. */
   setSiteAccess: (enabled: boolean) => Promise<void>;
+  /** Ajuste «Llaves de acceso con el teléfono» (Fase 5b); `null` mientras se lee. */
+  passkeysEnabled: boolean | null;
+  loadPasskeys: () => Promise<void>;
+  setPasskeysEnabled: (enabled: boolean) => Promise<void>;
   applyPushedState: (nextState: ExtensionPublicState) => void;
 }
 
@@ -78,6 +84,7 @@ export const usePopupStore = create<PopupStoreState>((set, get) => ({
   busy: false,
   error: null,
   siteAccess: null,
+  passkeysEnabled: null,
 
   hydrate: async () => {
     set({ busy: true, error: null });
@@ -177,6 +184,20 @@ export const usePopupStore = create<PopupStoreState>((set, get) => ({
       set({ siteAccess: { ...site, enabled: changed ? enabled : site.enabled }, error: null });
     } catch {
       set({ error: 'siteAccessFailed' });
+    }
+  },
+
+  loadPasskeys: async () => {
+    set({ passkeysEnabled: await loadPasskeysEnabled() });
+  },
+
+  setPasskeysEnabled: async (enabled) => {
+    try {
+      // El Service Worker escucha este cambio y registra o retira los scripts de llaves.
+      await savePasskeysEnabled(enabled);
+      set({ passkeysEnabled: enabled, error: null });
+    } catch {
+      set({ error: 'passkeysFailed' });
     }
   },
 

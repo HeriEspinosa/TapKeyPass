@@ -73,7 +73,16 @@ export type FlowNoticeCode =
   | 'save.expired'
   | 'save.cancelledBiometric'
   | 'totp.sent'
-  | 'signup.created';
+  | 'signup.created'
+  | 'passkey.requested'
+  | 'passkey.created'
+  | 'passkey.signedIn'
+  | 'passkey.cancelled'
+  | 'passkey.cancelledBiometric'
+  | 'passkey.fallback'
+  | 'passkey.excluded'
+  | 'passkey.rejected'
+  | 'passkey.expired';
 
 /** Códigos de error de dominio traducibles (`notices.error.<TapKeyPassErrorCode>`). */
 export type ErrorNoticeCode = `error.${TapKeyPassErrorCode}`;

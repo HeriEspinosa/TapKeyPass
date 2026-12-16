@@ -7,6 +7,7 @@
  * - `login`: credencial web (los campos de la v1 más el TOTP opcional).
  * - `secure_note`: nota protegida de texto libre.
  * - `api_secret`: token o clave de API pensada para equipos de desarrollo y agencias.
+ * - `passkey` (Fase 5b): llave de acceso WebAuthn cuyo autenticador es el teléfono.
  *
  * Este archivo no contiene criptografía: solo describe y valida la forma del documento.
  * El sellado por espacio (Clave Raíz → Clave de Espacio → elemento) vive en `shared-crypto`.
@@ -114,16 +115,45 @@ export const ApiSecretItemSchema = z.object({
 
 export type ApiSecretItem = z.infer<typeof ApiSecretItemSchema>;
 
+const Base64UrlSchema = z.string().regex(/^[A-Za-z0-9_-]+$/);
+
+/**
+ * Llave de acceso (passkey) creada por el teléfono para un sitio. La clave privada P-256 se
+ * guarda aquí, cifrada como cualquier secreto con la Clave de Espacio, y nunca sale del teléfono:
+ * solo viajan firmas. Al vivir en la bóveda se replica a los teléfonos vinculados, por eso la
+ * llave se declara «respaldada» (flags BE y BS de WebAuthn).
+ */
+export const PasskeyItemSchema = z.object({
+  type: z.literal('passkey'),
+  ...ItemBaseShape,
+  /** Identificador del sitio (WebAuthn `rpId`), por ejemplo `ejemplo.com`. */
+  rpId: z.string().trim().min(1).max(253),
+  rpName: z.string().max(255).optional(),
+  /** Identificador de la llave (`credentialId`), aleatorio, en base64url. */
+  credentialIdB64: Base64UrlSchema.max(512),
+  /** Identificador del usuario en el sitio (`user.id`, hasta 64 bytes). */
+  userHandleB64: Base64UrlSchema.max(128),
+  userName: z.string().max(255),
+  userDisplayName: z.string().max(255),
+  /** Clave privada P-256 (32 bytes) en base64url. */
+  privateKeyB64: Base64UrlSchema.length(43),
+  /** Contador de firmas; las llaves sincronizadas usan 0, como permite WebAuthn. */
+  signCount: z.number().int().nonnegative().default(0),
+});
+
+export type PasskeyItem = z.infer<typeof PasskeyItemSchema>;
+
 export const VaultItemSchema = z.discriminatedUnion('type', [
   LoginItemSchema,
   SecureNoteItemSchema,
   ApiSecretItemSchema,
+  PasskeyItemSchema,
 ]);
 
 export type VaultItem = z.infer<typeof VaultItemSchema>;
 export type VaultItemType = VaultItem['type'];
 
-export const VAULT_ITEM_TYPES: readonly VaultItemType[] = ['login', 'secure_note', 'api_secret'];
+export const VAULT_ITEM_TYPES: readonly VaultItemType[] = ['login', 'secure_note', 'api_secret', 'passkey'];
 
 /**
  * Documento completo de la bóveda v2 (solo existe descifrado en memoria).
@@ -218,6 +248,24 @@ export type UpdateApiSecretInput = z.infer<typeof UpdateApiSecretInputSchema>;
 export function isLoginItem(item: VaultItem): item is LoginItem {
   return item.type === 'login';
 }
+
+/** Guarda de tipo para trabajar solo con llaves de acceso. */
+export function isPasskeyItem(item: VaultItem): item is PasskeyItem {
+  return item.type === 'passkey';
+}
+
+/** Datos con los que el teléfono guarda una llave recién creada. */
+export const CreatePasskeyInputSchema = PasskeyItemSchema.pick({
+  rpId: true,
+  rpName: true,
+  credentialIdB64: true,
+  userHandleB64: true,
+  userName: true,
+  userDisplayName: true,
+  privateKeyB64: true,
+});
+
+export type CreatePasskeyInput = z.infer<typeof CreatePasskeyInputSchema>;
 
 export interface PersonalWorkspaceSeed {
   /** Identificador del espacio personal (UUID generado por el llamador con CSPRNG). */

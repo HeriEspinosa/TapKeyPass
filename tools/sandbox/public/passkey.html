@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TapKeyPass Sandbox — Llaves de acceso</title>
+    <link rel="stylesheet" href="/sandbox.css" />
+  </head>
+  <body>
+    <nav class="sb-nav" aria-label="Escenarios del Sandbox">
+      <span class="sb-brand">TapKeyPass Sandbox · Ing. Heri Espinosa</span>
+      <div class="sb-links">
+        <a href="/login">Login clásico</a>
+        <a href="/register">Registro</a>
+        <a href="/shadow-dom">Shadow DOM</a>
+        <a href="/phishing">Simulación Phishing</a>
+        <a href="/otp">Código 2FA</a>
+        <a href="/passkey" aria-current="page">Llaves de acceso</a>
+      </div>
+    </nav>
+
+    <main class="sb-main">
+      <section class="sb-card">
+        <h1 class="sb-title">Llaves de acceso (passkeys)</h1>
+        <p class="sb-subtitle">
+          Este sitio de prueba actúa como servidor WebAuthn: crea una llave, después inicia sesión
+          con ella y verifica de verdad la firma con WebCrypto. Ábrelo en
+          <code>http://localhost</code> (WebAuthn no admite direcciones IP).
+        </p>
+        <div class="sb-field">
+          <button id="pk-register" type="button" class="sb-button">Crear llave de acceso</button>
+        </div>
+        <div class="sb-field">
+          <button id="pk-login" type="button" class="sb-button">Entrar con llave de acceso</button>
+        </div>
+        <p id="pk-status" class="sb-subtitle" role="status" aria-live="polite">Sin llave todavía.</p>
+        <p id="pk-authenticator" class="sb-subtitle"></p>
+      </section>
+    </main>
+
+    <script src="/passkey-rp.js"></script>
+  </body>
+</html>

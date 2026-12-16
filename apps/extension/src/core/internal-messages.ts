@@ -6,7 +6,7 @@
  * eludir la validación anti-phishing de dominio.
  */
 
-import { DetectedFieldsSummarySchema, KemSuiteIdSchema } from '@tapkeypass/shared-types';
+import { DetectedFieldsSummarySchema, KemSuiteIdSchema, PasskeyUserSchema } from '@tapkeypass/shared-types';
 import { z } from 'zod';
 
 export const PairingStatusSchema = z.enum([
@@ -100,6 +100,14 @@ export const ExtensionEventCodeSchema = z.enum([
   'save.expired',
   'site.enabled',
   'site.disabled',
+  'passkey.requested',
+  'passkey.created',
+  'passkey.asserted',
+  'passkey.cancelled',
+  'passkey.fallback',
+  'passkey.excluded',
+  'passkeys.enabled',
+  'passkeys.disabled',
 ]);
 
 export type ExtensionEventCode = z.infer<typeof ExtensionEventCodeSchema>;
@@ -224,6 +232,23 @@ export const ContentToSwMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('CONTENT_SAVE_DECISION'),
     captureId: z.string().uuid(),
     decision: z.enum(['save', 'dismiss']),
+  }),
+  /**
+   * Fase 5b — la página llamó a `navigator.credentials.create/get`. Límites holgados: si la
+   * petición excede lo que admite el teléfono, el SW responde `fallback` (método del navegador).
+   */
+  z.object({
+    type: z.literal('CONTENT_PASSKEY_REQUEST'),
+    request: z.object({
+      id: z.string().min(1).max(64),
+      operation: z.enum(['create', 'get']),
+      rpId: z.string().max(253).optional(),
+      rpName: z.string().max(255).optional(),
+      challengeB64: z.string().regex(/^[A-Za-z0-9_-]*$/).max(4_096),
+      user: PasskeyUserSchema.optional(),
+      credentialIdsB64: z.array(z.string().regex(/^[A-Za-z0-9_-]*$/).max(4_096)).max(256),
+      timeoutMs: z.number().nonnegative().optional(),
+    }),
   }),
 ]);
 

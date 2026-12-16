@@ -312,6 +312,36 @@ Si la pestaña no es del sitio de esa cuenta, el código **no se escribe nunca**
 4. Toca **Generar, guardar y enviar** y confirma con tu huella o rostro.
 5. El teléfono crea una contraseña fuerte de 24 caracteres, la guarda en la bóveda y la escribe en los campos de contraseña y confirmación. Tú solo envías el formulario.
 
+## 9-undecies. Llaves de Acceso con el Teléfono
+
+Una llave de acceso (passkey) sustituye a la contraseña: el sitio guarda una clave pública y tu teléfono firma con la privada, que nunca sale de tu bóveda.
+
+### Paso 1: Activarlo en el navegador
+
+1. Activa **TapKeyPass en este sitio** para el sitio donde quieras usar llaves (ver 9-sexies).
+2. En el Popup, activa **Llaves de acceso con el teléfono**. Está apagado por defecto.
+3. Recarga la página del sitio.
+
+### Paso 2: Crear una llave
+
+1. En el sitio, elige la opción de crear una llave de acceso (en la configuración de seguridad o al registrarte).
+2. En el teléfono aparece la hoja **Llave de acceso** con el sitio y la cuenta. Elige el espacio.
+3. Toca **Crear llave** y confirma con tu huella o rostro. La llave queda en la bóveda, en la lista, con el tipo **Llave de acceso**.
+
+### Paso 3: Entrar con la llave
+
+1. En el sitio, elige **Iniciar sesión con llave de acceso**.
+2. En el teléfono, elige la cuenta si tienes varias, toca **Iniciar sesión** y confirma con tu huella o rostro.
+
+### Otras opciones de la hoja
+
+- **Usar otro método:** el navegador muestra su propio diálogo (llave del equipo, llave USB, otro teléfono).
+- **Cancelar:** el sitio recibe que la operación no se permitió.
+- Si el teléfono no tiene llaves de ese sitio o no está conectado, el navegador usa su método sin preguntarte en el teléfono.
+- Si la bóveda está bloqueada, la hoja te pide **Desbloquear** primero.
+
+Para borrar una llave, ábrela en la bóveda y toca **Eliminar cuenta**. Bórrala también en la configuración de seguridad del sitio.
+
 ## 9-decies. Instalar TapKeyPass en Firefox
 
 1. Genera la versión para Firefox: `pnpm build` y después `pnpm --filter @tapkeypass/extension build:firefox`.
@@ -350,6 +380,9 @@ Para comprobar el paquete con la herramienta oficial de Mozilla: `pnpm --filter 
 | «La oferta de guardado caducó» | Pasaron más de dos minutos sin confirmar, o el navegador suspendió la extensión. | Vuelve a iniciar sesión en el sitio y guarda de nuevo. |
 | El código 2FA no se escribió | La pestaña no es del sitio de esa cuenta, o la página no tiene un campo de código reconocible. | Revisa la dirección de la página. Si es la correcta, copia el código desde el teléfono. |
 | No aparece **Crear cuenta** en el teléfono | La pestaña preparada no es un formulario de registro (falta la confirmación de contraseña o el texto de registro). | Usa **Nuevo** en la bóveda con **Generar** y copia la contraseña, o envíala con **Enviar al navegador**. |
+| El teléfono no recibe la petición de llave de acceso | El ajuste **Llaves de acceso con el teléfono** está apagado, el sitio no está activado, la página no se recargó tras activarlo o el teléfono no está conectado. | Activa ambos interruptores, recarga la página y abre TapKeyPass en el teléfono. |
+| «Se bloqueó una llave para …: no corresponde a la página abierta» | El sitio pidió una llave para un dominio que no es el suyo. | Es una protección: revisa la dirección de la página. No hay forma de forzarlo. |
+| La llave aparece en la bóveda, pero el sitio no la reconoce | La página canceló la operación antes de que confirmaras en el teléfono. | Borra esa llave en el teléfono y vuelve a crearla. |
 | El interruptor **TapKeyPass en este sitio** no se puede activar | El sitio no es `https://` o negaste el permiso. | Solo se admiten sitios HTTPS; vuelve a activarlo y acepta el permiso del navegador. |
 
 ---

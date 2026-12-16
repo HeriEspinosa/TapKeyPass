@@ -18,6 +18,8 @@
  * - `SaveOfferController` (sw/save-offer-controller.ts): «guardar este acceso en el teléfono».
  * - `site-access.ts`: Content Script registrado solo en los sitios que el usuario activó.
  * - Atajo de teclado (`commands`) y menú contextual: preparan la pestaña como «Detectar».
+ * - `PasskeyController` (sw/passkey-controller.ts): llaves de acceso con el teléfono como
+ *   autenticador, solo si el usuario activa el ajuste (Fase 5b).
  *
  * Ciclo de vida MV3: el navegador puede suspender este Service Worker tras ~30 s de inactividad.
  * Al despertar, `PairingController.hydrate()` restaura la sesión desde `chrome.storage.session`.
@@ -26,6 +28,7 @@
  */
 
 import '../common/zod-jitless.js';
+import { PASSKEYS_ENABLED_KEY, loadPasskeysEnabled } from '../common/passkey-settings.js';
 import { THEME } from '@tapkeypass/design-tokens';
 import { FetchMailboxApi, MailboxDeviceClient } from '@tapkeypass/shared-crypto';
 import {
@@ -43,10 +46,11 @@ import {
 } from './sw/identity-store.js';
 import { InjectionController } from './sw/injection-controller.js';
 import { PairingController } from './sw/pairing-controller.js';
+import { PasskeyController } from './sw/passkey-controller.js';
 import { SealedPrekeySeedStore } from './sw/prekey-seed-store.js';
 import { RelayConnection } from './sw/relay-connection.js';
 import { SaveOfferController, type BadgePort } from './sw/save-offer-controller.js';
-import { syncAutoContentScripts } from './sw/site-access.js';
+import { syncAutoContentScripts, syncPasskeyScripts } from './sw/site-access.js';
 import { ExtensionStateRepository, createEvent } from './sw/state-repository.js';
 import { ChromeTabGateway } from './sw/tab-gateway.js';
 import { ChromeTrustRepository } from './sw/trust-repository.js';
@@ -100,12 +104,20 @@ const saveOffers: SaveOfferController = new SaveOfferController({
   hasActiveSession: (): boolean => pairing.hasActiveSession(),
 });
 
+const passkeys: PasskeyController = new PasskeyController({
+  repository,
+  sendToMobile: (message) => pairing.sendEncrypted(message),
+  hasActiveSession: (): boolean => pairing.hasActiveSession(),
+  isEnabled: loadPasskeysEnabled,
+});
+
 const injection: InjectionController = new InjectionController({
   repository,
   tabs,
   sendToMobile: (message) => pairing.sendEncrypted(message),
   hasActiveSession: (): boolean => pairing.hasActiveSession(),
   onSaveResult: (message) => saveOffers.handleResult(message),
+  onPasskeyResponse: (message) => passkeys.handleResponse(message),
 });
 
 const pairing: PairingController = new PairingController({
@@ -115,7 +127,10 @@ const pairing: PairingController = new PairingController({
   trust,
   deviceLabel: describeBrowser(navigator.userAgent),
   onDecryptedMessage: (message): Promise<void> => injection.handleMobileMessage(message),
-  onSessionReset: () => injection.clearPendingOverride(),
+  onSessionReset: () => {
+    injection.clearPendingOverride();
+    passkeys.cancelPending();
+  },
   onSessionReady: () => void saveOffers.flushQueued(),
   mailbox: new MailboxDeviceClient({
     api: new FetchMailboxApi(),
@@ -187,6 +202,10 @@ async function executeContentMessage(message: ContentToSwMessage, sender: chrome
       );
     case 'CONTENT_SAVE_DECISION':
       return { status: await saveOffers.decide(message.captureId, message.decision, false) };
+    case 'CONTENT_PASSKEY_REQUEST':
+      // La página pudo despertar al Service Worker: primero se restaura la sesión con el teléfono.
+      await pairing.hydrate();
+      return passkeys.handleRequest({ url: sender.url ?? tab.url ?? '', title: tab.title ?? '' }, message.request);
   }
 }
 
@@ -208,6 +227,7 @@ chrome.runtime.onInstalled.addListener(() => {
     });
   });
   void syncAutoContentScripts();
+  void loadPasskeysEnabled().then(syncPasskeyScripts);
 });
 
 // El atajo y el menú conceden `activeTab` sobre esa pestaña, como el botón «Detectar».
@@ -224,13 +244,29 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 
 // Activar o desactivar un sitio en el Popup cambia los permisos: el registro se alinea solo.
 const onSitesChanged = (enabled: boolean) => (): void => {
-  void syncAutoContentScripts().then(async () => {
+  void Promise.all([syncAutoContentScripts(), loadPasskeysEnabled().then(syncPasskeyScripts)]).then(async () => {
     repository.update({ lastEvent: createEvent(enabled ? 'site.enabled' : 'site.disabled') });
     await repository.publish();
   });
 };
 chrome.permissions.onAdded.addListener(onSitesChanged(true));
 chrome.permissions.onRemoved.addListener(onSitesChanged(false));
+
+// El Popup cambia el ajuste «Llaves de acceso con el teléfono»: se registran o retiran los scripts.
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  const change = changes[PASSKEYS_ENABLED_KEY];
+  if (areaName !== 'local' || !change) {
+    return;
+  }
+  const enabled = change.newValue === true;
+  void syncPasskeyScripts(enabled).then(async () => {
+    if (!enabled) {
+      passkeys.cancelPending();
+    }
+    repository.update({ lastEvent: createEvent(enabled ? 'passkeys.enabled' : 'passkeys.disabled') });
+    await repository.publish();
+  });
+});
 
 // Envío clásico de formulario: tras cargar la página siguiente se vuelve a ofrecer guardar.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {

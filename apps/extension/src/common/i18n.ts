@@ -66,6 +66,9 @@ const resources = {
           'Muestra el botón de TapKeyPass en los campos y ofrece guardar accesos sin pulsar «Detectar». Solo en {{host}}.',
         siteAccessUnsupported: 'Disponible solo en sitios HTTPS.',
         shortcutHint: 'Atajo: Alt+Shift+K. También en el menú del botón derecho.',
+        passkeysTitle: 'Llaves de acceso con el teléfono',
+        passkeysHint:
+          'En los sitios activados, tu teléfono crea y usa las llaves de acceso (passkeys) con tu huella o rostro. Si no está conectado, el navegador usa su propio método.',
         phishingTitle: 'Advertencia Anti-Phishing',
         phishingBody:
           'El dominio de la credencial ({{expected}}) no coincide con la pestaña activa ({{active}}). Verifica que no sea un sitio clonado antes de continuar.',
@@ -131,6 +134,18 @@ const resources = {
           enabled: 'TapKeyPass activado en el sitio.',
           disabled: 'TapKeyPass desactivado en el sitio.',
         },
+        passkey: {
+          requested: '{{site}} pide una llave de acceso: confírmalo en tu teléfono.',
+          created: 'Llave de acceso de {{site}} creada en tu teléfono.',
+          asserted: 'Sesión iniciada en {{site}} con la llave de tu teléfono.',
+          cancelled: 'Llave de acceso de {{site}} cancelada.',
+          fallback: '{{site}} usará el método del navegador.',
+          excluded: 'Tu teléfono ya guarda una llave de {{site}} para esa cuenta.',
+        },
+        passkeys: {
+          enabled: 'Llaves de acceso con el teléfono activadas.',
+          disabled: 'Llaves de acceso con el teléfono desactivadas.',
+        },
       },
       errors: {
         loadFailed: 'No se pudo cargar el estado de la extensión.',
@@ -139,6 +154,7 @@ const resources = {
         relayInvalid: 'La URL del servidor relay no es válida.',
         detectFailed: 'No se pudieron detectar campos en la pestaña activa.',
         siteAccessFailed: 'No se pudo cambiar el permiso del sitio.',
+        passkeysFailed: 'No se pudo cambiar el ajuste de llaves de acceso.',
       },
     },
   },
@@ -198,6 +214,9 @@ const resources = {
           'Shows the TapKeyPass button in fields and offers to save sign-ins without pressing “Detect”. Only on {{host}}.',
         siteAccessUnsupported: 'Only available on HTTPS sites.',
         shortcutHint: 'Shortcut: Alt+Shift+K. Also in the right-click menu.',
+        passkeysTitle: 'Passkeys with your phone',
+        passkeysHint:
+          'On enabled sites, your phone creates and uses passkeys with your fingerprint or face. If it is not connected, the browser uses its own method.',
         phishingTitle: 'Anti-Phishing Warning',
         phishingBody:
           'The credential domain ({{expected}}) does not match the active tab ({{active}}). Verify this is not a cloned site before proceeding.',
@@ -263,6 +282,18 @@ const resources = {
           enabled: 'TapKeyPass turned on for the site.',
           disabled: 'TapKeyPass turned off for the site.',
         },
+        passkey: {
+          requested: '{{site}} is asking for a passkey: confirm it on your phone.',
+          created: '{{site}} passkey created on your phone.',
+          asserted: 'Signed in to {{site}} with your phone’s passkey.',
+          cancelled: '{{site}} passkey cancelled.',
+          fallback: '{{site}} will use the browser’s method.',
+          excluded: 'Your phone already stores a {{site}} passkey for that account.',
+        },
+        passkeys: {
+          enabled: 'Passkeys with your phone turned on.',
+          disabled: 'Passkeys with your phone turned off.',
+        },
       },
       errors: {
         loadFailed: 'Could not load the extension state.',
@@ -271,6 +302,7 @@ const resources = {
         relayInvalid: 'The relay server URL is not valid.',
         detectFailed: 'Could not detect fields on the active tab.',
         siteAccessFailed: 'Could not change the site permission.',
+        passkeysFailed: 'Could not change the passkey setting.',
       },
     },
   },

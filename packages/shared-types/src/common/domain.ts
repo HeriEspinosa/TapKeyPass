@@ -127,6 +127,38 @@ export function extractRegistrableDomain(hostname: string | null): string | null
 }
 
 /**
+ * Regla de WebAuthn para el identificador del sitio (`rpId`) frente al origen de la página:
+ * - El origen debe ser HTTPS, o `http://localhost` (contexto seguro de desarrollo).
+ * - El `rpId` debe ser el host del origen o un dominio padre suyo (`login.ejemplo.com` puede
+ *   usar `ejemplo.com`, pero `www.ejemplo.com` NO puede usar `login.ejemplo.com`).
+ * - El `rpId` no puede ser un sufijo público (`com`, `co.uk`) ni una dirección IP.
+ *
+ * Es más estricta que `evaluateDomainMatch`, que acepta cualquier subdominio del mismo sitio.
+ */
+export function isValidWebAuthnRpId(rpId: string, origin: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  const secure = url.protocol === 'https:' || (url.protocol === 'http:' && host === 'localhost');
+  if (!secure || IPV4_REGEX.test(host) || host.includes(':') || host.startsWith('[')) {
+    return false;
+  }
+  const candidate = rpId.trim().toLowerCase();
+  if (candidate.length === 0 || extractHostname(candidate) !== candidate) {
+    return false;
+  }
+  if (host !== candidate && !host.endsWith(`.${candidate}`)) {
+    return false;
+  }
+  const site = extractRegistrableDomain(host);
+  return site !== null && (candidate === site || candidate.endsWith(`.${site}`));
+}
+
+/**
  * Evalúa si el dominio de la credencial almacenada corresponde de forma segura
  * al origen/URL actualmente abierto en la pestaña del navegador.
  */

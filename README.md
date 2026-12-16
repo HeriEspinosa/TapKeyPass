@@ -28,6 +28,8 @@
 
 **Autocompletado avanzado y Firefox (Fase 5a):** si escribes a mano un acceso en una página, TapKeyPass ofrece **guardarlo en el teléfono** (con biometría y sin que la contraseña toque el disco del navegador). El teléfono también envía el **código 2FA** vigente al campo de la página, solo si el sitio coincide, y puede **crear cuentas** con una contraseña generada por él. Para rellenar hay un botón propio dentro de los campos, el atajo **Alt+Shift+K** y el menú contextual; la activación permanente es opcional y se concede sitio por sitio. La misma extensión se genera para **Firefox** y pasa la validación oficial de Mozilla (`web-ext lint`).
 
+**Llaves de acceso con el teléfono (Fase 5b):** si el usuario lo activa, el teléfono actúa como autenticador WebAuthn: crea las llaves de acceso (passkeys) de los sitios, las guarda cifradas en la bóveda y firma los inicios de sesión con biometría. La clave privada nunca sale del teléfono y la firma solo se hace tras comprobar que el sitio corresponde a la página abierta. Si el teléfono no está o el usuario prefiere otro método, el navegador usa el suyo.
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -126,7 +128,7 @@ pnpm lint            # ESLint 10 + typescript-eslint + react-hooks
 pnpm test            # Suite completa Vitest (cripto PQ, TOTP RFC 6238, relay E2E, DOM/Shadow DOM, móvil y nav.js)
 # Con TEST_DATABASE_URL definido, la suite del buzón se repite contra PostgreSQL real
 pnpm test:e2e        # E2E real en Chromium cargando la extensión MV3 compilada + Relay + Sandbox + Presentación
-pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login (también /register, /shadow-dom, /phishing y /otp)
+pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login (también /register, /shadow-dom, /phishing, /otp y, en http://localhost, /passkey)
 pnpm build           # Compilación total de paquetes, servidor y extensión MV3
 pnpm --filter @tapkeypass/extension build:firefox  # Versión para Firefox en apps/extension/dist-firefox
 pnpm --filter @tapkeypass/extension lint:firefox   # Validación oficial de Mozilla (web-ext lint)

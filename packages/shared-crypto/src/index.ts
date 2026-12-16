@@ -5,6 +5,7 @@
 
 export * from './core/aead.js';
 export * from './core/bytes.js';
+export * from './core/cbor.js';
 export * from './core/hybrid-kem.js';
 export * from './core/identity.js';
 export * from './core/kdf.js';
@@ -24,5 +25,6 @@ export * from './protocol/sealed-envelope.js';
 export * from './protocol/session-engine.js';
 export * from './protocol/vault-cipher.js';
 export * from './protocol/vault-v2-cipher.js';
+export * from './protocol/webauthn-authenticator.js';
 export * from './protocol/workspace-changes.js';
 export * from './protocol/workspace-roster.js';

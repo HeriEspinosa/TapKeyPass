@@ -21,6 +21,9 @@
  * (`save_credential_offer`); el teléfono responde solo con el resultado, nunca con datos. El
  * teléfono también puede enviar el código 2FA vigente (`totp_inject`) para el campo de código.
  *
+ * Fase 5b: el navegador puede pedir crear o usar una llave de acceso (`passkey_request`); el
+ * teléfono responde con la atestación o la firma (`passkey_response`), nunca con la clave privada.
+ *
  * Siempre: la bóveda completa nunca viaja hacia la extensión; solo la credencial autorizada.
  * Esta capa no produce textos visibles: emite `AppNotice` tipados que la interfaz traduce.
  */
@@ -48,6 +51,8 @@ import {
   type HandshakePqOffer,
   type KemSuiteId,
   type PairingQrPayload,
+  type PasskeyRequest,
+  type PasskeyResult,
   type RelayClientMessage,
   type TrustedDeviceRecord,
 } from '@tapkeypass/shared-types';
@@ -130,6 +135,8 @@ export interface MobileRelayClientCallbacks {
   readonly onTrustedSessionRestored: (deviceId: string) => void;
   /** El navegador ofrece guardar un inicio de sesión escrito por el usuario. */
   readonly onSaveOffer: (offer: BrowserSaveOffer) => void;
+  /** Un sitio pidió crear o usar una llave de acceso. */
+  readonly onPasskeyRequest: (request: PasskeyRequest) => void;
 }
 
 type ConnectionMode =
@@ -280,6 +287,12 @@ export class MobileRelaySyncClient {
       code,
       sentAt: Date.now(),
     });
+  }
+
+  /** Responde a una petición de llave de acceso (atestación, firma o la decisión del usuario). */
+  public sendPasskeyResponse(requestId: string, result: PasskeyResult): void {
+    this.assertPaired();
+    this.sendEncrypted({ kind: 'passkey_response', requestId, result, respondedAt: Date.now() });
   }
 
   private assertPaired(): void {
@@ -569,7 +582,12 @@ export class MobileRelaySyncClient {
         });
         return;
 
+      case 'passkey_request':
+        this.callbacks.onPasskeyRequest(message);
+        return;
+
       case 'device_trust_confirm':
+      case 'passkey_response':
       case 'credential_inject':
       case 'save_credential_result':
       case 'totp_inject':

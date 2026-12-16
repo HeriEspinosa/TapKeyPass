@@ -397,6 +397,39 @@ flowchart LR
 - **Registro asistido:** con una pestaña de registro preparada, el teléfono genera la contraseña, la guarda y la envía con `credential_inject`, que rellena contraseña y confirmación.
 - **Entradas al flujo:** botón del Popup, botón dentro del campo, atajo `Alt+Shift+K` y menú contextual. Todas terminan en `detectAndPrepareTab`.
 
+## 4-quinquies. Llaves de Acceso con el Teléfono (Fase 5b)
+
+| Pieza | Ubicación | Qué hace |
+| :--- | :--- | :--- |
+| Regla del `rpId` y contratos | `packages/shared-types` (`isValidWebAuthnRpId`, `PasskeyItem`, `passkey_request` / `passkey_response`) | Valida el sitio frente al origen y define los mensajes y el elemento de la bóveda. |
+| Autenticador | `packages/shared-crypto/src/protocol/webauthn-authenticator.ts` + `core/cbor.ts` | Crea llaves P-256, arma `clientDataJSON`, datos del autenticador y atestación `none`, y firma ES256. |
+| Interceptor | `apps/extension/src/core/passkey-interceptor.ts` → `passkey-main.js` (mundo de la página) | Envuelve `navigator.credentials` y construye el `PublicKeyCredential`. |
+| Puente | `apps/extension/src/infrastructure/passkey-bridge.ts` (mundo aislado) | Pasa peticiones y respuestas entre la página y el Service Worker. |
+| Controlador | `apps/extension/src/infrastructure/sw/passkey-controller.ts` | Pone el origen real, valida, envía al teléfono y espera con caducidad. |
+| Decisiones del teléfono | `apps/mobile/src/core/passkey-requests.ts` | Rechazar, crear, elegir, avisar de llave existente o delegar en el navegador. |
+| Interfaz | `PasskeySheet` (hoja global) y `app/passkey/[id].tsx` | Aprobar con biometría y ver, mover o borrar llaves. |
+
+```mermaid
+sequenceDiagram
+    participant S as Sitio (página)
+    participant I as Interceptor (mundo de la página)
+    participant B as Puente (mundo aislado)
+    participant SW as Service Worker
+    participant M as Teléfono
+    S->>I: navigator.credentials.get({ challenge, rpId })
+    I->>B: tapkeypass:passkey-request (JSON)
+    B->>SW: CONTENT_PASSKEY_REQUEST
+    Note over SW: Origen = sender.url<br/>rpId válido para ese origen (regla de WebAuthn)
+    SW->>M: passkey_request (cifrado PQ-E2EE)
+    Note over M: Comprueba el rpId otra vez<br/>Hoja + biometría
+    M->>M: clientDataJSON propio + firma ES256 con la llave de la bóveda
+    M->>SW: passkey_response (firma, nunca la clave)
+    SW->>B: Resultado
+    B->>I: tapkeypass:passkey-response
+    I->>S: PublicKeyCredential
+    Note over I,S: Si el resultado es «fallback», el interceptor<br/>llama al método original del navegador
+```
+
 ---
 
 ## 5. Flujo Completo de Operación en Tiempo Real

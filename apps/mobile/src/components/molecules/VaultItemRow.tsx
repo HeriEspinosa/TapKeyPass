@@ -1,13 +1,14 @@
 /**
- * Molécula: fila de la lista para notas seguras y secretos de API.
+ * Molécula: fila de la lista para notas seguras, secretos de API y llaves de acceso.
  * Autor: Ing. Heri Espinosa
  *
  * Nunca muestra el contenido secreto: solo el título, el tipo, el espacio y,
- * en los secretos de API, el entorno (producción, pruebas o desarrollo).
+ * en los secretos de API, el entorno (producción, pruebas o desarrollo). Las llaves de acceso
+ * se titulan con el nombre del sitio.
  */
 
-import type { ApiSecretItem, SecureNoteItem, Workspace } from '@tapkeypass/shared-types';
-import { KeyRound, StickyNote } from 'lucide-react-native';
+import type { ApiSecretItem, PasskeyItem, SecureNoteItem, Workspace } from '@tapkeypass/shared-types';
+import { KeyRound, KeySquare, StickyNote } from 'lucide-react-native';
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, useThemedStyles } from '../../common/hooks/use-app-theme.js';
@@ -15,7 +16,7 @@ import { type MobileTheme } from '../../common/tokens.js';
 import { WorkspaceGlyph } from '../atoms/WorkspaceGlyph.js';
 
 interface VaultItemRowProps {
-  readonly item: SecureNoteItem | ApiSecretItem;
+  readonly item: SecureNoteItem | ApiSecretItem | PasskeyItem;
   readonly workspace: Workspace | undefined;
   /** Texto ya traducido del tipo y, si aplica, del entorno. */
   readonly subtitle: string;
@@ -26,8 +27,9 @@ export const VaultItemRow: React.FC<VaultItemRowProps> = React.memo(({ item, wor
   const theme = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const handleOpen = useCallback(() => onOpen(item.id), [item.id, onOpen]);
-  const title = item.type === 'secure_note' ? item.title : item.name;
-  const Icon = item.type === 'secure_note' ? StickyNote : KeyRound;
+  const title =
+    item.type === 'secure_note' ? item.title : item.type === 'passkey' ? (item.rpName ?? item.rpId) : item.name;
+  const Icon = item.type === 'secure_note' ? StickyNote : item.type === 'passkey' ? KeySquare : KeyRound;
 
   return (
     <Pressable

@@ -218,3 +218,20 @@
 > Y al crear una cuenta nueva, el teléfono inventa una contraseña fuerte, la guarda y la escribe por ti. Tú solo pulsas «Crear cuenta».
 >
 > Todo esto funciona también en Firefox, con el mismo código y la validación oficial de Mozilla.
+
+---
+
+## Escena 12 — Llaves de Acceso con el Teléfono (10:00 – 11:00)
+
+**Acción en pantalla:** En el Popup de la extensión, activar «Llaves de acceso con el teléfono». Abrir el sandbox en `http://localhost:4177/passkey` y pulsar «Crear llave de acceso». En el teléfono, mostrar la hoja «Llave de acceso», elegir el espacio, tocar «Crear llave» y poner la huella. En la página aparece «Registro verificado» y «Autenticador: TapKeyPass». Pulsar «Entrar con llave de acceso», confirmar en el teléfono y ver «Inicio de sesión verificado». Por último, tocar «Usar otro método» para mostrar el diálogo del navegador.
+
+**Guion para Qwen3-TTS:**
+> Cada vez más sitios dejan atrás las contraseñas y usan llaves de acceso. Con TapKeyPass, tu teléfono es esa llave.
+>
+> Activas la opción una sola vez en la extensión. Cuando un sitio te ofrece crear una llave, el teléfono te muestra para qué sitio y qué cuenta es. Pones la huella y listo.
+>
+> Para entrar, el sitio envía un reto. El teléfono comprueba que la página es de verdad ese sitio, firma el reto y el sitio verifica la firma. La clave privada nunca sale de tu bóveda.
+>
+> Si una página falsa pide una llave de otro dominio, el teléfono se niega a firmar.
+>
+> Y si prefieres otro método, un toque te devuelve al diálogo de siempre del navegador.

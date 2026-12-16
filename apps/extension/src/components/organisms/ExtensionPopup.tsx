@@ -27,6 +27,7 @@ import { StatusBadge } from '../atoms/StatusBadge.js';
 import { PhishingWarningCard } from '../molecules/PhishingWarningCard.js';
 import { QrPairingCard } from '../molecules/QrPairingCard.js';
 import { SaveOfferCard } from '../molecules/SaveOfferCard.js';
+import { PasskeyCard } from '../molecules/PasskeyCard.js';
 import { SiteAccessCard } from '../molecules/SiteAccessCard.js';
 import { TrustCard } from '../molecules/TrustCard.js';
 
@@ -47,6 +48,9 @@ export const ExtensionPopup: React.FC = () => {
     siteAccess,
     loadSiteAccess,
     setSiteAccess,
+    passkeysEnabled,
+    loadPasskeys,
+    setPasskeysEnabled,
     applyPushedState,
   } = usePopupStore();
 
@@ -55,6 +59,7 @@ export const ExtensionPopup: React.FC = () => {
   useEffect(() => {
     void hydrate();
     void loadSiteAccess();
+    void loadPasskeys();
 
     const listener = (message: unknown): void => {
       if (
@@ -72,7 +77,7 @@ export const ExtensionPopup: React.FC = () => {
     return () => {
       chrome.runtime.onMessage.removeListener(listener);
     };
-  }, [hydrate, loadSiteAccess, applyPushedState]);
+  }, [hydrate, loadSiteAccess, loadPasskeys, applyPushedState]);
 
   useEffect(() => {
     if (state?.relayUrl) {
@@ -295,6 +300,10 @@ export const ExtensionPopup: React.FC = () => {
 
         {siteAccess ? (
           <SiteAccessCard site={siteAccess} busy={busy} onToggle={(enabled) => void setSiteAccess(enabled)} />
+        ) : null}
+
+        {passkeysEnabled !== null ? (
+          <PasskeyCard enabled={passkeysEnabled} busy={busy} onToggle={(enabled) => void setPasskeysEnabled(enabled)} />
         ) : null}
 
         {/* Configuración del Relay */}

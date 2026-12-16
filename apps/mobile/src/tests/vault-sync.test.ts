@@ -173,7 +173,15 @@ type Phone = Awaited<ReturnType<typeof phone>>;
 function titles(target: Phone): string[] {
   return target.vault
     .getVaultSnapshot()
-    .items.map((item) => (item.type === 'secure_note' ? item.title : item.type === 'login' ? item.serviceName : item.name))
+    .items.map((item) =>
+      item.type === 'secure_note'
+        ? item.title
+        : item.type === 'login'
+          ? item.serviceName
+          : item.type === 'api_secret'
+            ? item.name
+            : item.rpId,
+    )
     .sort();
 }
 

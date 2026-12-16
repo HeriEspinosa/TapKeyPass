@@ -29,6 +29,7 @@ import {
 import {
   CreateApiSecretInputSchema,
   CreateCredentialInputSchema,
+  CreatePasskeyInputSchema,
   CreateSecureNoteInputSchema,
   CreateWorkspaceInputSchema,
   TapKeyPassError,
@@ -48,10 +49,12 @@ import {
   type Argon2Params,
   type CreateApiSecretInput,
   type CreateCredentialInput,
+  type CreatePasskeyInput,
   type CreateSecureNoteInput,
   type CreateWorkspaceInput,
   type EncryptedVaultBackup,
   type LoginItem,
+  type PasskeyItem,
   type SecureNoteItem,
   type UpdateApiSecretInput,
   type UpdateCredentialInput,
@@ -429,6 +432,42 @@ export class VaultService {
     const updated: ApiSecretItem = { ...existing, ...parsed.data, updatedAt: nowIso };
     await this.replaceItem(updated, nowIso);
     return updated;
+  }
+
+  // ───────────────────────────── Llaves de acceso ─────────────────────────────
+
+  /**
+   * Guarda una llave de acceso recién creada para un sitio (Fase 5b). La clave privada queda
+   * cifrada con la Clave de Espacio, como cualquier otro secreto de la bóveda.
+   */
+  public async addPasskey(rawInput: CreatePasskeyInput, workspaceId?: string): Promise<PasskeyItem> {
+    const vault = this.requireVault();
+    const parsed = CreatePasskeyInputSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      throw new ValidationError('Los datos de la llave de acceso no superaron la validación.');
+    }
+    const nowIso = new Date().toISOString();
+    const passkey: PasskeyItem = {
+      type: 'passkey',
+      id: randomUuid(),
+      workspaceId: this.requireWorkspace(workspaceId ?? this.defaultWorkspaceId()).id,
+      ...parsed.data,
+      signCount: 0,
+      tags: [],
+      favorite: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      lastUsedAt: nowIso,
+    };
+    await this.commit({ ...vault, items: [passkey, ...vault.items] }, nowIso);
+    return passkey;
+  }
+
+  /** Registra el último uso de una llave de acceso tras un inicio de sesión firmado. */
+  public async markPasskeyUsed(passkeyId: string): Promise<void> {
+    const existing = this.requireItem(passkeyId, 'passkey');
+    const nowIso = new Date().toISOString();
+    await this.replaceItem({ ...existing, lastUsedAt: nowIso }, nowIso);
   }
 
   // ─────────────────────────── Elementos (genérico) ───────────────────────────

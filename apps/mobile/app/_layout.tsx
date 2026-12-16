@@ -10,6 +10,8 @@
  *
  * Fase 5: también se monta la hoja global de ofertas de guardado que llegan del navegador, y se
  * registra la pantalla de registro asistido (`credential/signup`).
+ *
+ * Fase 5b: hoja global de peticiones de llaves de acceso y detalle de cada llave (`passkey/[id]`).
  */
 
 import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
@@ -25,6 +27,7 @@ import { useMobileAppStore } from '../src/common/app-store.js';
 import '../src/common/i18n.js';
 import { useAppTheme } from '../src/common/hooks/use-app-theme.js';
 import { SafetyCodeSheet } from '../src/components/organisms/SafetyCodeSheet.js';
+import { PasskeySheet } from '../src/components/organisms/PasskeySheet.js';
 import { SaveOfferSheet } from '../src/components/organisms/SaveOfferSheet.js';
 import { BRAND_FONT_ASSETS } from '../src/infrastructure/brand-fonts.js';
 import { ensureMobileCryptoBootstrap } from '../src/infrastructure/crypto-bootstrap.js';
@@ -101,6 +104,7 @@ export default function RootLayout(): React.ReactElement {
           options={{ title: t('detail.title') }}
         />
         <Stack.Screen name="item/[id]" options={{ title: t('items.detailTitle') }} />
+        <Stack.Screen name="passkey/[id]" options={{ title: t('items.types.passkey') }} />
         <Stack.Screen
           name="recovery/restore"
           options={{ title: t('restore.title'), presentation: 'modal' }}
@@ -116,6 +120,7 @@ export default function RootLayout(): React.ReactElement {
       </Stack>
       <SafetyCodeSheet />
       <SaveOfferSheet />
+      <PasskeySheet />
     </SafeAreaProvider>
   );
 }

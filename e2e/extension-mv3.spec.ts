@@ -5,6 +5,10 @@
  *
  * Fase 5: guardar en el teléfono un acceso escrito a mano (aviso en la página y tarjeta del Popup)
  * y escribir el código 2FA enviado por el teléfono, bloqueado si el sitio no coincide.
+ *
+ * Fase 5b: llaves de acceso. Un sitio WebAuthn del sandbox crea una llave y entra con ella; el
+ * teléfono simulado usa el autenticador real de `shared-crypto` y el sitio verifica la firma con
+ * WebCrypto. Si el teléfono responde «otro método», actúa el autenticador virtual de Chromium.
  */
 
 import { chromium, expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
@@ -16,13 +20,17 @@ import { resolve } from 'node:path';
 import {
   acceptHandshakeOfferOnMobile,
   constantTimeEqual,
+  createPasskey,
   decodeBase64Url,
+  encodeBase64Url,
+  signPasskeyAssertion,
   parsePairingQrUri,
   randomUuid,
   type SessionCryptoEngine,
 } from '../packages/shared-crypto/dist/index.js';
 import {
   RelayServerMessageSchema,
+  type DecryptedChannelMessage,
   type RelayServerMessage,
 } from '../packages/shared-types/dist/index.js';
 import { createSandboxServer } from '../tools/sandbox/server.mjs';
@@ -173,6 +181,33 @@ async function prepareTab(popupPage: Page, targetUrl: string): Promise<void> {
       throw new Error('DETECT_AND_PREPARE_TAB falló.');
     }
   }, targetUrl);
+}
+
+type PasskeyRequestMessage = Extract<DecryptedChannelMessage, { kind: 'passkey_request' }>;
+
+/** Lee tramas del teléfono simulado hasta recibir una petición de llave de acceso. */
+async function nextPasskeyRequest(peer: SimulatedMobilePeer, engine: SessionCryptoEngine): Promise<PasskeyRequestMessage> {
+  for (;;) {
+    const frame = await peer.nextMessage(15_000);
+    if (frame.type !== 'encrypted_frame') {
+      continue;
+    }
+    const message = engine.decryptFrame(frame);
+    if (message.kind === 'passkey_request') {
+      return message;
+    }
+  }
+}
+
+/** Cuenta los scripts de llaves registrados por el Service Worker (vista desde el Popup). */
+async function registeredPasskeyScripts(popupPage: Page): Promise<number> {
+  return popupPage.evaluate(async () => {
+    const api = (globalThis as unknown as {
+      chrome: { scripting: { getRegisteredContentScripts: () => Promise<{ id: string }[]> } };
+    }).chrome;
+    const scripts = await api.scripting.getRegisteredContentScripts();
+    return scripts.filter((script) => script.id.startsWith('tapkeypass-passkey-')).length;
+  });
 }
 
 async function getExtensionServiceWorker(context: BrowserContext): Promise<Worker> {
@@ -487,6 +522,127 @@ test.describe('TapKeyPass E2E Real — Extensión MV3 + Relay Compilado + Sandbo
     await expect(loginPage.locator('#otp-code')).toHaveValue('');
 
     await loginPage.close();
+    await popupPage.close();
+  });
+
+  test('Fase 5b: el teléfono crea y usa llaves de acceso que el sitio verifica, con respaldo al autenticador del navegador', async () => {
+    const peer = mobilePeer;
+    expect(peer, 'Los tests anteriores deben dejar el teléfono emparejado.').not.toBeNull();
+    if (!peer?.engine) {
+      return;
+    }
+    const engine = peer.engine;
+    const popupPage = await context.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+
+    // Desactivado por defecto: el usuario lo activa en el Popup.
+    const passkeySwitch = popupPage.getByRole('switch', { name: /Llaves de acceso con el teléfono/i });
+    await expect(passkeySwitch).not.toBeChecked();
+    await passkeySwitch.check();
+    await expect.poll(() => registeredPasskeyScripts(popupPage), { timeout: 5_000 }).toBe(2);
+
+    // WebAuthn no admite IP: el sitio de prueba se abre en localhost.
+    const sitePage = await context.newPage();
+    const port = new URL(sandboxBaseUrl).port;
+    const siteOrigin = `http://localhost:${port}`;
+    await sitePage.goto(`${siteOrigin}/passkey`);
+
+    // --- 1. Crear la llave en el teléfono ---
+    await sitePage.locator('#pk-register').click();
+    const createRequest = await nextPasskeyRequest(peer, engine);
+    expect(createRequest.operation).toBe('create');
+    expect(createRequest.origin).toBe(siteOrigin);
+    expect(createRequest.rpId).toBe('localhost');
+    expect(createRequest.user?.name).toBe('ana@sandbox.test');
+    const created = createPasskey({
+      rpId: createRequest.rpId,
+      origin: createRequest.origin,
+      challenge: decodeBase64Url(createRequest.challengeB64),
+    });
+    peer.sendEncrypted({
+      kind: 'passkey_response',
+      requestId: createRequest.requestId,
+      result: {
+        outcome: 'created',
+        credentialIdB64: encodeBase64Url(created.credentialId),
+        clientDataJsonB64: encodeBase64Url(created.clientDataJson),
+        attestationObjectB64: encodeBase64Url(created.attestationObject),
+        authenticatorDataB64: encodeBase64Url(created.authenticatorData),
+        publicKeySpkiB64: encodeBase64Url(created.publicKeySpki),
+      },
+      respondedAt: Date.now(),
+    });
+    await expect(sitePage.locator('#pk-status')).toHaveText('Registro verificado.');
+    await expect(sitePage.locator('#pk-authenticator')).toHaveText('Autenticador: TapKeyPass (teléfono)');
+
+    // --- 2. Entrar con la llave: el sitio verifica la firma con WebCrypto ---
+    await sitePage.locator('#pk-login').click();
+    const getRequest = await nextPasskeyRequest(peer, engine);
+    expect(getRequest.operation).toBe('get');
+    expect(getRequest.credentialIdsB64).toEqual([encodeBase64Url(created.credentialId)]);
+    const assertion = signPasskeyAssertion({
+      rpId: getRequest.rpId,
+      origin: getRequest.origin,
+      challenge: decodeBase64Url(getRequest.challengeB64),
+      secretKey: created.secretKey,
+    });
+    peer.sendEncrypted({
+      kind: 'passkey_response',
+      requestId: getRequest.requestId,
+      result: {
+        outcome: 'asserted',
+        credentialIdB64: encodeBase64Url(created.credentialId),
+        clientDataJsonB64: encodeBase64Url(assertion.clientDataJson),
+        authenticatorDataB64: encodeBase64Url(assertion.authenticatorData),
+        signatureB64: encodeBase64Url(assertion.signature),
+        userHandleB64: createRequest.user?.idB64 ?? 'AA',
+      },
+      respondedAt: Date.now(),
+    });
+    await expect(sitePage.locator('#pk-status')).toHaveText('Inicio de sesión verificado.');
+
+    // --- 3. «Usar otro método»: responde el autenticador propio del navegador ---
+    const cdp = await context.newCDPSession(sitePage);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    await sitePage.locator('#pk-register').click();
+    const fallbackRequest = await nextPasskeyRequest(peer, engine);
+    peer.sendEncrypted({
+      kind: 'passkey_response',
+      requestId: fallbackRequest.requestId,
+      result: { outcome: 'fallback' },
+      respondedAt: Date.now(),
+    });
+    await expect(sitePage.locator('#pk-status')).toHaveText('Registro verificado.');
+    await expect(sitePage.locator('#pk-authenticator')).toHaveText('Autenticador: otro autenticador');
+
+    // --- 4. Cancelar en el teléfono: el sitio recibe NotAllowedError ---
+    await sitePage.locator('#pk-login').click();
+    const cancelRequest = await nextPasskeyRequest(peer, engine);
+    peer.sendEncrypted({
+      kind: 'passkey_response',
+      requestId: cancelRequest.requestId,
+      result: { outcome: 'cancelled' },
+      respondedAt: Date.now(),
+    });
+    await expect(sitePage.locator('#pk-status')).toContainText('NotAllowedError');
+
+    // Al apagar el ajuste, TapKeyPass deja de tocar navigator.credentials.
+    await popupPage.bringToFront();
+    await passkeySwitch.uncheck();
+    await expect.poll(() => registeredPasskeyScripts(popupPage), { timeout: 5_000 }).toBe(0);
+
+    await cdp.detach();
+    await sitePage.close();
     await popupPage.close();
   });
 });

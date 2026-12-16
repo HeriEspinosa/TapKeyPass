@@ -8,7 +8,7 @@
  */
 
 import { z } from 'zod';
-import { CRYPTO_ALGORITHMS, PROTOCOL_VERSION } from '../common/constants.js';
+import { CRYPTO_ALGORITHMS, PROTOCOL_VERSION, WEBAUTHN, base64UrlLengthOf } from '../common/constants.js';
 import {
   HandshakeConfirmSchema,
   HandshakePqAnswerSchema,
@@ -121,6 +121,86 @@ export const DetectedFieldsSummarySchema = z.object({
 
 export type DetectedFieldsSummary = z.infer<typeof DetectedFieldsSummarySchema>;
 
+/** Cadena base64url (sin relleno) que decodifica a entre `minBytes` y `maxBytes` bytes. */
+function base64UrlBytes(minBytes: number, maxBytes: number) {
+  return z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .min(base64UrlLengthOf(minBytes))
+    .max(base64UrlLengthOf(maxBytes));
+}
+
+/** Usuario de la cuenta para la que el sitio pide crear una llave de acceso. */
+export const PasskeyUserSchema = z.object({
+  idB64: base64UrlBytes(1, WEBAUTHN.MAX_USER_ID_BYTES),
+  name: z.string().max(255),
+  displayName: z.string().max(255),
+});
+
+export type PasskeyUser = z.infer<typeof PasskeyUserSchema>;
+
+/**
+ * Fase 5b — un sitio pidió crear (`create`) o usar (`get`) una llave de acceso. El ORIGEN lo
+ * pone el Service Worker a partir de la pestaña real (nunca la página). El teléfono comprueba
+ * el `rpId` contra ese origen, construye el `clientDataJSON` y solo entonces firma.
+ */
+export const PasskeyRequestSchema = z.object({
+  kind: z.literal('passkey_request'),
+  requestId: z.string().uuid(),
+  operation: z.enum(['create', 'get']),
+  origin: z.string().url().max(2_048),
+  rpId: z.string().trim().min(1).max(253),
+  rpName: z.string().max(255).optional(),
+  tabTitle: z.string().max(255),
+  challengeB64: base64UrlBytes(WEBAUTHN.MIN_CHALLENGE_BYTES, WEBAUTHN.MAX_CHALLENGE_BYTES),
+  /** Solo en `create`. */
+  user: PasskeyUserSchema.optional(),
+  /** `create`: llaves que el sitio ya conoce (excluidas). `get`: llaves permitidas (vacía = cualquiera). */
+  credentialIdsB64: z
+    .array(base64UrlBytes(1, WEBAUTHN.MAX_CREDENTIAL_ID_BYTES))
+    .max(WEBAUTHN.MAX_CREDENTIAL_IDS),
+  /** Tiempo que el navegador esperará la respuesta (el teléfono cierra la hoja antes). */
+  timeoutMs: z.number().int().min(WEBAUTHN.MIN_TIMEOUT_MS).max(WEBAUTHN.MAX_TIMEOUT_MS),
+  requestedAt: z.number().int().positive(),
+});
+
+export type PasskeyRequest = z.infer<typeof PasskeyRequestSchema>;
+
+/** Resultado de una petición de llave de acceso, sin la clave privada (nunca sale del teléfono). */
+export const PasskeyResultSchema = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('created'),
+    credentialIdB64: base64UrlBytes(16, WEBAUTHN.MAX_CREDENTIAL_ID_BYTES),
+    clientDataJsonB64: base64UrlBytes(32, 4_096),
+    attestationObjectB64: base64UrlBytes(64, 2_048),
+    authenticatorDataB64: base64UrlBytes(37, 1_024),
+    publicKeySpkiB64: base64UrlBytes(91, 91),
+  }),
+  z.object({
+    outcome: z.literal('asserted'),
+    credentialIdB64: base64UrlBytes(16, WEBAUTHN.MAX_CREDENTIAL_ID_BYTES),
+    clientDataJsonB64: base64UrlBytes(32, 4_096),
+    authenticatorDataB64: base64UrlBytes(37, 37),
+    signatureB64: base64UrlBytes(8, 72),
+    userHandleB64: base64UrlBytes(1, WEBAUTHN.MAX_USER_ID_BYTES),
+  }),
+  /** El usuario rechazó en el teléfono, o la ventana caducó. */
+  z.object({ outcome: z.literal('cancelled') }),
+  /** El teléfono no tiene llave para el sitio o el usuario prefirió otro método: usa el del navegador. */
+  z.object({ outcome: z.literal('fallback') }),
+  /** `create`: el teléfono ya guarda una de las llaves excluidas por el sitio. */
+  z.object({ outcome: z.literal('excluded') }),
+]);
+
+export type PasskeyResult = z.infer<typeof PasskeyResultSchema>;
+
+export const PasskeyResponseSchema = z.object({
+  kind: z.literal('passkey_response'),
+  requestId: z.string().uuid(),
+  result: PasskeyResultSchema,
+  respondedAt: z.number().int().positive(),
+});
+
 /**
  * Mensajes de aplicación que viajan exclusivamente DENTRO de una trama cifrada E2EE.
  */
@@ -187,6 +267,8 @@ export const DecryptedChannelMessageSchema = z.discriminatedUnion('kind', [
     code: z.string().regex(/^\d{6,8}$/),
     sentAt: z.number().int().positive(),
   }),
+  PasskeyRequestSchema,
+  PasskeyResponseSchema,
   z.object({
     kind: z.literal('session_unlock_request'),
     challengeId: z.string().uuid(),

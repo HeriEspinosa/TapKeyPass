@@ -2,12 +2,13 @@
  * Servidor HTTP local de Sandbox de pruebas para TapKeyPass (cero dependencias externas).
  * Autor: Ing. Heri Espinosa
  *
- * Expone cinco escenarios reales para probar y grabar la extensión MV3:
+ * Expone seis escenarios reales para probar y grabar la extensión MV3:
  * - /login       : Inicio de sesión clásico con valores sucios pre-llenados + monitor de eventos.
  * - /register    : Formulario de registro (correo + contraseña + confirmación).
  * - /shadow-dom  : Web Component con Shadow DOM abierto.
  * - /phishing    : Sitio clonado para comprobar el bloqueo anti-phishing.
  * - /otp         : Segundo paso con campo de código 2FA (Fase 5).
+ * - /passkey     : Sitio WebAuthn mínimo que crea y verifica llaves de acceso (Fase 5b).
  */
 
 import { createServer } from 'node:http';
@@ -30,6 +31,7 @@ const ROUTE_FILES = {
   '/shadow-dom': 'shadow-dom.html',
   '/phishing': 'phishing.html',
   '/otp': 'otp.html',
+  '/passkey': 'passkey.html',
 };
 
 export function createSandboxServer() {

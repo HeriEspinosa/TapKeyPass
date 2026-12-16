@@ -31,6 +31,7 @@ const UNKNOWN_HOST_PLACEHOLDER = '—';
 type CredentialInjectMessage = Extract<DecryptedChannelMessage, { kind: 'credential_inject' }>;
 type TotpInjectMessage = Extract<DecryptedChannelMessage, { kind: 'totp_inject' }>;
 type SaveResultMessage = Extract<DecryptedChannelMessage, { kind: 'save_credential_result' }>;
+type PasskeyResponseMessage = Extract<DecryptedChannelMessage, { kind: 'passkey_response' }>;
 
 interface PendingSensitiveOverride {
   readonly alert: PendingPhishingAlert;
@@ -59,6 +60,8 @@ export interface InjectionControllerDeps {
   readonly hasActiveSession: () => boolean;
   /** Entrega la respuesta del teléfono a una oferta de guardado. */
   readonly onSaveResult?: (message: SaveResultMessage) => Promise<void>;
+  /** Entrega la respuesta del teléfono a una petición de llave de acceso (Fase 5b). */
+  readonly onPasskeyResponse?: (message: PasskeyResponseMessage) => Promise<void>;
 }
 
 export class InjectionController {
@@ -87,6 +90,10 @@ export class InjectionController {
     }
     if (message.kind === 'save_credential_result') {
       await this.deps.onSaveResult?.(message);
+      return;
+    }
+    if (message.kind === 'passkey_response') {
+      await this.deps.onPasskeyResponse?.(message);
     }
   }
 

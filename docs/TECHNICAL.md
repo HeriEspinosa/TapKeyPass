@@ -246,6 +246,51 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 
 **Límites conocidos (Fase 5a).** La versión para Firefox pasa la validación de Mozilla, pero todavía no se probó de punta a punta en Firefox; las pruebas e2e se ejecutan en Chromium.
 
+### 1.21. Llaves de Acceso con el Teléfono como Autenticador (ADR-021)
+
+**Contexto.** Los sitios migran de contraseñas a llaves de acceso (WebAuthn). Sin soporte, TapKeyPass dejaría fuera justo las cuentas más seguras. El plan pedía empezar con una prueba de concepto: la prueba e2e la valida en Chromium con un sitio que verifica de verdad.
+
+**Decisión.**
+1. **El teléfono es el autenticador** (`packages/shared-crypto/src/protocol/webauthn-authenticator.ts`):
+   - Una clave P-256 por llave, del CSPRNG, con `@noble/curves@2.5.0` (ya era dependencia: no se instaló nada nuevo).
+   - Firma ES256 en DER y atestación `none`.
+   - Datos del autenticador con flags UP, UV, BE y BS, contador 0 y AAGUID propio `876cf6f6-e489-4159-b0d7-7554415baa72`.
+   - Codificador CBOR mínimo propio (`core/cbor.ts`), solo de escritura, probado con los vectores del RFC 8949.
+2. **El teléfono construye `clientDataJSON`** a partir del origen y el reto, y solo firma eso. Nunca firma un hash que le llegue de fuera, así que no puede producir firmas para un origen que no comprobó.
+3. **Regla real de WebAuthn para el `rpId`** (`isValidWebAuthnRpId` en `shared-types`):
+   - Solo el host o un dominio padre suyo.
+   - Nunca un sufijo público ni una IP.
+   - Solo HTTPS o `http://localhost`.
+   - **Desviación del plan:** el plan proponía `evaluateDomainMatch`, que acepta cualquier subdominio del mismo sitio. Sería más laxo que el navegador (`www.ejemplo.com` podría pedir llaves de `login.ejemplo.com`). Se aplica en el Service Worker y otra vez en el teléfono.
+4. **La llave vive en la bóveda** como elemento `passkey`: la clave privada va cifrada con la Clave de Espacio y se replica a los teléfonos vinculados (por eso BE/BS = 1). Crear o usar una llave exige biometría.
+5. **Extensión, solo si el usuario lo activa.** El ajuste «Llaves de acceso con el teléfono» está desactivado por defecto. Al activarlo se registran dos scripts en `document_start`, solo en los sitios HTTPS activados y en `localhost`:
+   - `passkey-main.js` (4,7 KB, mundo de la página): envuelve `navigator.credentials.create/get`.
+   - `passkey-bridge.js` (0,65 KB, mundo aislado): habla con el Service Worker.
+
+   Ninguno de los dos incluye Zod ni la criptografía. El SW toma el origen de `sender.url` y valida todo con Zod.
+6. **Respaldo al navegador (`fallback`):** el interceptor llama al método original en estos casos:
+   - el ajuste está apagado;
+   - no hay canal con el teléfono;
+   - el teléfono no tiene llaves del sitio;
+   - el usuario elige «Usar otro método»;
+   - la petición supera los límites del teléfono;
+   - la petición es condicional (autocompletado del navegador);
+   - el sitio no admite ES256 o exige el autenticador del propio equipo.
+7. **Errores de WebAuthn:** cancelar o caducar produce `NotAllowedError`. Una llave excluida produce `InvalidStateError`, y solo después de que el usuario lo confirme en el teléfono, para que una página no pueda sondear en silencio qué cuentas existen.
+8. **Mensajes nuevos del canal cifrado:**
+   - `passkey_request`: reto, `rpId`, origen, usuario, listas de llaves y ventana de espera de 30 s a 2 min.
+   - `passkey_response`: atestación, firma o decisión del usuario.
+
+   La clave privada nunca viaja.
+
+**Límites conocidos (Fase 5b).**
+- Solo ES256. Si un sitio exige otro algoritmo, se usa el método del navegador.
+- Si la página aborta la operación (`AbortSignal`), el teléfono no se entera: si el usuario aprueba después, la llave creada queda en la bóveda sin que el sitio la conozca (puede borrarse a mano).
+- Solo marco principal: las llaves pedidas desde un `iframe` las atiende el navegador.
+- No admite extensiones de WebAuthn como `prf` o `largeBlob`; `credProps` responde `rk: true`.
+- Si el Service Worker acaba de despertar y el canal todavía no está listo, la petición pasa al método del navegador.
+- Probado con un teléfono simulado que usa el autenticador real; todavía no en un teléfono físico.
+
 ## 2. Modelos de Datos Canónicos (Zod)
 
 | Entidad | Ubicación | Propósito |
@@ -278,7 +323,7 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 | :--- | :--- |
 | **A01 Broken Access Control** | Salas del relay limitadas a máximo 2 roles (`extension` y `mobile`). Un tercer cliente recibe `ROLE_ALREADY_OCCUPIED`. En el buzón, cada dispositivo solo lee y confirma sus propios elementos, y solo puede depositar como sí mismo. En los espacios compartidos, cada teléfono aplica los roles del registro firmado: un lector no puede escribir y nadie puede mover elementos ajenos entre espacios. |
 | **A02 Cryptographic Failures** | Sin algoritmos débiles ni cifrados caseros. Librerías `@noble/*` auditadas, PQ híbrido `ML-KEM-1024 + X25519` con agilidad y anti-downgrade, `XChaCha20-Poly1305`, `Argon2id`, comparación en tiempo constante y `zeroize()`. |
-| **A03 Injection / XSS** | Validación Zod en cada entrada; esquemas `javascript:`/`data:`/`chrome:` bloqueados en `extractHostname`; Content Script jamás usa `innerHTML` con datos de usuario ni `eval()`. Los avisos y botones dentro de la página viven en shadow DOM cerrado y solo aceptan eventos reales (`isTrusted`): una página no puede «pulsar» Guardar ni leer su contenido. |
+| **A03 Injection / XSS** | Validación Zod en cada entrada; esquemas `javascript:`/`data:`/`chrome:` bloqueados en `extractHostname`; Content Script jamás usa `innerHTML` con datos de usuario ni `eval()`. Los avisos y botones dentro de la página viven en shadow DOM cerrado y solo aceptan eventos reales (`isTrusted`): una página no puede «pulsar» Guardar ni leer su contenido. Llaves de acceso: el origen lo pone el navegador, el teléfono construye `clientDataJSON` y aplica la regla de WebAuthn al `rpId`. |
 | **A04 Insecure Design** | Modelo de amenazas STRIDE aplicado: anti-replay (`±30 s` + caché `msgId`), pinning anti-MITM en QR y anti-phishing de doble capa (`eTLD+1`). Presentación entre teléfonos con huella en el QR y prueba HMAC de un código que nunca pasa por el relay. |
 | **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`, `contextMenus`); los sitios con activación automática se piden uno a uno en tiempo de ejecución (`optional_host_permissions`). |
 | **A06 Vulnerable Components** | Versiones exactas fijadas en todos los `package.json`, lockfile verificado con políticas de cadena de suministro `pnpm` y auditoría `pnpm audit --audit-level=high`. |

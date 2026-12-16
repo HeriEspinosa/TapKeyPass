@@ -6,6 +6,9 @@
  * lo pide (`activeTab`). Si el usuario activa un sitio desde el Popup, el navegador le pide
  * permiso para ESE origen (`optional_host_permissions`) y aquí se registra el Content Script
  * solo para los orígenes concedidos. Quitar el permiso lo desregistra.
+ *
+ * Fase 5b: en esos mismos sitios, y solo si el usuario activa «Llaves de acceso con el teléfono»,
+ * se registran también los scripts que envuelven `navigator.credentials`.
  */
 
 /** Identificador del registro dinámico del Content Script. */
@@ -48,4 +51,53 @@ export async function syncAutoContentScripts(): Promise<void> {
   } else {
     await chrome.scripting.registerContentScripts([script]);
   }
+}
+
+/** Identificadores de los scripts de llaves de acceso (Fase 5b). */
+const PASSKEY_MAIN_ID = 'tapkeypass-passkey-main';
+const PASSKEY_BRIDGE_ID = 'tapkeypass-passkey-bridge';
+
+/**
+ * Orígenes donde se envuelve `navigator.credentials`: los sitios HTTPS activados por el usuario
+ * y `localhost` (sandbox de desarrollo, ya permitido en el manifiesto). WebAuthn no admite
+ * direcciones IP, así que `127.0.0.1` no se incluye.
+ */
+export async function passkeyOrigins(): Promise<string[]> {
+  return [...(await grantedSiteOrigins()), 'http://localhost/*'];
+}
+
+/**
+ * Alinea los scripts de llaves de acceso con el ajuste del usuario y los sitios activados.
+ * Ambos entran en `document_start` para envolver `navigator.credentials` antes que la página:
+ * el interceptor en el mundo de la página y el puente en el mundo aislado de la extensión.
+ */
+export async function syncPasskeyScripts(enabled: boolean): Promise<void> {
+  const ids = [PASSKEY_MAIN_ID, PASSKEY_BRIDGE_ID];
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids });
+  if (existing.length > 0) {
+    await chrome.scripting.unregisterContentScripts({ ids: existing.map((script) => script.id) });
+  }
+  if (!enabled) {
+    return;
+  }
+  const matches = await passkeyOrigins();
+  await chrome.scripting.registerContentScripts([
+    {
+      id: PASSKEY_BRIDGE_ID,
+      matches,
+      js: ['passkey-bridge.js'],
+      runAt: 'document_start',
+      allFrames: false,
+      persistAcrossSessions: true,
+    },
+    {
+      id: PASSKEY_MAIN_ID,
+      matches,
+      js: ['passkey-main.js'],
+      runAt: 'document_start',
+      world: 'MAIN',
+      allFrames: false,
+      persistAcrossSessions: true,
+    },
+  ]);
 }

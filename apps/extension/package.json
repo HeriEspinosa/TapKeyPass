@@ -7,7 +7,7 @@
   "description": "Extensión de navegador Chrome Manifest V3 para emparejamiento QR PQ-E2EE, detección visual de formularios e inyección instantánea de credenciales TapKeyPass.",
   "scripts": {
     "dev": "vite build --watch",
-    "build": "vite build && vite build --config vite.content.config.ts && vite build --config vite.sw.config.ts",
+    "build": "vite build && vite build --config vite.content.config.ts && vite build --config vite.sw.config.ts && vite build --config vite.passkey.config.ts --mode main && vite build --config vite.passkey.config.ts --mode bridge",
     "build:firefox": "node scripts/build-firefox.mjs",
     "lint:firefox": "web-ext lint --source-dir dist-firefox --self-hosted",
     "typecheck": "tsc -p tsconfig.json --noEmit",

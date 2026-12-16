@@ -19,6 +19,9 @@
  *
  * Fase 5: ofertas de guardado del navegador (con biometría y elección de espacio), envío del
  * código 2FA vigente al navegador y registro asistido con contraseña generada en el teléfono.
+ *
+ * Fase 5b: el teléfono es el autenticador de llaves de acceso (passkeys) de los sitios. Crear o
+ * usar una llave exige biometría; la clave privada vive cifrada en la bóveda y solo viajan firmas.
  */
 
 import { FetchMailboxApi, MailboxDeviceClient, generateTotpToken } from '@tapkeypass/shared-crypto';
@@ -34,6 +37,8 @@ import {
   type CreateWorkspaceInput,
   type InviteRole,
   type LoginItem,
+  type PasskeyRequest,
+  type PasskeyResult,
   type RecoveryWordlist,
   type SecureNoteItem,
   type TrustedDeviceRecord,
@@ -48,6 +53,12 @@ import { create } from 'zustand';
 import { scanLoginsForBreaches } from '../core/breach-scan.js';
 import { buildLoginInput, planCapturedLogin } from '../core/captured-login.js';
 import { generateStrongPassword } from '../core/password-generator.js';
+import {
+  completePasskeyAssertion,
+  completePasskeyCreation,
+  passkeyDeadline,
+  planPasskeyRequest,
+} from '../core/passkey-requests.js';
 import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
@@ -156,6 +167,63 @@ export interface AssistedSignupInput {
   readonly workspaceId?: string;
 }
 
+/** Petición de llave de acceso a la espera de que el usuario decida en la hoja. */
+export interface PendingPasskeyRequest {
+  readonly request: PasskeyRequest;
+  readonly receivedAt: number;
+}
+
+/**
+ * Decisión del usuario en la hoja de llaves de acceso:
+ * - `approve`: crear la llave, entrar con `passkeyId` o confirmar que ya existe (excluida).
+ * - `fallback`: usar el método propio del navegador (otro autenticador).
+ * - `decline`: cancelar; el sitio recibe «operación no permitida».
+ */
+export interface PasskeyDecision {
+  readonly choice: 'approve' | 'fallback' | 'decline';
+  readonly passkeyId?: string;
+  readonly workspaceId?: string;
+}
+
+let passkeyTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearPasskeyTimer(): void {
+  if (passkeyTimer) {
+    clearTimeout(passkeyTimer);
+    passkeyTimer = null;
+  }
+}
+
+/** Envía la respuesta y cierra la petición. Si el canal se cerró, el navegador dejará de esperar solo. */
+function finishPasskey(requestId: string, result: PasskeyResult, notice: AppNotice): void {
+  clearPasskeyTimer();
+  try {
+    getRelayClient().sendPasskeyResponse(requestId, result);
+  } catch {
+    // Sin canal: la extensión responde «cancelado» al sitio cuando vence su espera.
+  }
+  useMobileAppStore.setState({ passkeyRequest: null, statusBanner: notice });
+}
+
+/**
+ * Resuelve sin preguntar lo que no necesita al usuario: un dominio que no corresponde al origen
+ * (se rechaza) o un sitio sin llaves en el teléfono (el navegador usa su propio método).
+ * Solo se evalúa con la bóveda abierta; bloqueada, la hoja pide desbloquear.
+ */
+function settleAutomaticPasskey(): void {
+  const state = useMobileAppStore.getState();
+  const pending = state.passkeyRequest;
+  if (!pending || !state.unlocked) {
+    return;
+  }
+  const plan = planPasskeyRequest(state.items, pending.request);
+  if (plan.action === 'reject') {
+    finishPasskey(pending.request.requestId, { outcome: 'cancelled' }, createNotice('passkey.rejected', { site: pending.request.rpId }));
+  } else if (plan.action === 'fallback') {
+    finishPasskey(pending.request.requestId, { outcome: 'fallback' }, createNotice('passkey.fallback', { site: pending.request.rpId }));
+  }
+}
+
 /** La extensión retiene la contraseña capturada 120 s; aquí se descarta al mismo tiempo. */
 const SAVE_OFFER_TTL_MS = 120_000;
 let saveOfferTimer: ReturnType<typeof setTimeout> | null = null;
@@ -196,6 +264,8 @@ interface MobileAppStore {
   trustRequest: PendingTrustRequest | null;
   /** Oferta de guardado del navegador pendiente de decisión (solo en memoria). */
   saveOffer: BrowserSaveOffer | null;
+  /** Petición de llave de acceso pendiente de decisión. */
+  passkeyRequest: PendingPasskeyRequest | null;
   trustedDevices: TrustedDeviceRecord[];
   connectedTrustedId: string | null;
   unlockVault: () => Promise<void>;
@@ -227,6 +297,7 @@ interface MobileAppStore {
   resolveSaveOffer: (decision: SaveOfferDecision) => Promise<void>;
   sendTotpToBrowser: (credential: LoginItem) => Promise<void>;
   createAccountForBrowser: (input: AssistedSignupInput) => Promise<boolean>;
+  resolvePasskeyRequest: (decision: PasskeyDecision) => Promise<void>;
   exportVaultBackup: (passphrase: string) => Promise<string>;
   importVaultBackup: (passphrase: string, mode?: 'merge' | 'replace') => Promise<number>;
   /** Recoge el buzón de cada relay de confianza y aplica las revocaciones recibidas. */
@@ -376,6 +447,32 @@ function getRelayClient(): MobileRelaySyncClient {
             statusBanner: createNotice('save.offered', { host: offer.tabHostname }),
           });
         },
+        onPasskeyRequest: (request) => {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          const previous = useMobileAppStore.getState().passkeyRequest;
+          if (previous) {
+            // Solo una petición a la vez: la nueva reemplaza a la anterior.
+            try {
+              getRelayClient().sendPasskeyResponse(previous.request.requestId, { outcome: 'cancelled' });
+            } catch {
+              // Sin canal no hay a quién avisar.
+            }
+          }
+          clearPasskeyTimer();
+          const receivedAt = Date.now();
+          passkeyTimer = setTimeout(() => {
+            passkeyTimer = null;
+            const current = useMobileAppStore.getState().passkeyRequest;
+            if (current?.request.requestId === request.requestId) {
+              finishPasskey(request.requestId, { outcome: 'cancelled' }, createNotice('passkey.expired'));
+            }
+          }, Math.max(0, passkeyDeadline(receivedAt, request) - receivedAt));
+          useMobileAppStore.setState({
+            passkeyRequest: { request, receivedAt },
+            statusBanner: createNotice('passkey.requested', { site: request.rpId }),
+          });
+          settleAutomaticPasskey();
+        },
         onInjectionAck: (ack) => {
           void Haptics.notificationAsync(
             ack.status === 'injected'
@@ -415,6 +512,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   busy: false,
   trustRequest: null,
   saveOffer: null,
+  passkeyRequest: null,
   trustedDevices: [],
   connectedTrustedId: null,
   syncOverview: null,
@@ -426,6 +524,8 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
         personalWorkspaceName: i18n.t('workspaces.personalDefault'),
       });
       set({ unlocked: true, ...vaultState(vault), busy: false });
+      // Una petición de llave que llegó con la bóveda bloqueada se evalúa ahora.
+      settleAutomaticPasskey();
       // Con la bóveda abierta, el teléfono vuelve a encontrarse solo con el último navegador
       // de confianza (sin QR).
       await get().loadTrustedDevices();
@@ -851,6 +951,73 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       statusBanner: createNotice('signup.created', { service: created.serviceName }),
     });
     return true;
+  },
+
+  resolvePasskeyRequest: async ({ choice, passkeyId, workspaceId }) => {
+    const pending = get().passkeyRequest;
+    if (!pending) {
+      return;
+    }
+    const { request } = pending;
+    if (choice === 'decline') {
+      finishPasskey(request.requestId, { outcome: 'cancelled' }, createNotice('passkey.cancelled'));
+      return;
+    }
+    if (choice === 'fallback') {
+      finishPasskey(request.requestId, { outcome: 'fallback' }, createNotice('passkey.fallback', { site: request.rpId }));
+      return;
+    }
+
+    const plan = planPasskeyRequest(get().items, request);
+    if (plan.action === 'reject' || plan.action === 'fallback') {
+      settleAutomaticPasskey();
+      return;
+    }
+    if (plan.action === 'excluded') {
+      finishPasskey(request.requestId, { outcome: 'excluded' }, createNotice('passkey.excluded', { site: request.rpId }));
+      return;
+    }
+    if (plan.action === 'create') {
+      assertEditable(get().syncOverview, workspaceId ?? vaultService.defaultWorkspaceId());
+    }
+
+    const auth = await biometricsAdapter.authenticate(
+      i18n.t(plan.action === 'create' ? 'biometric.passkeyCreatePrompt' : 'biometric.passkeySignInPrompt', {
+        site: request.rpId,
+      }),
+    );
+    if (!auth.authenticated) {
+      // La petición sigue abierta: el usuario puede reintentar, usar otro método o cancelar.
+      set({
+        statusBanner: auth.deviceNotSecured
+          ? createNotice('error.DEVICE_NOT_SECURED')
+          : createNotice('passkey.cancelledBiometric'),
+      });
+      return;
+    }
+    if (get().passkeyRequest?.request.requestId !== request.requestId) {
+      return; // Caducó o la reemplazó otra mientras se pedía la huella.
+    }
+
+    if (plan.action === 'create') {
+      const { input, result } = completePasskeyCreation(request);
+      // Se guarda ANTES de responder: si el envío falla, la llave no se pierde.
+      await vaultService.addPasskey(input, workspaceId);
+      set(vaultState(vaultService.getVaultSnapshot()));
+      finishPasskey(request.requestId, result, createNotice('passkey.created', { site: request.rpId }));
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      return;
+    }
+
+    const chosen = plan.candidates.find((passkey) => passkey.id === passkeyId) ?? plan.candidates[0];
+    if (!chosen) {
+      return;
+    }
+    const result = completePasskeyAssertion(request, chosen);
+    finishPasskey(request.requestId, result, createNotice('passkey.signedIn', { site: request.rpId }));
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await vaultService.markPasskeyUsed(chosen.id);
+    set(vaultState(vaultService.getVaultSnapshot()));
   },
 
   exportVaultBackup: async (passphrase) => {

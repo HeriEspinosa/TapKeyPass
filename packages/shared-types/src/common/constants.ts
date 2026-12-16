@@ -203,6 +203,30 @@ export const SYNC = {
   PREVIOUS_KEY_TTL_MS: 14 * 86_400_000,
 } as const;
 
+/**
+ * Llaves de acceso (passkeys) con el teléfono como autenticador WebAuthn (Fase 5b).
+ * El teléfono solo firma con ES256 (ECDSA P-256 + SHA-256), el algoritmo que acepta
+ * prácticamente cualquier sitio. Los límites mantienen cada petición muy por debajo del tamaño
+ * máximo de una trama cifrada del relay.
+ */
+export const WEBAUTHN = {
+  /** Identificador COSE de ES256. */
+  ALG_ES256: -7,
+  /** AAGUID propio de TapKeyPass: permite al sitio mostrar qué gestor guarda la llave. */
+  AAGUID: '876cf6f6-e489-4159-b0d7-7554415baa72',
+  /** Bytes aleatorios del identificador de cada llave nueva. */
+  CREDENTIAL_ID_BYTES: 32,
+  MIN_CHALLENGE_BYTES: 16,
+  MAX_CHALLENGE_BYTES: 256,
+  MAX_USER_ID_BYTES: 64,
+  /** Tamaño máximo aceptado de un identificador de llave ajeno (listas de permitidas/excluidas). */
+  MAX_CREDENTIAL_ID_BYTES: 255,
+  MAX_CREDENTIAL_IDS: 32,
+  /** Ventana para que el usuario decida en el teléfono (acotada a lo que pidió el sitio). */
+  MIN_TIMEOUT_MS: 30_000,
+  MAX_TIMEOUT_MS: 120_000,
+} as const;
+
 /** Formato del respaldo de recuperación guardado (opcionalmente) en el buzón. */
 export const RECOVERY_BACKUP_FORMAT = 'tapkeypass-recovery-v1' as const;
 

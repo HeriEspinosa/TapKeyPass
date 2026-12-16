@@ -12,6 +12,7 @@ import {
   evaluateDomainMatch,
   isLoginItem,
   type ApiSecretItem,
+  type PasskeyItem,
   type LoginItem,
   type SecureNoteItem,
   type VaultItem,
@@ -40,7 +41,9 @@ function matchesQuery(item: VaultItem, query: string): boolean {
       ? `${item.serviceName} ${item.domain} ${item.username}`
       : item.type === 'secure_note'
         ? item.title
-        : `${item.name} ${item.endpoint ?? ''}`;
+        : item.type === 'passkey'
+          ? `${item.rpId} ${item.rpName ?? ''} ${item.userName}`
+          : `${item.name} ${item.endpoint ?? ''}`;
   return `${haystack} ${item.tags.join(' ')}`.toLowerCase().includes(query);
 }
 
@@ -93,9 +96,17 @@ export default function VaultHomeScreen(): React.ReactElement {
 
   const workspaceById = useMemo(() => new Map(workspaces.map((w) => [w.id, w])), [workspaces]);
 
-  const handleOpenItem = useCallback((itemId: string) => {
-    router.push({ pathname: '/item/[id]', params: { id: itemId } });
-  }, []);
+  const handleOpenItem = useCallback(
+    (itemId: string) => {
+      // Las llaves de acceso tienen su propia pantalla: no hay secreto que mostrar ni copiar.
+      if (items.find((item) => item.id === itemId)?.type === 'passkey') {
+        router.push({ pathname: '/passkey/[id]', params: { id: itemId } });
+        return;
+      }
+      router.push({ pathname: '/item/[id]', params: { id: itemId } });
+    },
+    [items],
+  );
 
   const handleOpenDetail = useCallback((entry: LoginItem) => {
     router.push({ pathname: '/credential/[id]', params: { id: entry.id } });
@@ -132,10 +143,13 @@ export default function VaultHomeScreen(): React.ReactElement {
   );
 
   const otherItemSubtitle = useCallback(
-    (item: SecureNoteItem | ApiSecretItem): string => {
+    (item: SecureNoteItem | ApiSecretItem | PasskeyItem): string => {
       const workspaceName = workspaceById.get(item.workspaceId)?.name ?? '';
       if (item.type === 'secure_note') {
         return `${t('items.types.secure_note')} · ${workspaceName}`;
+      }
+      if (item.type === 'passkey') {
+        return `${t('items.types.passkey')} · ${item.userName} · ${workspaceName}`;
       }
       const environment = item.environment ? ` · ${t(`items.environments.${item.environment}`)}` : '';
       return `${t('items.types.api_secret')}${environment} · ${workspaceName}`;
