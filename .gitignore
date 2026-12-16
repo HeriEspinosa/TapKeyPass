@@ -1,6 +1,7 @@
 # Dependencias y artefactos de compilación
 node_modules/
 dist/
+dist-firefox/
 coverage/
 .turbo/
 .expo/

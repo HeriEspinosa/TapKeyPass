@@ -72,22 +72,25 @@ flowchart LR
 - **`src/infrastructure/mailbox/`**: repositorios Prisma 7 (PostgreSQL, adaptador `@prisma/adapter-pg`) y en memoria, rutas HTTP `/v1/*` y notificador Expo Push.
 
 ### 2.4. `apps/extension` (Cliente de Navegador Manifest V3)
-- **`src/core/`**: `dom-detector.ts` (búsqueda recursiva en DOM y Shadow DOM abierto), `dom-injector.ts` (overlay visual en Shadow DOM aislado, limpieza previa del input, setter nativo de `HTMLInputElement.prototype.value`, `_valueTracker` de React y verificación anti-phishing) e `internal-messages.ts`.
+- **`src/core/`**: `login-capture.ts` (lo escrito a mano al enviar un formulario), `page-prompts.ts` (botón en los campos y aviso de guardar, en shadow DOM cerrado), `page-text.ts` (textos es/en dentro de la página), `dom-detector.ts` (búsqueda recursiva en DOM y Shadow DOM abierto, incluido el campo de código 2FA), `dom-injector.ts` (overlay visual en Shadow DOM aislado, limpieza previa del input, setter nativo de `HTMLInputElement.prototype.value`, `_valueTracker` de React y verificación anti-phishing) e `internal-messages.ts`.
 - **`src/infrastructure/`**:
   - `service-worker.ts`: **Raíz de composición**. Solo ensambla los componentes del directorio `sw/` y enruta los comandos del Popup validados con Zod.
   - `sw/state-repository.ts` (**Repository**): estado público del Popup, persistencia en `chrome.storage.session` (memoria volátil, nunca disco) validada con Zod al leerse, y URL del relay en `chrome.storage.local`.
   - `sw/relay-connection.ts`: WebSocket con heartbeat, reconexión con backoff exponencial + jitter e ignorado de eventos de sockets antiguos.
   - `sw/pairing-controller.ts`: QR post-cuántico, handshake mutuo, canal cifrado e hidratación tras la hibernación (una vez por ciclo de vida del Service Worker).
   - `sw/injection-controller.ts`: detección de campos, verificación anti-phishing en primera línea, retención máxima de 60 s de credenciales bloqueadas e `injection_ack`.
-  - `sw/tab-gateway.ts` (**puerto `TabGateway`**): adaptador de `chrome.tabs` / `chrome.scripting`.
+  - `sw/tab-gateway.ts` (**puerto `TabGateway`**): adaptador de `chrome.tabs` / `chrome.scripting`. `notifyContentScript` avisa sin inyectar nunca el script.
+  - `sw/save-offer-controller.ts` (Fase 5): ofertas de guardado; la contraseña capturada vive solo en su memoria, como máximo 120 s.
+  - `sw/site-access.ts` (Fase 5): registro dinámico del Content Script en los sitios que el usuario activó.
   - El Service Worker no construye textos: publica eventos tipados (`ExtensionEvent`) que el Popup traduce con i18n (es/en).
-  - `content-script.ts`: Script IIFE autónomo inyectado bajo demanda mediante `chrome.scripting.executeScript` (sin solicitar `<all_urls>`).
+  - `content-script.ts`: Script IIFE autónomo inyectado bajo demanda mediante `chrome.scripting.executeScript` (sin solicitar `<all_urls>`), o registrado para los sitios activados por el usuario.
+- **`scripts/build-firefox.mjs`**: genera `dist-firefox/` con el mismo código y el manifiesto para Firefox.
 - **`src/components/`**: UI del Popup siguiendo **Atomic Design** (`atoms/`, `molecules/`, `organisms/`), Tailwind CSS v4 basado en CSS variables (cero estilos inline) y accesibilidad **WCAG AA**.
 
 ### 2.5. `apps/mobile` (Cliente Móvil React Native Expo)
-- **`src/core/`**: `ports.ts` (`KeyringPort`, `EncryptedStoragePort`, `BiometricAuthPort`, `PasswordStrengthPort`, `BreachCheckPort`), `vault-health.ts` y `breach-scan.ts` (salud de la bóveda, módulos puros), `notices.ts` (avisos tipados `AppNotice` independientes del idioma; la interfaz los traduce con el hook `useNoticeText`), `vault-service.ts` (desbloqueo, CRUD cifrado, ranking inteligente por dominio del navegador, exportación/importación `.tkpv`) y `password-generator.ts` (CSPRNG sin sesgo de módulo).
+- **`src/core/`**: `ports.ts` (`KeyringPort`, `EncryptedStoragePort`, `BiometricAuthPort`, `PasswordStrengthPort`, `BreachCheckPort`), `vault-health.ts` y `breach-scan.ts` (salud de la bóveda, módulos puros), `notices.ts` (avisos tipados `AppNotice` independientes del idioma; la interfaz los traduce con el hook `useNoticeText`), `vault-service.ts` (desbloqueo, CRUD cifrado, ranking inteligente por dominio del navegador, exportación/importación `.tkpv`), `captured-login.ts` (Fase 5: decide si una oferta del navegador crea, actualiza o no cambia nada) y `password-generator.ts` (CSPRNG sin sesgo de módulo).
 - **`src/infrastructure/`**: Adaptadores nativos sobre `expo-crypto`, `expo-secure-store`, `expo-file-system`, `expo-local-authentication`, `expo-sharing`, `expo-document-picker` y `MobileRelaySyncClient`.
-- **`app/`**: Rutas file-based con Expo Router (`(tabs)/index`, `(tabs)/health`, `(tabs)/scanner`, `(tabs)/sync`, `credential/new`, `credential/[id]`, `item/[id]`, `workspace/new`).
+- **`app/`**: Rutas file-based con Expo Router (`(tabs)/index`, `(tabs)/health`, `(tabs)/scanner`, `(tabs)/sync`, `credential/new`, `credential/signup`, `credential/[id]`, `item/[id]`, `workspace/new`). La hoja global `SaveOfferSheet` se monta en el layout raíz.
 - **Tema:** `src/common/tokens.ts` adapta `@tapkeypass/design-tokens` a React Native (un objeto congelado por esquema). Cada componente declara `createStyles(theme)` fuera del render y obtiene sus estilos con `useThemedStyles(createStyles)`; `useAppTheme()` sigue el modo claro u oscuro del sistema (`userInterfaceStyle: 'automatic'`).
 
 ### 2.6. `@tapkeypass/design-tokens` (Sistema de Diseño)
@@ -272,6 +275,127 @@ flowchart TD
 - **Móvil:** `RecoveryService` (core) activa, actualiza (5 s después de cada cambio de la bóveda), desactiva y restaura. `RecoveryKitCard` guía los tres pasos: crear, anotar y comprobar tres palabras al azar. La restauración vive en `app/recovery/restore.tsx`.
 - **Extensión:** `SealedPrekeySeedStore` guarda las semillas de buzón cifradas con la misma `CryptoKey` no extraíble que protege la identidad. `PairingController` revisa el buzón al hidratarse y avisa por el buzón al desvincular.
 - **Avisos:** `ExpoPushRegistrationAdapter` pide permiso y crea el canal Android `mailbox`. El aviso solo dispara `syncMailbox`; el contenido real siempre se recoge cifrado.
+
+---
+
+## 4-ter. Varios Teléfonos y Espacios Compartidos (Fase 4b)
+
+Una sola pieza resuelve los dos casos: `VaultSyncService` (`apps/mobile/src/core/vault-sync-service.ts`). Usa el cliente del buzón para enviar sobres sellados y el `VaultService` para aplicar lo recibido en un solo sellado.
+
+### 4-ter.1. Piezas
+
+| Pieza | Ubicación | Qué hace |
+| :--- | :--- | :--- |
+| Contratos | `packages/shared-types/src/protocol/vault-sync.ts` | Tarjeta de contacto, registro de miembros, lotes de cambios y los siete contenidos nuevos de sobre. |
+| Tarjeta de contacto | `packages/shared-crypto/src/protocol/contact-card.ts` | URI `tkp://contact?…`, huella de identidad y prueba HMAC del código de un solo uso. |
+| Registro firmado | `packages/shared-crypto/src/protocol/workspace-roster.ts` | Firma y decide si un registro recibido reemplaza al vigente. |
+| Lotes por espacio | `packages/shared-crypto/src/protocol/workspace-changes.ts` | Cifra cada lote con la Clave de Espacio y lo reparte para que quepa en un sobre. |
+| Estado local | `apps/mobile/src/core/sync-state.ts` | Teléfonos vinculados, registros, lápidas, foto base e invitaciones, sellado con su propia clave. |
+| Interfaz | `app/sync/card.tsx`, `app/sync/join.tsx`, `app/sync/invite.tsx`, `app/workspace/[id].tsx` | QR propio, unirse, invitar y gestionar miembros. |
+
+### 4-ter.2. Vincular un teléfono nuevo
+
+```mermaid
+sequenceDiagram
+    participant A as Teléfono con la bóveda
+    participant R as Relay (buzón)
+    participant B as Teléfono nuevo
+    A->>A: Muestra QR (id, huella, código de un solo uso)
+    B->>R: Pide la identidad de A
+    R-->>B: Identidad de A
+    Note over B: Comprueba que su huella es la del QR
+    B->>R: device_link_request (sellado, con HMAC del código)
+    R-->>A: Sobre pendiente
+    Note over A: Verifica el HMAC: solo quien vio el QR pudo calcularlo
+    Note over A,B: Ambas pantallas muestran el mismo código de seguridad
+    A->>A: El usuario aprueba con biometría
+    A->>R: linked_phones + workspace_grant + workspace_items (cada espacio)
+    R-->>B: Sobres pendientes
+    Note over B: Reemplaza su bóveda por la recibida y guarda las claves con su propia Clave Raíz
+```
+
+### 4-ter.3. Compartir un espacio con otra persona
+
+```mermaid
+sequenceDiagram
+    participant O as Dueño
+    participant R as Relay (buzón)
+    participant C as Persona invitada
+    C->>C: Muestra su QR «Recibir un espacio»
+    O->>R: workspace_invite (sin claves ni elementos, con HMAC)
+    R-->>C: Invitación con el código de seguridad
+    C->>R: workspace_invite_reply (acepta)
+    R-->>O: Respuesta
+    Note over O: Nueva versión del registro con C (editor o lector)
+    O->>R: workspace_grant a todos + workspace_items a C
+    R-->>C: Clave del espacio y elementos
+    Note over O,C: Desde ahí, solo dueños y editores pueden enviar cambios
+```
+
+### 4-ter.4. Reglas que aplica cada teléfono
+
+```mermaid
+flowchart TD
+    IN["Sobre recibido"] --> K{"¿Tipo?"}
+    K -- "workspace_grant" --> G{"¿Firma un dueño del registro vigente o quien nos presentó?"}
+    G -- "no" --> X["Se descarta"]
+    G -- "sí, versión más nueva" --> GI["Instala registro y Clave de Espacio"]
+    K -- "workspace_items" --> I{"¿El remitente es dueño o editor?"}
+    I -- "no (lector o ajeno)" --> X
+    I -- "sí" --> D["Descifra con la clave de esa época"]
+    D --> L["Gana la última escritura por elemento; las lápidas evitan resurrecciones"]
+    K -- "workspace_exit" --> E{"¿Lo envía un dueño?"}
+    E -- "sí" --> RM["Quita el espacio de este teléfono"]
+    E -- "no" --> X
+```
+
+- **Publicación:** tras cada cambio (2 s de espera para agrupar), el servicio compara la bóveda con la foto de lo último enviado y manda solo lo nuevo, lo cambiado y lo borrado. Lo recibido entra en la foto, así nada rebota.
+- **Lector:** el store rechaza en el teléfono cualquier cambio en un espacio de solo lectura (`WORKSPACE_READ_ONLY`). Además, los demás teléfonos descartan lo que envíe un lector.
+
+## 4-quater. Autocompletado Avanzado (Fase 5a)
+
+### 4-quater.1. Guardar en el teléfono un acceso escrito a mano
+
+```mermaid
+sequenceDiagram
+    participant P as Página
+    participant CS as Content Script
+    participant SW as Service Worker
+    participant M as Teléfono
+    P->>CS: Envío del formulario (evento real)
+    CS->>CS: Lee usuario y contraseña escritos a mano
+    CS->>SW: CONTENT_LOGIN_CAPTURED
+    Note over SW: Origen tomado de sender.url (HTTPS o equipo local)<br/>Contraseña solo en memoria, 120 s
+    SW-->>CS: captureId
+    CS->>P: Aviso propio (shadow DOM cerrado)
+    P->>CS: Clic real en «Guardar en el teléfono» (o desde el Popup)
+    CS->>SW: CONTENT_SAVE_DECISION
+    SW->>M: save_credential_offer (cifrado PQ-E2EE)
+    Note over SW: Se borra la contraseña de la memoria
+    M->>M: Hoja «Guardar inicio de sesión» + biometría
+    M->>SW: save_credential_result (saved / updated / dismissed)
+    SW->>CS: Cierra el aviso
+```
+
+Si el teléfono no está conectado, la oferta queda «en espera» en la memoria del Service Worker y se envía sola cuando el canal vuelve (`onSessionReady`).
+
+### 4-quater.2. Código 2FA y registro asistido
+
+```mermaid
+flowchart LR
+    T["Teléfono: «Enviar código al navegador» + biometría"] --> C["Calcula el código vigente"]
+    C --> E["totp_inject (código + dominio)"]
+    E --> S{"Service Worker: ¿dominio = pestaña?"}
+    S -- "no" --> B["Bloqueado siempre (sin opción de forzar)"]
+    S -- "sí" --> CS{"Content Script: ¿dominio = página?"}
+    CS -- "no" --> B
+    CS -- "sí" --> W["Escribe el código (campo único o cajitas)"]
+    W --> A["injection_ack al teléfono"]
+    B --> A
+```
+
+- **Registro asistido:** con una pestaña de registro preparada, el teléfono genera la contraseña, la guarda y la envía con `credential_inject`, que rellena contraseña y confirmación.
+- **Entradas al flujo:** botón del Popup, botón dentro del campo, atajo `Alt+Shift+K` y menú contextual. Todas terminan en `detectAndPrepareTab`.
 
 ---
 

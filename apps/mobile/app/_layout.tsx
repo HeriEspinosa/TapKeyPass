@@ -7,6 +7,9 @@
  *
  * Privacidad: toda la app bloquea capturas y grabaciones de pantalla, y en iOS la vista de
  * apps recientes se difumina; además se monta la hoja global del código de seguridad.
+ *
+ * Fase 5: también se monta la hoja global de ofertas de guardado que llegan del navegador, y se
+ * registra la pantalla de registro asistido (`credential/signup`).
  */
 
 import { SECURITY_LIMITS } from '@tapkeypass/shared-types';
@@ -22,6 +25,7 @@ import { useMobileAppStore } from '../src/common/app-store.js';
 import '../src/common/i18n.js';
 import { useAppTheme } from '../src/common/hooks/use-app-theme.js';
 import { SafetyCodeSheet } from '../src/components/organisms/SafetyCodeSheet.js';
+import { SaveOfferSheet } from '../src/components/organisms/SaveOfferSheet.js';
 import { BRAND_FONT_ASSETS } from '../src/infrastructure/brand-fonts.js';
 import { ensureMobileCryptoBootstrap } from '../src/infrastructure/crypto-bootstrap.js';
 import { listenForMailboxNotifications } from '../src/infrastructure/push-registration.adapter.js';
@@ -89,6 +93,10 @@ export default function RootLayout(): React.ReactElement {
           options={{ title: t('form.newTitle'), presentation: 'modal' }}
         />
         <Stack.Screen
+          name="credential/signup"
+          options={{ title: t('signup.title'), presentation: 'modal' }}
+        />
+        <Stack.Screen
           name="credential/[id]"
           options={{ title: t('detail.title') }}
         />
@@ -101,8 +109,13 @@ export default function RootLayout(): React.ReactElement {
           name="workspace/new"
           options={{ title: t('workspaces.newTitle'), presentation: 'modal' }}
         />
+        <Stack.Screen name="workspace/[id]" options={{ title: t('members.manage') }} />
+        <Stack.Screen name="sync/card" options={{ title: t('link.showTitle'), presentation: 'modal' }} />
+        <Stack.Screen name="sync/join" options={{ title: t('link.joinTitle'), presentation: 'modal' }} />
+        <Stack.Screen name="sync/invite" options={{ title: t('share.inviteTitle'), presentation: 'modal' }} />
       </Stack>
       <SafetyCodeSheet />
+      <SaveOfferSheet />
     </SafeAreaProvider>
   );
 }

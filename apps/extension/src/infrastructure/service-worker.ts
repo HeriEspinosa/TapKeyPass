@@ -15,6 +15,9 @@
  *   buzón cifrado del relay para enviar y recibir revocaciones aunque el otro lado no esté conectado.
  * - `InjectionController` (sw/injection-controller.ts): detección de campos, anti-phishing e inyección.
  * - `ChromeTabGateway` (sw/tab-gateway.ts): adaptador de `chrome.tabs` / `chrome.scripting`.
+ * - `SaveOfferController` (sw/save-offer-controller.ts): «guardar este acceso en el teléfono».
+ * - `site-access.ts`: Content Script registrado solo en los sitios que el usuario activó.
+ * - Atajo de teclado (`commands`) y menú contextual: preparan la pestaña como «Detectar».
  *
  * Ciclo de vida MV3: el navegador puede suspender este Service Worker tras ~30 s de inactividad.
  * Al despertar, `PairingController.hydrate()` restaura la sesión desde `chrome.storage.session`.
@@ -22,9 +25,13 @@
  * volátil un máximo de 60 segundos y se borra al resolverse.
  */
 
+import '../common/zod-jitless.js';
+import { THEME } from '@tapkeypass/design-tokens';
 import { FetchMailboxApi, MailboxDeviceClient } from '@tapkeypass/shared-crypto';
 import {
+  ContentToSwMessageSchema,
   PopupToSwMessageSchema,
+  type ContentToSwMessage,
   type ExtensionPublicState,
   type PopupToSwMessage,
 } from '../core/internal-messages.js';
@@ -38,7 +45,9 @@ import { InjectionController } from './sw/injection-controller.js';
 import { PairingController } from './sw/pairing-controller.js';
 import { SealedPrekeySeedStore } from './sw/prekey-seed-store.js';
 import { RelayConnection } from './sw/relay-connection.js';
-import { ExtensionStateRepository } from './sw/state-repository.js';
+import { SaveOfferController, type BadgePort } from './sw/save-offer-controller.js';
+import { syncAutoContentScripts } from './sw/site-access.js';
+import { ExtensionStateRepository, createEvent } from './sw/state-repository.js';
 import { ChromeTabGateway } from './sw/tab-gateway.js';
 import { ChromeTrustRepository } from './sw/trust-repository.js';
 
@@ -68,11 +77,35 @@ const connection = new RelayConnection({
   onError: () => void pairing.handleRelayError(),
 });
 
+/** Identificadores del atajo de teclado y del menú contextual. */
+const FILL_COMMAND = 'fill-credential';
+const FILL_MENU_ID = 'tapkeypass-fill';
+
+/** Insignia «1» en el icono de la pestaña con un acceso pendiente de guardar. */
+const badge: BadgePort = {
+  show: async (tabId) => {
+    await chrome.action.setBadgeBackgroundColor({ tabId, color: THEME.color.light.brand });
+    await chrome.action.setBadgeText({ tabId, text: '1' });
+  },
+  clear: async (tabId) => {
+    await chrome.action.setBadgeText({ tabId, text: '' }).catch(() => undefined);
+  },
+};
+
+const saveOffers: SaveOfferController = new SaveOfferController({
+  repository,
+  tabs,
+  badge,
+  sendToMobile: (message) => pairing.sendEncrypted(message),
+  hasActiveSession: (): boolean => pairing.hasActiveSession(),
+});
+
 const injection: InjectionController = new InjectionController({
   repository,
   tabs,
   sendToMobile: (message) => pairing.sendEncrypted(message),
   hasActiveSession: (): boolean => pairing.hasActiveSession(),
+  onSaveResult: (message) => saveOffers.handleResult(message),
 });
 
 const pairing: PairingController = new PairingController({
@@ -83,6 +116,7 @@ const pairing: PairingController = new PairingController({
   deviceLabel: describeBrowser(navigator.userAgent),
   onDecryptedMessage: (message): Promise<void> => injection.handleMobileMessage(message),
   onSessionReset: () => injection.clearPendingOverride(),
+  onSessionReady: () => void saveOffers.flushQueued(),
   mailbox: new MailboxDeviceClient({
     api: new FetchMailboxApi(),
     seeds: new SealedPrekeySeedStore(wrappingKey),
@@ -118,6 +152,41 @@ async function executePopupCommand(command: PopupToSwMessage): Promise<Extension
 
     case 'RESOLVE_PHISHING_ALERT':
       return injection.resolvePhishingAlert(command.alertId, command.decision);
+
+    case 'RESOLVE_SAVE_OFFER':
+      await saveOffers.decide(command.captureId, command.decision, true);
+      return repository.current;
+
+    case 'ACTIVATE_SITE_TAB': {
+      const tab = await tabs.getActiveTab();
+      if (tab?.id !== undefined) {
+        await tabs.injectContentScript(tab.id);
+      }
+      return repository.current;
+    }
+  }
+}
+
+/**
+ * Mensajes del Content Script. El origen sale de `sender` (lo fija el navegador), nunca del
+ * mensaje; solo se atiende al marco principal de una pestaña.
+ */
+async function executeContentMessage(message: ContentToSwMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
+  const tab = sender.tab;
+  if (sender.id !== chrome.runtime.id || tab?.id === undefined || sender.frameId !== 0) {
+    return null;
+  }
+  switch (message.type) {
+    case 'CONTENT_FILL_REQUEST':
+      await injection.detectAndPrepareTab(tab.id);
+      return { ok: true };
+    case 'CONTENT_LOGIN_CAPTURED':
+      return saveOffers.capture(
+        { tabId: tab.id, url: sender.url ?? tab.url ?? '', title: tab.title ?? '' },
+        { username: message.username, password: message.password, formKind: message.formKind },
+      );
+    case 'CONTENT_SAVE_DECISION':
+      return { status: await saveOffers.decide(message.captureId, message.decision, false) };
   }
 }
 
@@ -129,27 +198,76 @@ chrome.runtime.onStartup.addListener(() => {
   void pairing.hydrate();
 });
 
+// Menú contextual «Rellenar con TapKeyPass» y registro de los sitios activados.
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: FILL_MENU_ID,
+      title: chrome.i18n.getMessage('menuFill'),
+      contexts: ['editable', 'page'],
+    });
+  });
+  void syncAutoContentScripts();
+});
+
+// El atajo y el menú conceden `activeTab` sobre esa pestaña, como el botón «Detectar».
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === FILL_COMMAND) {
+    void pairing.hydrate().then(() => injection.detectAndPrepareTab(tab?.id ?? null));
+  }
+});
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === FILL_MENU_ID && tab?.id !== undefined) {
+    void pairing.hydrate().then(() => injection.detectAndPrepareTab(tab.id ?? null));
+  }
+});
+
+// Activar o desactivar un sitio en el Popup cambia los permisos: el registro se alinea solo.
+const onSitesChanged = (enabled: boolean) => (): void => {
+  void syncAutoContentScripts().then(async () => {
+    repository.update({ lastEvent: createEvent(enabled ? 'site.enabled' : 'site.disabled') });
+    await repository.publish();
+  });
+};
+chrome.permissions.onAdded.addListener(onSitesChanged(true));
+chrome.permissions.onRemoved.addListener(onSitesChanged(false));
+
+// Envío clásico de formulario: tras cargar la página siguiente se vuelve a ofrecer guardar.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status === 'complete') {
+    void saveOffers.handleTabLoaded(tabId);
+  }
+});
+
 chrome.runtime.onMessage.addListener(
   (
     rawMessage: unknown,
-    _sender: chrome.runtime.MessageSender,
-    sendResponse: (response: SwCommandResponse) => void,
+    sender: chrome.runtime.MessageSender,
+    sendResponse: (response: unknown) => void,
   ) => {
     const parsed = PopupToSwMessageSchema.safeParse(rawMessage);
     if (!parsed.success) {
-      return false;
+      const fromContent = ContentToSwMessageSchema.safeParse(rawMessage);
+      if (!fromContent.success) {
+        return false;
+      }
+      void executeContentMessage(fromContent.data, sender)
+        .then((response) => sendResponse(response))
+        .catch(() => sendResponse({ ok: false, error: 'ServiceWorkerError' }));
+      return true;
     }
 
     void (async () => {
       try {
         await pairing.hydrate();
-        const state = await executePopupCommand(parsed.data);
-        sendResponse({ ok: true, state });
+        const reply: SwCommandResponse = { ok: true, state: await executePopupCommand(parsed.data) };
+        sendResponse(reply);
       } catch (err: unknown) {
-        sendResponse({
+        const reply: SwCommandResponse = {
           ok: false,
           error: err instanceof Error ? err.name : 'ServiceWorkerError',
-        });
+        };
+        sendResponse(reply);
       }
     })();
 

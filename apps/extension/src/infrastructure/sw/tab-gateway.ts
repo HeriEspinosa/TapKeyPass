@@ -16,6 +16,13 @@ export interface TabGateway {
   getTab: (tabId: number) => Promise<chrome.tabs.Tab>;
   /** Envía un comando al Content Script, inyectándolo si aún no está presente. */
   sendToContentScript: <TResponse>(tabId: number, payload: SwToContentMessage) => Promise<TResponse>;
+  /**
+   * Avisa al Content Script SOLO si ya está en la página (nunca lo inyecta). Devuelve `false`
+   * si no hay ninguno escuchando.
+   */
+  notifyContentScript: (tabId: number, payload: SwToContentMessage) => Promise<boolean>;
+  /** Inyecta el Content Script (requiere `activeTab` o el permiso del sitio). */
+  injectContentScript: (tabId: number) => Promise<void>;
 }
 
 export class ChromeTabGateway implements TabGateway {
@@ -35,11 +42,24 @@ export class ChromeTabGateway implements TabGateway {
     try {
       return (await chrome.tabs.sendMessage(tabId, payload)) as TResponse;
     } catch {
-      await chrome.scripting.executeScript({
-        target: { tabId },
-        files: ['content-script.js'],
-      });
+      await this.injectContentScript(tabId);
       return (await chrome.tabs.sendMessage(tabId, payload)) as TResponse;
     }
+  }
+
+  public async notifyContentScript(tabId: number, payload: SwToContentMessage): Promise<boolean> {
+    try {
+      await chrome.tabs.sendMessage(tabId, payload);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public async injectContentScript(tabId: number): Promise<void> {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ['content-script.js'],
+    });
   }
 }

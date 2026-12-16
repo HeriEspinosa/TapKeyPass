@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TapKeyPass Sandbox — Código 2FA</title>
+    <link rel="stylesheet" href="/sandbox.css" />
+  </head>
+  <body>
+    <nav class="sb-nav" aria-label="Escenarios del Sandbox">
+      <span class="sb-brand">TapKeyPass Sandbox · Ing. Heri Espinosa</span>
+      <div class="sb-links">
+        <a href="/login">Login clásico</a>
+        <a href="/register">Registro</a>
+        <a href="/shadow-dom">Shadow DOM</a>
+        <a href="/phishing">Simulación Phishing</a>
+        <a href="/otp" aria-current="page">Código 2FA</a>
+      </div>
+    </nav>
+
+    <main class="sb-main">
+      <section class="sb-card">
+        <h1 class="sb-title">Verificación en dos pasos</h1>
+        <p class="sb-subtitle">
+          Segundo paso del inicio de sesión: TapKeyPass detecta el campo del código y escribe el
+          código 2FA que calcula el teléfono, solo si el sitio coincide con la cuenta guardada.
+        </p>
+
+        <form id="otp-form">
+          <div class="sb-field">
+            <label for="otp-code">Código de verificación de 6 dígitos</label>
+            <input
+              id="otp-code"
+              name="otp"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+            />
+          </div>
+
+          <button type="submit" class="sb-button">Verificar</button>
+        </form>
+      </section>
+
+      <section class="sb-card">
+        <h2 class="sb-title">Telemetría de eventos nativos DOM</h2>
+        <ul id="event-log" class="sb-log" aria-live="polite"></ul>
+      </section>
+    </main>
+
+    <script src="/sandbox.js"></script>
+  </body>
+</html>

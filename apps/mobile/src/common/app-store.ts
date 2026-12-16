@@ -13,17 +13,26 @@
  *
  * Fase 4: buzón cifrado del relay (revocaciones aunque el otro lado esté desconectado),
  * avisos push sin contenido y kit de recuperación de 24 palabras.
+ *
+ * Fase 4b: varios teléfonos con la misma bóveda y espacios compartidos con roles. Un lector no
+ * puede modificar los elementos de un espacio que le compartieron (`WORKSPACE_READ_ONLY`).
+ *
+ * Fase 5: ofertas de guardado del navegador (con biometría y elección de espacio), envío del
+ * código 2FA vigente al navegador y registro asistido con contraseña generada en el teléfono.
  */
 
-import { FetchMailboxApi, MailboxDeviceClient } from '@tapkeypass/shared-crypto';
+import { FetchMailboxApi, MailboxDeviceClient, generateTotpToken } from '@tapkeypass/shared-crypto';
 import {
+  TapKeyPassError,
   isLoginItem,
   relayHttpOrigin,
   type ApiSecretItem,
+  type ContactPurpose,
   type CreateApiSecretInput,
   type CreateCredentialInput,
   type CreateSecureNoteInput,
   type CreateWorkspaceInput,
+  type InviteRole,
   type LoginItem,
   type RecoveryWordlist,
   type SecureNoteItem,
@@ -37,12 +46,21 @@ import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { scanLoginsForBreaches } from '../core/breach-scan.js';
+import { buildLoginInput, planCapturedLogin } from '../core/captured-login.js';
+import { generateStrongPassword } from '../core/password-generator.js';
 import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
 import { RecoveryService } from '../core/recovery-service.js';
 import { evaluateVaultHealth, type VaultHealthReport } from '../core/vault-health.js';
+import { SyncStateRepository } from '../core/sync-state.js';
 import { VaultService } from '../core/vault-service.js';
+import {
+  VaultSyncService,
+  type SyncEvent,
+  type SyncOverview,
+  type WorkspaceMemberView,
+} from '../core/vault-sync-service.js';
 import { pickEncryptedBackupFile, shareEncryptedBackupFile } from '../infrastructure/backup-file.adapter.js';
 import { ExpoBiometricAuthAdapter } from '../infrastructure/biometric.adapter.js';
 import { ExpoClipboardAdapter, systemTimers } from '../infrastructure/clipboard.adapter.js';
@@ -53,6 +71,7 @@ import { SecretPrekeySeedStore } from '../infrastructure/prekey-seed-store.adapt
 import { ExpoPushRegistrationAdapter } from '../infrastructure/push-registration.adapter.js';
 import {
   MobileRelaySyncClient,
+  type BrowserSaveOffer,
   type InjectionResultNotice,
   type MobileSyncState,
   type PendingTrustRequest,
@@ -63,6 +82,7 @@ import {
   ExpoSecureKeyringAdapter,
 } from '../infrastructure/secure-keyring.adapter.js';
 import { TrustedDeviceFileAdapter } from '../infrastructure/trusted-device-file.adapter.js';
+import { SealedJsonFileAdapter } from '../infrastructure/sealed-json-file.adapter.js';
 import { ZxcvbnStrengthAdapter } from '../infrastructure/zxcvbn-strength.adapter.js';
 import i18n from './i18n.js';
 import { defaultRelayOrigin } from './relay-config.js';
@@ -95,6 +115,24 @@ const recoveryService = new RecoveryService({
   keyring: keyringAdapter,
   storage: vaultStorage,
 });
+/** Nombre con el que este teléfono aparece ante el navegador y los demás teléfonos. */
+const DEVICE_LABEL = Platform.OS === 'ios' ? 'TapKeyPass iOS' : 'TapKeyPass Android';
+const vaultSync = new VaultSyncService({
+  mailbox: mailboxClient,
+  vault: vaultService,
+  state: new SyncStateRepository({
+    secrets: secretStore,
+    storage: new SealedJsonFileAdapter('tapkeypass.vault-sync.enc.json'),
+  }),
+  signer: () => trustService.getSigner(),
+  origin: defaultRelayOrigin,
+  label: () => DEVICE_LABEL,
+  fallbackWorkspaceName: () => i18n.t('workspaces.personalDefault'),
+});
+/** El token push ya se registró en el relay de la app durante esta sesión. */
+let pushRegisteredAtAppRelay = false;
+/** Espera tras un cambio antes de enviarlo a los demás teléfonos y miembros (agrupa ráfagas). */
+const SYNC_PUBLISH_DEBOUNCE_MS = 2_000;
 const pushRegistration = new ExpoPushRegistrationAdapter();
 /** Token de Expo Push guardado si el usuario activó los avisos (no es un secreto de la bóveda). */
 const PUSH_TOKEN_ALIAS = 'tapkeypass_push_token_v1';
@@ -103,6 +141,31 @@ const RECOVERY_REFRESH_DEBOUNCE_MS = 5_000;
 const secureClipboard = new SecureClipboard(new ExpoClipboardAdapter(), systemTimers);
 const passwordStrength = new ZxcvbnStrengthAdapter();
 const breachCheck = new HibpRangeBreachAdapter();
+
+/** Decisión del usuario ante una oferta de guardado del navegador. */
+export interface SaveOfferDecision {
+  readonly accept: boolean;
+  /** Usuario corregido en la hoja (la página pudo no tener campo de usuario). */
+  readonly username?: string;
+  readonly workspaceId?: string;
+}
+
+/** Datos del registro asistido: la contraseña la genera el teléfono, nunca el usuario. */
+export interface AssistedSignupInput {
+  readonly username: string;
+  readonly workspaceId?: string;
+}
+
+/** La extensión retiene la contraseña capturada 120 s; aquí se descarta al mismo tiempo. */
+const SAVE_OFFER_TTL_MS = 120_000;
+let saveOfferTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearSaveOfferTimer(): void {
+  if (saveOfferTimer) {
+    clearTimeout(saveOfferTimer);
+    saveOfferTimer = null;
+  }
+}
 
 export interface BreachScanProgress {
   readonly running: boolean;
@@ -131,6 +194,8 @@ interface MobileAppStore {
   busy: boolean;
   /** Navegador que espera que el usuario compare el código de seguridad. */
   trustRequest: PendingTrustRequest | null;
+  /** Oferta de guardado del navegador pendiente de decisión (solo en memoria). */
+  saveOffer: BrowserSaveOffer | null;
   trustedDevices: TrustedDeviceRecord[];
   connectedTrustedId: string | null;
   unlockVault: () => Promise<void>;
@@ -159,6 +224,9 @@ interface MobileAppStore {
   copySecret: (secret: string) => Promise<void>;
   disconnectRelay: () => void;
   sendCredentialToBrowser: (credential: LoginItem, allowDomainOverride?: boolean) => Promise<void>;
+  resolveSaveOffer: (decision: SaveOfferDecision) => Promise<void>;
+  sendTotpToBrowser: (credential: LoginItem) => Promise<void>;
+  createAccountForBrowser: (input: AssistedSignupInput) => Promise<boolean>;
   exportVaultBackup: (passphrase: string) => Promise<string>;
   importVaultBackup: (passphrase: string, mode?: 'merge' | 'replace') => Promise<number>;
   /** Recoge el buzón de cada relay de confianza y aplica las revocaciones recibidas. */
@@ -170,7 +238,47 @@ interface MobileAppStore {
   /** Restaura la bóveda desde el relay con el código de 24 palabras (teléfono nuevo). */
   restoreFromRecovery: (input: string, overwrite: boolean) => Promise<void>;
   setPushEnabled: (enabled: boolean) => Promise<void>;
+  /** Teléfonos vinculados, invitaciones y roles en espacios sincronizados. */
+  syncOverview: SyncOverview | null;
+  refreshSyncOverview: () => Promise<void>;
+  /** Envía a los demás teléfonos y miembros lo que cambió en la bóveda. */
+  publishVaultChanges: () => Promise<void>;
+  createContactCard: (purpose: ContactPurpose) => Promise<{ uri: string; code: string; expiresAt: number }>;
+  discardContactCard: (code: string) => void;
+  /** Teléfono nuevo: se une a la bóveda del teléfono cuyo QR escaneó. */
+  joinVaultFromCard: (uri: string, overwrite: boolean) => Promise<{ label: string; safetyCode: string }>;
+  /** Teléfono con la bóveda: aprueba (con biometría) o rechaza un teléfono nuevo. */
+  answerLinkRequest: (deviceId: string, approve: boolean) => Promise<void>;
+  unlinkPhone: (deviceId: string) => Promise<void>;
+  /** Dueño: invita (con biometría) a quien mostró su tarjeta para recibir espacios. */
+  inviteToWorkspace: (uri: string, workspaceId: string, role: InviteRole) => Promise<{ label: string; safetyCode: string } | null>;
+  answerInvite: (inviteId: string, accept: boolean) => Promise<void>;
+  workspaceMembers: (workspaceId: string) => Promise<WorkspaceMemberView[]>;
+  removeWorkspaceMember: (workspaceId: string, deviceId: string) => Promise<void>;
+  leaveWorkspace: (workspaceId: string) => Promise<void>;
   clearBanner: () => void;
+}
+
+/** Aviso que se muestra por cada novedad de la sincronía. */
+function noticeForSyncEvent(event: SyncEvent): AppNotice {
+  switch (event.type) {
+    case 'link_request':
+      return createNotice('sync.linkRequest', { device: event.label });
+    case 'link_completed':
+      return createNotice('sync.linkCompleted', { device: event.label });
+    case 'phone_unlinked':
+      return createNotice('sync.phoneUnlinked', { device: event.label });
+    case 'invite_received':
+      return createNotice('sync.inviteReceived', { device: event.label, workspace: event.workspace });
+    case 'invite_accepted':
+      return createNotice('sync.inviteAccepted', { device: event.label, workspace: event.workspace });
+    case 'invite_declined':
+      return createNotice('sync.inviteDeclined', { device: event.label, workspace: event.workspace });
+    case 'workspace_received':
+      return createNotice('sync.workspaceReceived', { workspace: event.workspace });
+    case 'workspace_removed':
+      return createNotice('sync.workspaceRemoved', { workspace: event.workspace });
+  }
 }
 
 /** Orígenes HTTP distintos de los relays de los dispositivos de confianza. */
@@ -196,7 +304,7 @@ function vaultState(vault: VaultDocumentV2): Pick<MobileAppStore, 'items' | 'wor
 
 function getRelayClient(): MobileRelaySyncClient {
   if (!relayClient) {
-    const label = Platform.OS === 'ios' ? 'TapKeyPass iOS' : 'TapKeyPass Android';
+    const label = DEVICE_LABEL;
     relayClient = new MobileRelaySyncClient(
       {
         onStateChange: (nextState, notice) => {
@@ -249,6 +357,25 @@ function getRelayClient(): MobileRelaySyncClient {
             useMobileAppStore.setState({ trustedDevices: devices });
           });
         },
+        onSaveOffer: (offer) => {
+          if (!useMobileAppStore.getState().unlocked) {
+            // Con la bóveda bloqueada no hay dónde guardar: se rechaza sin retener la contraseña.
+            getRelayClient().sendSaveResult(offer.offerId, 'dismissed');
+            return;
+          }
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          clearSaveOfferTimer();
+          saveOfferTimer = setTimeout(() => {
+            saveOfferTimer = null;
+            if (useMobileAppStore.getState().saveOffer?.offerId === offer.offerId) {
+              useMobileAppStore.setState({ saveOffer: null, statusBanner: createNotice('save.expired') });
+            }
+          }, SAVE_OFFER_TTL_MS);
+          useMobileAppStore.setState({
+            saveOffer: offer,
+            statusBanner: createNotice('save.offered', { host: offer.tabHostname }),
+          });
+        },
         onInjectionAck: (ack) => {
           void Haptics.notificationAsync(
             ack.status === 'injected'
@@ -287,8 +414,10 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   statusBanner: null,
   busy: false,
   trustRequest: null,
+  saveOffer: null,
   trustedDevices: [],
   connectedTrustedId: null,
+  syncOverview: null,
 
   unlockVault: async () => {
     set({ busy: true, statusBanner: null });
@@ -302,6 +431,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       await get().loadTrustedDevices();
       // Antes de reconectar, aplica las revocaciones que llegaron al buzón con el teléfono apagado.
       await get().syncMailbox();
+      void get().publishVaultChanges();
       void get().refreshProtectionStatus();
       const latest = get().trustedDevices[0];
       if (latest && !getRelayClient().isPaired()) {
@@ -316,13 +446,27 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   lockVault: () => {
+    const pendingOffer = get().saveOffer;
+    if (pendingOffer) {
+      // Bloquear descarta la contraseña capturada y avisa al navegador.
+      clearSaveOfferTimer();
+      try {
+        getRelayClient().sendSaveResult(pendingOffer.offerId, 'dismissed');
+      } catch {
+        // Sin canal, la extensión caduca la oferta sola.
+      }
+    }
     vaultService.lock();
+    vaultSync.reset();
+    pushRegisteredAtAppRelay = false;
     set({
+      syncOverview: null,
       unlocked: false,
       items: [],
       workspaces: [],
       activeWorkspaceId: null,
       readyTab: null,
+      saveOffer: null,
       statusBanner: createNotice('vault.locked'),
     });
   },
@@ -340,6 +484,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   deleteWorkspace: async (workspaceId) => {
+    assertEditable(get().syncOverview, workspaceId);
     await vaultService.deleteWorkspace(workspaceId);
     set({
       ...vaultState(vaultService.getVaultSnapshot()),
@@ -349,6 +494,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   addCredential: async (input, workspaceId) => {
+    assertEditable(get().syncOverview, workspaceId ?? vaultService.defaultWorkspaceId());
     const created = await vaultService.addCredential(input, workspaceId);
     set({
       ...vaultState(vaultService.getVaultSnapshot()),
@@ -358,6 +504,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   updateCredential: async (id, patch) => {
+    assertEditable(get().syncOverview, workspaceOfItem(get().items, id));
     const updated = await vaultService.updateCredential(id, patch);
     set({
       ...vaultState(vaultService.getVaultSnapshot()),
@@ -367,6 +514,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   addSecureNote: async (input, workspaceId) => {
+    assertEditable(get().syncOverview, workspaceId ?? vaultService.defaultWorkspaceId());
     const created = await vaultService.addSecureNote(input, workspaceId);
     set({
       ...vaultState(vaultService.getVaultSnapshot()),
@@ -376,6 +524,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   addApiSecret: async (input, workspaceId) => {
+    assertEditable(get().syncOverview, workspaceId ?? vaultService.defaultWorkspaceId());
     const created = await vaultService.addApiSecret(input, workspaceId);
     set({
       ...vaultState(vaultService.getVaultSnapshot()),
@@ -385,6 +534,8 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   moveItem: async (id, workspaceId) => {
+    assertEditable(get().syncOverview, workspaceOfItem(get().items, id));
+    assertEditable(get().syncOverview, workspaceId);
     await vaultService.moveItem(id, workspaceId);
     const workspace = vaultService.listWorkspaces().find((w) => w.id === workspaceId);
     set({
@@ -394,6 +545,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   deleteItem: async (id) => {
+    assertEditable(get().syncOverview, workspaceOfItem(get().items, id));
     await vaultService.deleteItem(id);
     set({
       ...vaultState(vaultService.getVaultSnapshot()),
@@ -547,6 +699,160 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     });
   },
 
+  resolveSaveOffer: async ({ accept, username, workspaceId }) => {
+    const offer = get().saveOffer;
+    if (!offer) {
+      return;
+    }
+    const reply = (status: 'saved' | 'updated' | 'dismissed'): void => {
+      try {
+        getRelayClient().sendSaveResult(offer.offerId, status);
+      } catch {
+        // Si el canal se cerró, la extensión caduca la oferta sola a los 120 s.
+      }
+    };
+    const finish = (): void => {
+      clearSaveOfferTimer();
+      set({ saveOffer: null });
+    };
+
+    if (!accept) {
+      reply('dismissed');
+      finish();
+      set({ statusBanner: createNotice('save.dismissed') });
+      return;
+    }
+
+    const plan = planCapturedLogin(get().items, {
+      hostname: offer.tabHostname,
+      username: username ?? offer.username,
+      password: offer.password,
+    });
+    if (plan.action === 'unchanged') {
+      reply('saved');
+      finish();
+      set({ statusBanner: createNotice('save.unchanged', { service: plan.serviceName }) });
+      return;
+    }
+
+    // Comprueba permisos antes de pedir la huella: un lector no puede escribir en ese espacio.
+    if (plan.action === 'update') {
+      assertEditable(get().syncOverview, workspaceOfItem(get().items, plan.itemId));
+    } else {
+      assertEditable(get().syncOverview, workspaceId ?? vaultService.defaultWorkspaceId());
+    }
+
+    const auth = await biometricsAdapter.authenticate(
+      i18n.t('biometric.savePrompt', { host: offer.tabHostname }),
+    );
+    if (!auth.authenticated) {
+      // La oferta sigue abierta: el usuario puede reintentar o descartarla.
+      set({
+        statusBanner: auth.deviceNotSecured
+          ? createNotice('error.DEVICE_NOT_SECURED')
+          : createNotice('save.cancelledBiometric'),
+      });
+      return;
+    }
+
+    if (plan.action === 'update') {
+      const updated = await vaultService.updateCredential(plan.itemId, { password: offer.password });
+      reply('updated');
+      finish();
+      set({
+        ...vaultState(vaultService.getVaultSnapshot()),
+        statusBanner: createNotice('save.updated', { service: updated.serviceName }),
+      });
+      return;
+    }
+
+    const created = await vaultService.addCredential(plan.input, workspaceId);
+    reply('saved');
+    finish();
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
+      statusBanner: createNotice('save.saved', { service: created.serviceName }),
+    });
+  },
+
+  sendTotpToBrowser: async (credential) => {
+    if (!credential.totp) {
+      return;
+    }
+    const auth = await biometricsAdapter.authenticate(
+      i18n.t('biometric.totpPrompt', { service: credential.serviceName }),
+    );
+    if (!auth.authenticated) {
+      set({
+        statusBanner: auth.deviceNotSecured
+          ? createNotice('error.DEVICE_NOT_SECURED')
+          : createNotice('send.cancelledBiometric'),
+      });
+      return;
+    }
+    // El código se calcula justo después de la huella para que llegue con la ventana más larga.
+    const { code } = generateTotpToken(credential.totp);
+    try {
+      getRelayClient().sendTotp(
+        { id: credential.id, serviceName: credential.serviceName, domain: credential.domain },
+        code,
+        get().readyTab?.requestId,
+      );
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+      return;
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    set({ statusBanner: createNotice('totp.sent', { service: credential.serviceName }) });
+  },
+
+  createAccountForBrowser: async ({ username, workspaceId }) => {
+    const readyTab = get().readyTab;
+    if (!readyTab?.fields.isRegistrationForm) {
+      return false;
+    }
+    assertEditable(get().syncOverview, workspaceId ?? vaultService.defaultWorkspaceId());
+    const auth = await biometricsAdapter.authenticate(
+      i18n.t('biometric.signupPrompt', { host: readyTab.tabHostname }),
+    );
+    if (!auth.authenticated) {
+      set({
+        statusBanner: auth.deviceNotSecured
+          ? createNotice('error.DEVICE_NOT_SECURED')
+          : createNotice('send.cancelledBiometric'),
+      });
+      return false;
+    }
+
+    // Se guarda ANTES de enviar: si el envío falla, la contraseña no se pierde.
+    const created = await vaultService.addCredential(
+      buildLoginInput({
+        hostname: readyTab.tabHostname,
+        username,
+        password: generateStrongPassword({ length: 24 }),
+      }),
+      workspaceId,
+    );
+    set(vaultState(vaultService.getVaultSnapshot()));
+    try {
+      getRelayClient().sendCredential(created, {
+        requestId: readyTab.requestId,
+        targetOrigin: readyTab.tabOrigin,
+        allowDomainOverride: false,
+      });
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+      return true;
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await vaultService.markCredentialUsed(created.id);
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
+      statusBanner: createNotice('signup.created', { service: created.serviceName }),
+    });
+    return true;
+  },
+
   exportVaultBackup: async (passphrase) => {
     const backup = vaultService.exportBackup(passphrase);
     const uri = await shareEncryptedBackupFile(backup);
@@ -571,28 +877,70 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     if (!get().unlocked) {
       return;
     }
-    for (const [origin, devices] of trustedOrigins(get().trustedDevices)) {
+    const appOrigin = defaultRelayOrigin();
+    const byOrigin = trustedOrigins(get().trustedDevices);
+
+    const applyBrowserRevocations = async (
+      revokedIds: readonly string[],
+      devices: readonly TrustedDeviceRecord[],
+    ): Promise<void> => {
+      for (const revokedId of revokedIds) {
+        const label = devices.find((device) => device.deviceId === revokedId)?.label ?? '';
+        if (getRelayClient().connectedTrustedDeviceId() === revokedId) {
+          getRelayClient().disconnect();
+        }
+        const remaining = await trustService.revoke(revokedId);
+        set({
+          trustedDevices: remaining,
+          connectedTrustedId: null,
+          statusBanner: createNotice('trust.revokedByBrowser', { device: label }),
+        });
+      }
+    };
+
+    // Relay de la app: sincronía entre teléfonos y espacios, más los navegadores que lo comparten.
+    // Solo se consulta si hay algo que sincronizar (no registra el teléfono sin necesidad).
+    const appBrowsers = byOrigin.get(appOrigin) ?? [];
+    const overview = await vaultSync.overview().catch(() => null);
+    if (overview?.active || appBrowsers.length > 0) {
+      try {
+        const result = await vaultSync.processInbox(
+          appBrowsers.map((device) => ({ deviceId: device.deviceId, identity: device.identity })),
+        );
+        await applyBrowserRevocations(result.browserRevocations, appBrowsers);
+        if (result.vaultChanged && vaultService.isUnlocked()) {
+          set(vaultState(vaultService.getVaultSnapshot()));
+        }
+        // Si los avisos están activos, el relay de la app también debe poder despertarnos.
+        const pushToken = pushRegisteredAtAppRelay ? null : await secretStore.getSecret(PUSH_TOKEN_ALIAS);
+        if (pushToken) {
+          await mailboxClient.setPushToken(appOrigin, pushToken);
+          pushRegisteredAtAppRelay = true;
+        }
+        const lastEvent = result.events[result.events.length - 1];
+        if (lastEvent) {
+          set({ statusBanner: noticeForSyncEvent(lastEvent) });
+        }
+      } catch {
+        // Relay inalcanzable: se reintentará en el próximo desbloqueo, regreso a la app o aviso push.
+      }
+    }
+
+    for (const [origin, devices] of byOrigin) {
+      if (origin === appOrigin) {
+        continue;
+      }
       try {
         const result = await mailboxClient.processInbox(
           origin,
           devices.map((device) => ({ deviceId: device.deviceId, identity: device.identity })),
         );
-        for (const revokedId of result.revokedBy) {
-          const label = devices.find((device) => device.deviceId === revokedId)?.label ?? '';
-          if (getRelayClient().connectedTrustedDeviceId() === revokedId) {
-            getRelayClient().disconnect();
-          }
-          const remaining = await trustService.revoke(revokedId);
-          set({
-            trustedDevices: remaining,
-            connectedTrustedId: null,
-            statusBanner: createNotice('trust.revokedByBrowser', { device: label }),
-          });
-        }
+        await applyBrowserRevocations(result.revokedBy, devices);
       } catch {
         // Relay inalcanzable: se reintentará en el próximo desbloqueo o aviso push.
       }
     }
+    await get().refreshSyncOverview();
   },
 
   refreshProtectionStatus: async () => {
@@ -630,7 +978,9 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   },
 
   setPushEnabled: async (enabled) => {
-    const origins = Array.from(trustedOrigins(get().trustedDevices).keys());
+    const origins = Array.from(
+      new Set([...trustedOrigins(get().trustedDevices).keys(), ...(get().syncOverview?.active ? [defaultRelayOrigin()] : [])]),
+    );
     if (!enabled) {
       await Promise.allSettled(origins.map((origin) => mailboxClient.setPushToken(origin, null)));
       await secretStore.deleteSecret(PUSH_TOKEN_ALIAS);
@@ -647,8 +997,133 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     set({ pushEnabled: true, statusBanner: createNotice('push.enabled') });
   },
 
+  refreshSyncOverview: async () => {
+    if (!get().unlocked) {
+      return;
+    }
+    try {
+      set({ syncOverview: await vaultSync.overview() });
+    } catch {
+      // Sin estado de sincronía legible: la interfaz trata todos los espacios como propios.
+    }
+  },
+
+  publishVaultChanges: async () => {
+    if (!get().unlocked) {
+      return;
+    }
+    try {
+      await vaultSync.publishLocalChanges();
+    } catch {
+      // Sin conexión: lo pendiente se vuelve a calcular y enviar en la próxima vuelta.
+    }
+  },
+
+  createContactCard: async (purpose) => {
+    const { uri, card } = await vaultSync.createCard(purpose);
+    await get().refreshSyncOverview();
+    return { uri, code: card.code, expiresAt: card.expiresAt };
+  },
+
+  discardContactCard: (code) => {
+    vaultSync.discardCard(code);
+  },
+
+  joinVaultFromCard: async (uri, overwrite) => {
+    const result = await vaultSync.startLink(uri, overwrite);
+    await get().refreshSyncOverview();
+    set({ statusBanner: createNotice('sync.linkSent', { device: result.label }) });
+    return result;
+  },
+
+  answerLinkRequest: async (deviceId, approve) => {
+    if (approve) {
+      const label = get().syncOverview?.linkRequests.find((request) => request.peer.deviceId === deviceId)?.peer.label ?? '';
+      const auth = await biometricsAdapter.authenticate(i18n.t('biometric.linkPrompt', { device: label }));
+      if (!auth.authenticated) {
+        set({ statusBanner: createNotice('send.cancelledBiometric') });
+        return;
+      }
+    }
+    await vaultSync.answerLinkRequest(deviceId, approve);
+    await get().refreshSyncOverview();
+  },
+
+  unlinkPhone: async (deviceId) => {
+    const label = get().syncOverview?.linkedPhones.find((phone) => phone.deviceId === deviceId)?.label ?? '';
+    await vaultSync.unlinkPhone(deviceId);
+    await get().refreshSyncOverview();
+    set({ statusBanner: createNotice('sync.phoneRemoved', { device: label }) });
+  },
+
+  inviteToWorkspace: async (uri, workspaceId, role) => {
+    const workspace = get().workspaces.find((candidate) => candidate.id === workspaceId);
+    const auth = await biometricsAdapter.authenticate(
+      i18n.t('biometric.sharePrompt', { workspace: workspace?.name ?? '' }),
+    );
+    if (!auth.authenticated) {
+      set({ statusBanner: createNotice('send.cancelledBiometric') });
+      return null;
+    }
+    const result = await vaultSync.inviteToWorkspace(uri, workspaceId, role);
+    await get().refreshSyncOverview();
+    set({ statusBanner: createNotice('sync.inviteSent', { device: result.label, workspace: workspace?.name ?? '' }) });
+    return result;
+  },
+
+  answerInvite: async (inviteId, accept) => {
+    await vaultSync.answerInvite(inviteId, accept);
+    await get().refreshSyncOverview();
+  },
+
+  workspaceMembers: (workspaceId) => vaultSync.members(workspaceId),
+
+  removeWorkspaceMember: async (workspaceId, deviceId) => {
+    await vaultSync.removeMember(workspaceId, deviceId);
+    await get().refreshSyncOverview();
+    set({ statusBanner: createNotice('sync.memberRemoved') });
+  },
+
+  leaveWorkspace: async (workspaceId) => {
+    const name = get().workspaces.find((workspace) => workspace.id === workspaceId)?.name ?? '';
+    await vaultSync.leaveWorkspace(workspaceId);
+    set({
+      ...vaultState(vaultService.getVaultSnapshot()),
+      activeWorkspaceId: null,
+      statusBanner: createNotice('sync.workspaceLeft', { workspace: name }),
+    });
+    await get().refreshSyncOverview();
+  },
+
   clearBanner: () => set({ statusBanner: null }),
 }));
+
+/** Espacio de un elemento cargado en la interfaz. */
+function workspaceOfItem(items: readonly VaultItem[], itemId: string): string | null {
+  return items.find((item) => item.id === itemId)?.workspaceId ?? null;
+}
+
+/** Un lector no puede modificar un espacio que le compartieron. */
+function assertEditable(overview: SyncOverview | null, workspaceId: string | null): void {
+  if (workspaceId && overview?.roles[workspaceId] === 'viewer') {
+    throw new TapKeyPassError('WORKSPACE_READ_ONLY', 'Solo puedes leer este espacio.');
+  }
+}
+
+// Cada cambio de la bóveda se envía (agrupado) a los demás teléfonos y miembros.
+let syncPublishTimer: ReturnType<typeof setTimeout> | null = null;
+useMobileAppStore.subscribe((state, previous) => {
+  if (!state.unlocked || state.revision === previous.revision) {
+    return;
+  }
+  if (syncPublishTimer) {
+    clearTimeout(syncPublishTimer);
+  }
+  syncPublishTimer = setTimeout(() => {
+    syncPublishTimer = null;
+    void useMobileAppStore.getState().publishVaultChanges();
+  }, SYNC_PUBLISH_DEBOUNCE_MS);
+});
 
 // Cada cambio de la bóveda actualiza (agrupado) el respaldo de recuperación, si está activo.
 let recoveryRefreshTimer: ReturnType<typeof setTimeout> | null = null;

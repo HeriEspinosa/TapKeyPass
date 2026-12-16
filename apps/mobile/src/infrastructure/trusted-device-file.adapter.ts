@@ -6,29 +6,12 @@
  * ocurre al descifrar (Zod), nunca aquí.
  */
 
-import { File, Paths } from 'expo-file-system';
-import type { TrustedDeviceStoragePort } from '../core/ports.js';
+import { SealedJsonFileAdapter } from './sealed-json-file.adapter.js';
 
 const TRUST_FILE_NAME = 'tapkeypass.trusted-devices.enc.json';
 
-export class TrustedDeviceFileAdapter implements TrustedDeviceStoragePort {
-  private file(): File {
-    return new File(Paths.document, TRUST_FILE_NAME);
-  }
-
-  public async readSealed(): Promise<unknown> {
-    const file = this.file();
-    if (!file.exists) {
-      return null;
-    }
-    try {
-      return JSON.parse(await file.text());
-    } catch {
-      return null;
-    }
-  }
-
-  public async writeSealed(sealed: unknown): Promise<void> {
-    this.file().write(JSON.stringify(sealed));
+export class TrustedDeviceFileAdapter extends SealedJsonFileAdapter {
+  public constructor() {
+    super(TRUST_FILE_NAME);
   }
 }

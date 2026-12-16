@@ -63,6 +63,8 @@ export interface PairingControllerDeps {
   readonly onDecryptedMessage: (message: DecryptedChannelMessage) => Promise<void>;
   /** Se invoca al reiniciar la sesión para que otros controladores borren secretos pendientes. */
   readonly onSessionReset: () => void;
+  /** Se invoca cuando el canal cifrado con el teléfono queda listo (Fase 5: ofertas en espera). */
+  readonly onSessionReady?: () => void;
   /** Buzón cifrado del relay (Fase 4): revocaciones aunque el otro lado esté desconectado. */
   readonly mailbox?: ExtensionMailboxPort;
 }
@@ -413,6 +415,7 @@ export class PairingController {
           : createEvent('pairing.paired', { device: answer.deviceLabel, suite }),
       });
       await repository.publish();
+      this.deps.onSessionReady?.();
     } catch (err: unknown) {
       const reason = err instanceof TapKeyPassError ? err.code : 'CRYPTO_ERROR';
       if (reconnecting && reason === 'IDENTITY_SIGNATURE_INVALID') {

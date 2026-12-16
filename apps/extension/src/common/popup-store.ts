@@ -15,7 +15,16 @@ export type PopupErrorCode =
   | 'swUnavailable'
   | 'pairingFailed'
   | 'relayInvalid'
-  | 'detectFailed';
+  | 'detectFailed'
+  | 'siteAccessFailed';
+
+/** Estado del permiso de TapKeyPass para el sitio de la pestaña activa (Fase 5). */
+export interface SiteAccessState {
+  /** Origen HTTPS de la pestaña, o `null` si no es un sitio HTTPS. */
+  readonly origin: string | null;
+  readonly hostname: string | null;
+  readonly enabled: boolean;
+}
 
 interface PopupStoreState {
   state: ExtensionPublicState | null;
@@ -28,7 +37,30 @@ interface PopupStoreState {
   detectAndPrepareTab: () => Promise<void>;
   clearHighlights: () => Promise<void>;
   resolvePhishingAlert: (alertId: string, decision: 'cancel' | 'override_inject') => Promise<void>;
+  resolveSaveOffer: (captureId: string, decision: 'save' | 'dismiss') => Promise<void>;
+  siteAccess: SiteAccessState | null;
+  loadSiteAccess: () => Promise<void>;
+  /** Pide (o retira) el permiso del sitio. Debe llamarse desde un clic del usuario. */
+  setSiteAccess: (enabled: boolean) => Promise<void>;
   applyPushedState: (nextState: ExtensionPublicState) => void;
+}
+
+function sitePattern(origin: string): string {
+  return `${origin}/*`;
+}
+
+/** Origen HTTPS de la pestaña activa (el Popup tiene `activeTab` sobre ella al abrirse). */
+async function activeHttpsOrigin(): Promise<{ origin: string; hostname: string } | null> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.url) {
+    return null;
+  }
+  try {
+    const url = new URL(tab.url);
+    return url.protocol === 'https:' ? { origin: url.origin, hostname: url.hostname } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function sendSwCommand(
@@ -41,10 +73,11 @@ async function sendSwCommand(
   };
 }
 
-export const usePopupStore = create<PopupStoreState>((set) => ({
+export const usePopupStore = create<PopupStoreState>((set, get) => ({
   state: null,
   busy: false,
   error: null,
+  siteAccess: null,
 
   hydrate: async () => {
     set({ busy: true, error: null });
@@ -110,6 +143,41 @@ export const usePopupStore = create<PopupStoreState>((set) => ({
       decision,
     });
     set({ state: response.state ?? null, busy: false });
+  },
+
+  resolveSaveOffer: async (captureId, decision) => {
+    set({ busy: true, error: null });
+    const response = await sendSwCommand({ action: 'RESOLVE_SAVE_OFFER', captureId, decision });
+    set({ state: response.state ?? null, busy: false });
+  },
+
+  loadSiteAccess: async () => {
+    const site = await activeHttpsOrigin();
+    if (!site) {
+      set({ siteAccess: { origin: null, hostname: null, enabled: false } });
+      return;
+    }
+    const enabled = await chrome.permissions.contains({ origins: [sitePattern(site.origin)] });
+    set({ siteAccess: { ...site, enabled } });
+  },
+
+  setSiteAccess: async (enabled) => {
+    const site = get().siteAccess;
+    if (!site?.origin) {
+      return;
+    }
+    try {
+      const origins = [sitePattern(site.origin)];
+      const changed = enabled
+        ? await chrome.permissions.request({ origins })
+        : await chrome.permissions.remove({ origins });
+      if (changed && enabled) {
+        await sendSwCommand({ action: 'ACTIVATE_SITE_TAB' });
+      }
+      set({ siteAccess: { ...site, enabled: changed ? enabled : site.enabled }, error: null });
+    } catch {
+      set({ error: 'siteAccessFailed' });
+    }
   },
 
   applyPushedState: (nextState: ExtensionPublicState) => {

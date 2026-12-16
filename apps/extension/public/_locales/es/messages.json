@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "TapKeyPass — Credenciales post-cuánticas desde tu teléfono",
+    "description": "Nombre de la extensión."
+  },
+  "extDescription": {
+    "message": "Rellena tus accesos desde la app TapKeyPass del teléfono con cifrado híbrido post-cuántico (ML-KEM-1024 + X25519).",
+    "description": "Descripción de la extensión."
+  },
+  "commandFill": {
+    "message": "Rellenar esta página desde el teléfono",
+    "description": "Descripción del atajo de teclado."
+  },
+  "menuFill": {
+    "message": "Rellenar con TapKeyPass",
+    "description": "Entrada del menú contextual."
+  }
+}

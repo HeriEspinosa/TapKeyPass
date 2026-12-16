@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "TapKeyPass — Post-quantum credentials from your phone",
+    "description": "Extension name."
+  },
+  "extDescription": {
+    "message": "Fill your sign-ins from the TapKeyPass phone app with hybrid post-quantum encryption (ML-KEM-1024 + X25519).",
+    "description": "Extension description."
+  },
+  "commandFill": {
+    "message": "Fill this page from your phone",
+    "description": "Keyboard shortcut description."
+  },
+  "menuFill": {
+    "message": "Fill with TapKeyPass",
+    "description": "Context menu entry."
+  }
+}

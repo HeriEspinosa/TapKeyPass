@@ -4,6 +4,7 @@
  *
  * Orquesta: emparejamiento QR PQ-E2EE, detección/resaltado de campos de la pestaña activa,
  * alerta anti-phishing, configuración del servidor Relay y cambio de idioma ES/EN.
+ * Fase 5: oferta «Acceso nuevo» para guardar en el teléfono y activación por sitio.
  */
 
 import {
@@ -25,6 +26,8 @@ import { BrandMark } from '../atoms/BrandMark.js';
 import { StatusBadge } from '../atoms/StatusBadge.js';
 import { PhishingWarningCard } from '../molecules/PhishingWarningCard.js';
 import { QrPairingCard } from '../molecules/QrPairingCard.js';
+import { SaveOfferCard } from '../molecules/SaveOfferCard.js';
+import { SiteAccessCard } from '../molecules/SiteAccessCard.js';
 import { TrustCard } from '../molecules/TrustCard.js';
 
 export const ExtensionPopup: React.FC = () => {
@@ -40,6 +43,10 @@ export const ExtensionPopup: React.FC = () => {
     detectAndPrepareTab,
     clearHighlights,
     resolvePhishingAlert,
+    resolveSaveOffer,
+    siteAccess,
+    loadSiteAccess,
+    setSiteAccess,
     applyPushedState,
   } = usePopupStore();
 
@@ -47,6 +54,7 @@ export const ExtensionPopup: React.FC = () => {
 
   useEffect(() => {
     void hydrate();
+    void loadSiteAccess();
 
     const listener = (message: unknown): void => {
       if (
@@ -64,7 +72,7 @@ export const ExtensionPopup: React.FC = () => {
     return () => {
       chrome.runtime.onMessage.removeListener(listener);
     };
-  }, [hydrate, applyPushedState]);
+  }, [hydrate, loadSiteAccess, applyPushedState]);
 
   useEffect(() => {
     if (state?.relayUrl) {
@@ -139,6 +147,18 @@ export const ExtensionPopup: React.FC = () => {
           />
         ) : null}
 
+        {state?.pendingSaveOffer ? (
+          <SaveOfferCard
+            offer={state.pendingSaveOffer}
+            busy={busy}
+            onDecision={(decision) => {
+              if (state.pendingSaveOffer) {
+                void resolveSaveOffer(state.pendingSaveOffer.captureId, decision);
+              }
+            }}
+          />
+        ) : null}
+
         {/* Botón principal de detección y resaltado de campos de la pestaña activa */}
         <section className="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-3.5">
           <ActionButton
@@ -174,6 +194,11 @@ export const ExtensionPopup: React.FC = () => {
                 {state.lastPreparedTab.fields.isRegistrationForm ? (
                   <span className="rounded-md bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success-ink">
                     {t('labels.registrationBadge')}
+                  </span>
+                ) : null}
+                {state.lastPreparedTab.fields.hasOtpField ? (
+                  <span className="rounded-md bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info-ink">
+                    {t('labels.otpField')}
                   </span>
                 ) : null}
                 {state.lastPreparedTab.fields.shadowDomUsed ? (
@@ -267,6 +292,10 @@ export const ExtensionPopup: React.FC = () => {
             <span>{t('actions.pairMobile')}</span>
           </ActionButton>
         )}
+
+        {siteAccess ? (
+          <SiteAccessCard site={siteAccess} busy={busy} onToggle={(enabled) => void setSiteAccess(enabled)} />
+        ) : null}
 
         {/* Configuración del Relay */}
         <form

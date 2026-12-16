@@ -182,3 +182,39 @@
 > Si cambias de teléfono, escribes las veinticuatro palabras y recuperas todo: espacios, cuentas, notas y secretos. Antes de instalar nada, TapKeyPass comprueba que la bóveda esté completa e intacta.
 >
 > Y si activas los avisos, el teléfono te dice que hay algo nuevo, sin mostrar nunca qué es.
+
+---
+
+## Escena 10 — Varios Teléfonos y Espacios Compartidos (8:00 – 9:00)
+
+**Acción en pantalla:** En el teléfono principal, abrir Sincronía y tocar «Vincular otro teléfono». En la tableta, abrir el Escáner, apuntar al QR y tocar «Unirme». Mostrar las dos pantallas con el mismo código de seguridad y aprobar con la huella. Ver aparecer los espacios en la tableta. Después, en el espacio «Cliente Acme», tocar «Gestionar espacio», escanear el código de otra persona, elegir «Lector» e invitar. En el otro teléfono, tocar «Aceptar» y ver llegar el espacio.
+
+**Guion para Qwen3-TTS:**
+> Tu bóveda ya no vive en un solo teléfono. Para usarla en una tableta, muestras un código en el teléfono y lo escaneas con la tableta.
+>
+> Ese código lleva la huella de tu teléfono y una clave de un solo uso que nunca pasa por el servidor. Así, nadie en el camino puede hacerse pasar por ninguno de los dos.
+>
+> Las dos pantallas muestran el mismo código de seguridad. Lo compruebas, apruebas con tu huella, y la tableta recibe todo cifrado. Desde ese momento, cada cambio viaja a tus otros teléfonos.
+>
+> También puedes compartir un espacio, como el de un cliente, con otra persona. Eliges si será editora o solo lectora. Hasta que acepta, no recibe ni una sola contraseña.
+>
+> Cada teléfono comprueba quién puede escribir. Si alguien con permiso de lectura intenta cambiar algo, los demás lo descartan.
+>
+> Y si sacas a alguien del espacio, la clave se renueva y solo la reciben los que se quedan.
+
+---
+
+## Escena 11 — Guardar, Código 2FA y Registro desde el Teléfono (9:00 – 10:00)
+
+**Acción en pantalla:** En el navegador, abrir el sandbox `/login`, escribir un correo y una contraseña nuevos y pulsar «Iniciar sesión». Mostrar el aviso de TapKeyPass arriba a la derecha y pulsar «Guardar en el teléfono». En el teléfono, mostrar la hoja «Guardar inicio de sesión», elegir el espacio, tocar «Guardar» y confirmar con la huella. Después abrir `/otp`, pulsar Alt + Shift + K y, en el teléfono, abrir la cuenta y tocar «Enviar código al navegador»: el código aparece en el campo. Por último, abrir `/register`, tocar «Crear cuenta» en el teléfono, escribir el correo y ver cómo se rellenan la contraseña y su confirmación.
+
+**Guion para Qwen3-TTS:**
+> Ahora TapKeyPass también aprende de lo que escribes. Si inicias sesión a mano en una página, aparece un aviso propio que te ofrece guardar ese acceso en tu teléfono.
+>
+> La contraseña viaja cifrada de extremo a extremo y el navegador la olvida enseguida. En el teléfono ves el sitio y el usuario, eliges el espacio y confirmas con tu huella. Si ya tenías esa cuenta, solo se actualiza la contraseña.
+>
+> Para la verificación en dos pasos, pulsas un atajo de teclado en el navegador y tocas «Enviar código» en el teléfono. El código aparece en la página. El secreto que lo genera nunca sale del teléfono, y si la página no es la correcta, el código no se escribe.
+>
+> Y al crear una cuenta nueva, el teléfono inventa una contraseña fuerte, la guarda y la escribe por ti. Tú solo pulsas «Crear cuenta».
+>
+> Todo esto funciona también en Firefox, con el mismo código y la validación oficial de Mozilla.

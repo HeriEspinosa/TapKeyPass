@@ -43,7 +43,8 @@ export type SignatureDomain =
   | 'kem-prekey'
   | 'mailbox-register'
   | 'mailbox-auth'
-  | 'sealed-envelope';
+  | 'sealed-envelope'
+  | 'workspace-roster';
 
 export interface DeviceIdentityKeyPair {
   readonly publicIdentity: DeviceIdentityPublic;

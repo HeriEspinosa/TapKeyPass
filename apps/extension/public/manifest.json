@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "TapKeyPass — Post-Quantum Credential Sync",
+  "name": "__MSG_extName__",
+  "default_locale": "es",
   "short_name": "TapKeyPass",
   "version": "1.0.0",
   "author": "Ing. Heri Espinosa",
-  "description": "Sincroniza e inyecta credenciales desde tu app móvil TapKeyPass mediante cifrado híbrido post-cuántico (ML-KEM-1024 + X25519 + XChaCha20-Poly1305).",
+  "description": "__MSG_extDescription__",
   "permissions": [
     "activeTab",
     "storage",
-    "scripting"
+    "scripting",
+    "contextMenus"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
@@ -29,6 +31,15 @@
       "32": "icons/icon-32.png",
       "48": "icons/icon-48.png",
       "128": "icons/icon-128.png"
+    }
+  },
+  "commands": {
+    "fill-credential": {
+      "suggested_key": {
+        "default": "Alt+Shift+K",
+        "mac": "Alt+Shift+K"
+      },
+      "description": "__MSG_commandFill__"
     }
   },
   "icons": {

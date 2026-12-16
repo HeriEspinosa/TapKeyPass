@@ -35,7 +35,11 @@ export type TapKeyPassErrorCode =
   | 'ENVELOPE_INVALID'
   | 'RECOVERY_PHRASE_INVALID'
   | 'RECOVERY_NOT_FOUND'
-  | 'RECOVERY_OVERWRITE_REQUIRED';
+  | 'RECOVERY_OVERWRITE_REQUIRED'
+  | 'CONTACT_CARD_INVALID'
+  | 'LINK_OVERWRITE_REQUIRED'
+  | 'WORKSPACE_READ_ONLY'
+  | 'WORKSPACE_SHARE_DENIED';
 
 export class TapKeyPassError extends Error {
   public readonly code: TapKeyPassErrorCode;

@@ -5,13 +5,23 @@
  * Recorre los casos de uso a través de la API HTTP real (`app.inject`), con un reloj controlado.
  */
 
-import { encodeBase64Url, openEnvelope, randomBytes, sealEnvelope, signChallenge } from '@tapkeypass/shared-crypto';
+import {
+  encodeBase64Url,
+  openEnvelope,
+  randomBytes,
+  randomUuid,
+  sealEnvelope,
+  sealWorkspaceChanges,
+  signChallenge,
+} from '@tapkeypass/shared-crypto';
 import {
   ChallengeResponseSchema,
+  MailboxPayloadSchema,
   PendingItemsResponseSchema,
   PrekeyLookupResponseSchema,
   RECOVERY_BACKUP_FORMAT,
   TrustRevocationPayloadSchema,
+  type MailboxPayload,
   type RecoveryBackup,
   type RecoveryLocator,
 } from '@tapkeypass/shared-types';
@@ -169,6 +179,62 @@ export function defineMailboxSuite(name: string, makeRepositories: () => Mailbox
       expect((await call(app, 'POST', '/v1/mailbox/ack', { token: browserToken, body: { ids: [item.id] } })).body).toEqual({ removed: 0 });
       expect((await call(app, 'POST', '/v1/mailbox/ack', { token: phoneToken, body: { ids: [item.id] } })).body).toEqual({ removed: 1 });
       expect(PendingItemsResponseSchema.parse((await call(app, 'GET', '/v1/mailbox', { token: phoneToken })).body).items).toHaveLength(0);
+      await relay.closeGracefully();
+    });
+
+    it('guarda y entrega intactos los sobres de la sincronía entre teléfonos (Fase 4b)', async () => {
+      const { relay, clock } = await startHarness(makeRepositories);
+      const app = relay.app;
+      const existing = createTestDevice('mobile', clock.now);
+      const fresh = createTestDevice('mobile', clock.now);
+      const existingToken = await registerAndLogin(app, existing, clock.now);
+      const freshToken = await registerAndLogin(app, fresh, clock.now);
+      const lookup = PrekeyLookupResponseSchema.parse(
+        (await call(app, 'GET', `/v1/devices/${existing.deviceId}/prekey`, { token: freshToken })).body,
+      );
+      const workspaceId = randomUuid();
+      const payloads: MailboxPayload[] = [
+        {
+          kind: 'device_link_request',
+          label: 'Teléfono nuevo',
+          identity: fresh.identity.publicIdentity,
+          proofB64: encodeBase64Url(randomBytes(32)),
+        },
+        sealWorkspaceChanges(randomBytes(32), 1, {
+          workspaceId,
+          upserts: [],
+          deletions: [{ itemId: randomUuid(), deletedAt: new Date(clock.now).toISOString() }],
+        }),
+        { kind: 'workspace_exit', workspaceId, reason: 'left' },
+      ];
+      for (const payload of payloads) {
+        const envelope = sealEnvelope({
+          kind: payload.kind,
+          payload,
+          senderDeviceId: fresh.deviceId,
+          sender: fresh.identity,
+          recipientDeviceId: existing.deviceId,
+          recipientIdentity: existing.identity.publicIdentity,
+          recipientPrekey: lookup.prekey,
+          nowMs: clock.now,
+        });
+        expect((await call(app, 'POST', '/v1/mailbox', { token: freshToken, body: { envelope } })).statusCode).toBe(202);
+      }
+      const pending = PendingItemsResponseSchema.parse((await call(app, 'GET', '/v1/mailbox', { token: existingToken })).body);
+      expect(pending.items.map((item) => item.envelope.kind).sort()).toEqual(
+        ['device_link_request', 'workspace_exit', 'workspace_items'],
+      );
+      for (const item of pending.items) {
+        const opened = openEnvelope({
+          envelope: item.envelope,
+          expectedRecipientDeviceId: existing.deviceId,
+          senderIdentity: fresh.identity.publicIdentity,
+          findPrekeySecret: (id) => (id === existing.material.prekeyId ? existing.material.secret : null),
+          payloadSchema: MailboxPayloadSchema,
+          nowMs: clock.now,
+        });
+        expect(opened.payload.kind).toBe(item.envelope.kind);
+      }
       await relay.closeGracefully();
     });
 

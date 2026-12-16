@@ -207,6 +207,119 @@ Para desactivarla, toca **Desactivar recuperación**. La copia cifrada se borra 
 - Los avisos no llevan contenido: solo dicen que hay algo nuevo. Nunca muestran cuentas ni contraseñas.
 - Si un navegador te desvincula mientras el teléfono está apagado, te enterarás la próxima vez que abras la app, con o sin avisos.
 
+## 9-quater. Usar tu Bóveda en Otro Teléfono
+
+Puedes tener la misma bóveda en varios teléfonos o tabletas. Cada cambio llega cifrado a los demás.
+
+### Paso 1: Mostrar el código en el teléfono que ya tiene la bóveda
+
+1. Abre la pestaña **Sincronía** y busca la tarjeta **Teléfonos vinculados**.
+2. Toca **Vincular otro teléfono**. Aparece un código QR que caduca a los 10 minutos.
+
+### Paso 2: Escanearlo con el teléfono nuevo
+
+1. En el teléfono nuevo, instala TapKeyPass y desbloquéalo.
+2. Abre la pestaña **Escáner** y apunta al QR del otro teléfono.
+3. Toca **Unirme**. Si el teléfono nuevo ya tenía elementos, el botón dice **Reemplazar y unirme**.
+
+### Paso 3: Comparar el código de seguridad
+
+1. Los dos teléfonos muestran un código de 30 dígitos. Deben ser idénticos.
+2. Si coinciden, en el teléfono que tiene la bóveda toca **Los códigos coinciden: vincular** y confirma con tu huella o rostro.
+3. En unos segundos el teléfono nuevo muestra **Listo: este teléfono ya tiene tu bóveda**.
+
+Para dejar de usar un teléfono, toca **Desvincular** junto a su nombre. Deja de recibir cambios, pero lo que ya tenía sigue ahí: bórralo en ese teléfono si lo vas a regalar o vender.
+
+## 9-quinquies. Compartir un Espacio con Otra Persona
+
+Comparte, por ejemplo, el espacio de un cliente con tu equipo. Tu espacio personal nunca se comparte.
+
+### Paso 1: La otra persona muestra su código
+
+1. En su teléfono, abre **Sincronía › Espacios compartidos** y toca **Recibir un espacio compartido**.
+
+### Paso 2: Tú la invitas
+
+1. En la bóveda, elige el espacio y toca **Gestionar espacio**.
+2. Toca **Abrir el escáner** y escanea el código de la otra persona.
+3. Elige el permiso: **Lector** (solo puede ver) o **Editor** (puede ver y modificar).
+4. Toca **Invitar** y confirma con tu huella o rostro. Comparad el código de seguridad que aparece en los dos teléfonos.
+
+### Paso 3: La otra persona acepta
+
+1. La invitación aparece en su tarjeta **Espacios compartidos**, con tu nombre y el mismo código de seguridad.
+2. Al tocar **Aceptar**, el espacio le llega la próxima vez que abras la app.
+
+### Paso 4: Gestionar los miembros
+
+- En **Gestionar espacio** ves a cada miembro con su permiso.
+- **Sacar** a alguien renueva la clave del espacio para los demás. Lo que ya vio no se puede borrar de su teléfono.
+- Si te compartieron un espacio, puedes tocar **Salir del espacio**: se borra de tu teléfono.
+
+## 9-sexies. Formas Rápidas de Rellenar una Página
+
+Además del botón **Detectar y resaltar campos** del Popup, tienes tres atajos. Todos preparan la pestaña en la que estás y avisan al teléfono:
+
+1. **Botón dentro del campo:** en los sitios donde TapKeyPass está activo, aparece un pequeño botón con la llave de TapKeyPass a la derecha del campo de usuario o contraseña. Púlsalo.
+2. **Atajo de teclado:** pulsa **Alt + Shift + K**. Puedes cambiarlo en la página de atajos de extensiones del navegador.
+3. **Menú contextual:** haz clic derecho en la página o en un campo y elige **Rellenar con TapKeyPass**.
+
+Después, en el teléfono, toca la cuenta y confírmala con tu huella o rostro, como siempre.
+
+### Activar TapKeyPass siempre en un sitio (opcional)
+
+Por defecto, TapKeyPass no lee ninguna página hasta que se lo pides. Si usas un sitio a menudo:
+
+1. Abre el sitio (debe ser `https://`) y abre el Popup de la extensión.
+2. Activa el interruptor **TapKeyPass en este sitio**. El navegador te pedirá permiso solo para ese sitio.
+3. Desde ese momento verás el botón dentro de los campos y el ofrecimiento de guardar accesos nuevos sin pulsar nada antes.
+
+Para desactivarlo, apaga el mismo interruptor: el permiso se retira.
+
+## 9-septies. Guardar en el Teléfono un Acceso Nuevo
+
+Cuando escribes a mano un usuario y una contraseña en una página donde TapKeyPass está activo y envías el formulario:
+
+### Paso 1: Elegir en el navegador
+
+1. Aparece un aviso propio de TapKeyPass arriba a la derecha: **¿Guardar este acceso en TapKeyPass?**
+2. Pulsa **Guardar en el teléfono**, o **Ahora no** si no quieres guardarlo. También puedes decidir desde la tarjeta **Acceso nuevo** del Popup.
+3. Si el teléfono no está conectado, el aviso dice **Se enviará en cuanto el teléfono se conecte**. Abre TapKeyPass en el teléfono antes de dos minutos.
+
+### Paso 2: Confirmar en el teléfono
+
+1. En el teléfono aparece la hoja **Guardar inicio de sesión** con el sitio y el usuario. La contraseña nunca se muestra.
+2. Si ya tenías esa cuenta con otra contraseña, la hoja propone **Actualizar contraseña**. Si es nueva, eliges el espacio donde guardarla.
+3. Corrige el usuario si hace falta y toca **Guardar**. Confirma con tu huella o rostro.
+
+Por seguridad, la contraseña capturada solo se guarda en la memoria del navegador durante dos minutos como máximo y nunca en disco.
+
+## 9-octies. Enviar el Código 2FA al Navegador
+
+Si una cuenta tiene autenticación en dos pasos guardada en TapKeyPass:
+
+1. En el navegador, llega a la pantalla que pide el código de verificación y prepara la pestaña (Popup, botón del campo, atajo o menú).
+2. En el teléfono, abre la cuenta y toca **Enviar código al navegador**. Confirma con tu huella o rostro.
+3. El código aparece escrito en el campo de la página, también si el sitio usa una cajita por dígito.
+
+Si la pestaña no es del sitio de esa cuenta, el código **no se escribe nunca**. No existe opción para forzarlo.
+
+## 9-nonies. Crear una Cuenta con una Contraseña Generada en el Teléfono
+
+1. En el navegador, abre el formulario de registro de un sitio y prepara la pestaña.
+2. En la bóveda del teléfono aparece el aviso de que ese sitio tiene un formulario de registro. Toca **Crear cuenta**.
+3. Escribe el usuario o correo de la cuenta y elige el espacio.
+4. Toca **Generar, guardar y enviar** y confirma con tu huella o rostro.
+5. El teléfono crea una contraseña fuerte de 24 caracteres, la guarda en la bóveda y la escribe en los campos de contraseña y confirmación. Tú solo envías el formulario.
+
+## 9-decies. Instalar TapKeyPass en Firefox
+
+1. Genera la versión para Firefox: `pnpm build` y después `pnpm --filter @tapkeypass/extension build:firefox`.
+2. En Firefox 142 o posterior, abre `about:debugging`, elige **Este Firefox** y pulsa **Cargar complemento temporario**.
+3. Selecciona el archivo `apps/extension/dist-firefox/manifest.json`.
+
+Para comprobar el paquete con la herramienta oficial de Mozilla: `pnpm --filter @tapkeypass/extension lint:firefox`.
+
 ## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
@@ -228,6 +341,16 @@ Para desactivarla, toca **Desactivar recuperación**. La copia cifrada se borra 
 | «No se pudo contactar el buzón del relay» | Sin conexión o la dirección del relay es incorrecta. | Revisa la red y la dirección del relay; vuelve a intentarlo. |
 | «Desvinculaste …, pero no se pudo avisar al navegador» | El relay no estaba disponible al revocar. | Desvincula también desde la extensión, en la vista del dispositivo vinculado. |
 | «No se pudieron activar los avisos» | Se negó el permiso de notificaciones o la app no tiene configuración de avisos. | Concede el permiso en los ajustes del teléfono y vuelve a activar el interruptor. |
+| «Ese código no sirve» | El QR caducó, es de otro relay o el relay no reconoce ese teléfono. | Genera un código nuevo y comprueba que los dos teléfonos usan el mismo relay. |
+| El teléfono nuevo se queda en «Esperando a que … apruebe» | El otro teléfono cerró la pantalla del QR o no tiene conexión. | Vuelve a abrir **Vincular otro teléfono** en el teléfono con la bóveda y escanea el código nuevo. |
+| «Solo puedes ver este espacio» | Te compartieron el espacio como lector. | Pide al dueño que te invite como editor. |
+| «No se puede compartir» | Es tu espacio personal, no eres su dueño o esa persona ya es miembro. | Crea un espacio para el cliente o el equipo y compártelo. |
+| La invitación aceptada no llega | El dueño todavía no abrió la app. | Espera a que el dueño abra TapKeyPass; el espacio llega solo. |
+| No aparece el aviso para guardar un acceso | TapKeyPass no estaba activo en esa página, el sitio no es `https://`, el formulario está dentro de un marco o la contraseña la escribió TapKeyPass. | Prepara la pestaña antes de enviar el formulario o activa **TapKeyPass en este sitio** en el Popup. |
+| «La oferta de guardado caducó» | Pasaron más de dos minutos sin confirmar, o el navegador suspendió la extensión. | Vuelve a iniciar sesión en el sitio y guarda de nuevo. |
+| El código 2FA no se escribió | La pestaña no es del sitio de esa cuenta, o la página no tiene un campo de código reconocible. | Revisa la dirección de la página. Si es la correcta, copia el código desde el teléfono. |
+| No aparece **Crear cuenta** en el teléfono | La pestaña preparada no es un formulario de registro (falta la confirmación de contraseña o el texto de registro). | Usa **Nuevo** en la bóveda con **Generar** y copia la contraseña, o envíala con **Enviar al navegador**. |
+| El interruptor **TapKeyPass en este sitio** no se puede activar | El sitio no es `https://` o negaste el permiso. | Solo se admiten sitios HTTPS; vuelve a activarlo y acepta el permiso del navegador. |
 
 ---
 

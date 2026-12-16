@@ -61,6 +61,7 @@ export function createDisconnectedState(
     lastPreparedTab: null,
     lastEvent,
     pendingPhishingAlert: null,
+    pendingSaveOffer: null,
   };
 }
 

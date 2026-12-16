@@ -12,20 +12,24 @@
  * 1. Registrar el dispositivo en cada relay (idempotente) y rotar la prekey antes de que caduque,
  *    conservando solo la anterior (para sobres en vuelo).
  * 2. Obtener y renovar el token de acceso (reto firmado).
- * 3. Enviar una revocación sellada hacia un dispositivo de confianza.
- * 4. Recoger el buzón: abrir cada sobre SOLO si lo firma un dispositivo de confianza conocido,
- *    devolver las revocaciones válidas y confirmar (borrar) todos los sobres procesados.
+ * 3. Enviar cualquier contenido sellado hacia un dispositivo cuya identidad ya conocemos.
+ * 4. Recoger el buzón: abrir cada sobre SOLO si lo firma un dispositivo conocido. La única
+ *    excepción son las presentaciones (`device_link_request`, `workspace_invite`): su identidad
+ *    se pide al relay y quien las procesa DEBE comprobar la prueba de la tarjeta de contacto.
+ * 5. Confirmar (borrar) los sobres ya procesados.
  */
 
 import {
   MAILBOX,
-  TrustRevocationPayloadSchema,
+  MailboxPayloadSchema,
+  isIntroductionKind,
   type AuthenticateRequest,
   type AuthenticateResponse,
   type ChallengeResponse,
   type DeviceIdentityPublic,
   type DevicePlatform,
   type DeviceRegistrationRequest,
+  type MailboxPayload,
   type PendingItem,
   type PrekeyLookupResponse,
   type RecoveryBackup,
@@ -35,6 +39,7 @@ import {
 import { z } from 'zod';
 import { decodeBase64Url, encodeBase64Url, zeroize } from '../core/bytes.js';
 import type { HandshakeSigner } from './handshake-auth.js';
+import { identityFingerprint } from '../core/identity.js';
 import { derivePrekeyMaterial, generatePrekeySeed, signKemPrekey, type KemPrekeySecret } from './kem-prekey.js';
 import { signChallenge, signRegistration } from './mailbox-auth.js';
 import { openEnvelope, sealEnvelope } from './sealed-envelope.js';
@@ -80,6 +85,29 @@ export interface MailboxDeviceClientDeps {
   readonly signer: () => Promise<HandshakeSigner>;
   readonly platform: DevicePlatform;
   readonly now?: () => number;
+}
+
+/** Sobre abierto y validado, listo para que la app lo aplique. */
+export interface InboxMessage {
+  /** Identificador del elemento en el buzón (para confirmarlo). */
+  readonly id: string;
+  readonly senderDeviceId: string;
+  /** Identidad con la que se verificó la firma del sobre. */
+  readonly senderIdentity: DeviceIdentityPublic;
+  /**
+   * `true` si el remitente no era conocido y su identidad la dio el relay (presentación).
+   * Quien lo procese debe verificar la prueba de la tarjeta antes de confiar en él.
+   */
+  readonly introduced: boolean;
+  readonly createdAt: number;
+  readonly payload: MailboxPayload;
+}
+
+export interface FetchedInbox {
+  /** Sobres válidos ordenados por fecha de creación. */
+  readonly messages: readonly InboxMessage[];
+  /** Sobres que no se pudieron abrir o no son para nosotros: se pueden confirmar ya. */
+  readonly discardedIds: readonly string[];
 }
 
 export interface InboxResult {
@@ -159,21 +187,53 @@ export class MailboxDeviceClient {
    * Usa la identidad del destinatario que ya conocemos, nunca la que diga el relay.
    */
   public async sendRevocation(origin: string, peer: KnownPeer): Promise<void> {
+    const signer = await this.deps.signer();
+    await this.sendSealed(origin, peer, {
+      kind: 'trust_revocation',
+      revokedDeviceId: signer.deviceId,
+      revokedAt: this.now(),
+    });
+  }
+
+  /**
+   * Sella cualquier contenido para un dispositivo cuya identidad ya conocemos y lo deposita.
+   * La prekey que da el relay solo se acepta si la firma esa identidad.
+   */
+  public async sendSealed(origin: string, peer: KnownPeer, payload: MailboxPayload): Promise<void> {
     const token = await this.accessToken(origin);
     const signer = await this.deps.signer();
     const lookup = await this.deps.api.lookupPrekey(origin, token, peer.deviceId);
-    const nowMs = this.now();
     const envelope = sealEnvelope({
-      kind: 'trust_revocation',
-      payload: { kind: 'trust_revocation', revokedDeviceId: signer.deviceId, revokedAt: nowMs },
+      kind: payload.kind,
+      payload,
       senderDeviceId: signer.deviceId,
       sender: signer.identity,
       recipientDeviceId: peer.deviceId,
       recipientIdentity: peer.identity,
       recipientPrekey: lookup.prekey,
-      nowMs,
+      nowMs: this.now(),
     });
     await this.deps.api.deposit(origin, token, envelope);
+  }
+
+  /**
+   * Identidad pública que el relay tiene registrada para un dispositivo. Solo sirve para
+   * compararla con una huella que llegó por otro canal (el QR): nunca se confía en ella sola.
+   */
+  public async lookupIdentity(origin: string, deviceId: string): Promise<DeviceIdentityPublic> {
+    const token = await this.accessToken(origin);
+    return (await this.deps.api.lookupPrekey(origin, token, deviceId)).identity;
+  }
+
+  /** Confirma (borra del relay) los sobres indicados, en grupos de 100. */
+  public async acknowledge(origin: string, ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) {
+      return;
+    }
+    const token = await this.accessToken(origin);
+    for (let start = 0; start < ids.length; start += 100) {
+      await this.deps.api.acknowledge(origin, token, ids.slice(start, start + 100));
+    }
   }
 
   /** Activa (token) o desactiva (`null`) los avisos push en ese relay. */
@@ -182,14 +242,15 @@ export class MailboxDeviceClient {
   }
 
   /**
-   * Recoge y procesa el buzón. Solo acepta sobres firmados por `knownPeers`; el resto se
-   * descarta. Todos los sobres procesados se confirman para liberar la cuota.
+   * Recoge y abre el buzón SIN confirmarlo. Acepta sobres firmados por `knownPeers` y
+   * presentaciones de desconocidos (con la identidad que da el relay, marcadas `introduced`).
+   * Quien llama aplica los mensajes y después confirma con `acknowledge`.
    */
-  public async processInbox(origin: string, knownPeers: readonly KnownPeer[]): Promise<InboxResult> {
+  public async fetchInbox(origin: string, knownPeers: readonly KnownPeer[]): Promise<FetchedInbox> {
     const token = await this.accessToken(origin);
     const items = await this.deps.api.fetchPending(origin, token);
     if (items.length === 0) {
-      return { revokedBy: [], discarded: 0 };
+      return { messages: [], discardedIds: [] };
     }
     const signer = await this.deps.signer();
     const seeds = await this.currentSeeds();
@@ -199,45 +260,103 @@ export class MailboxDeviceClient {
     const findPrekeySecret = (prekeyId: string): KemPrekeySecret | null =>
       secrets.find((secret) => secret.prekeyId === prekeyId) ?? null;
 
-    const revokedBy = new Set<string>();
-    let discarded = 0;
+    const messages: InboxMessage[] = [];
+    const discardedIds: string[] = [];
     try {
-      for (const item of items) {
-        const peer = knownPeers.find((candidate) => candidate.deviceId === item.envelope.senderDeviceId);
-        if (!peer) {
-          discarded += 1;
-          continue;
-        }
-        try {
-          const opened = openEnvelope({
-            envelope: item.envelope,
-            expectedRecipientDeviceId: signer.deviceId,
-            senderIdentity: peer.identity,
-            findPrekeySecret,
-            payloadSchema: TrustRevocationPayloadSchema,
-            nowMs: this.now(),
-          });
-          // Un dispositivo solo puede revocar SU PROPIO vínculo con nosotros.
-          if (opened.payload.revokedDeviceId === peer.deviceId) {
-            revokedBy.add(peer.deviceId);
-          } else {
-            discarded += 1;
-          }
-        } catch {
-          discarded += 1;
+      const ordered = [...items].sort((a, b) => a.envelope.createdAt - b.envelope.createdAt);
+      for (const item of ordered) {
+        const message = await this.openItem(origin, token, item, signer.deviceId, knownPeers, findPrekeySecret);
+        if (message) {
+          messages.push(message);
+        } else {
+          discardedIds.push(item.id);
         }
       }
-      await this.deps.api.acknowledge(
-        origin,
-        token,
-        items.map((item) => item.id),
-      );
     } finally {
       for (const secret of secrets) {
         secret.zeroize();
       }
     }
+    return { messages, discardedIds };
+  }
+
+  /**
+   * Recoge el buzón, devuelve las revocaciones válidas y confirma todos los sobres.
+   * La usa la extensión, que solo entiende `trust_revocation`.
+   */
+  public async processInbox(origin: string, knownPeers: readonly KnownPeer[]): Promise<InboxResult> {
+    const inbox = await this.fetchInbox(origin, knownPeers);
+    const revokedBy = new Set<string>();
+    let discarded = inbox.discardedIds.length;
+    for (const message of inbox.messages) {
+      // Un dispositivo solo puede revocar SU PROPIO vínculo con nosotros.
+      if (
+        !message.introduced &&
+        message.payload.kind === 'trust_revocation' &&
+        message.payload.revokedDeviceId === message.senderDeviceId
+      ) {
+        revokedBy.add(message.senderDeviceId);
+      } else {
+        discarded += 1;
+      }
+    }
+    await this.acknowledge(origin, [...inbox.discardedIds, ...inbox.messages.map((message) => message.id)]);
     return { revokedBy: Array.from(revokedBy), discarded };
+  }
+
+  private async openItem(
+    origin: string,
+    token: string,
+    item: PendingItem,
+    selfDeviceId: string,
+    knownPeers: readonly KnownPeer[],
+    findPrekeySecret: (prekeyId: string) => KemPrekeySecret | null,
+  ): Promise<InboxMessage | null> {
+    const senderDeviceId = item.envelope.senderDeviceId;
+    const known = knownPeers.find((candidate) => candidate.deviceId === senderDeviceId);
+    let identity: DeviceIdentityPublic | null = known?.identity ?? null;
+    const introduced = !known && isIntroductionKind(item.envelope.kind);
+    if (introduced) {
+      try {
+        identity = (await this.deps.api.lookupPrekey(origin, token, senderDeviceId)).identity;
+      } catch {
+        identity = null;
+      }
+    }
+    if (!identity) {
+      return null;
+    }
+    try {
+      const opened = openEnvelope({
+        envelope: item.envelope,
+        expectedRecipientDeviceId: selfDeviceId,
+        senderIdentity: identity,
+        findPrekeySecret,
+        payloadSchema: MailboxPayloadSchema,
+        nowMs: this.now(),
+      });
+      if (opened.payload.kind !== opened.envelope.kind) {
+        return null;
+      }
+      // En una presentación, la identidad que trae el contenido debe ser la misma que firmó.
+      if (
+        introduced &&
+        (opened.payload.kind === 'device_link_request' || opened.payload.kind === 'workspace_invite') &&
+        identityFingerprint(opened.payload.identity) !== identityFingerprint(identity)
+      ) {
+        return null;
+      }
+      return {
+        id: item.id,
+        senderDeviceId,
+        senderIdentity: identity,
+        introduced,
+        createdAt: opened.envelope.createdAt,
+        payload: opened.payload,
+      };
+    } catch {
+      return null;
+    }
   }
 
   /** Semillas vigentes; genera la primera o rota si la actual está por caducar. */

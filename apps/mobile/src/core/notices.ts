@@ -51,7 +51,29 @@ export type FlowNoticeCode =
   | 'recovery.restored'
   | 'push.enabled'
   | 'push.disabled'
-  | 'push.unavailable';
+  | 'push.unavailable'
+  | 'sync.linkRequest'
+  | 'sync.linkSent'
+  | 'sync.linkCompleted'
+  | 'sync.phoneUnlinked'
+  | 'sync.phoneRemoved'
+  | 'sync.inviteSent'
+  | 'sync.inviteReceived'
+  | 'sync.inviteAccepted'
+  | 'sync.inviteDeclined'
+  | 'sync.workspaceReceived'
+  | 'sync.workspaceRemoved'
+  | 'sync.memberRemoved'
+  | 'sync.workspaceLeft'
+  | 'save.offered'
+  | 'save.saved'
+  | 'save.updated'
+  | 'save.unchanged'
+  | 'save.dismissed'
+  | 'save.expired'
+  | 'save.cancelledBiometric'
+  | 'totp.sent'
+  | 'signup.created';
 
 /** Códigos de error de dominio traducibles (`notices.error.<TapKeyPassErrorCode>`). */
 export type ErrorNoticeCode = `error.${TapKeyPassErrorCode}`;

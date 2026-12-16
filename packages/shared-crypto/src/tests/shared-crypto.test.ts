@@ -94,6 +94,7 @@ describe('Handshake Híbrido Post-Cuántico (ML-KEM + X25519) y Sesión E2EE', (
         isRegistrationForm: false,
         shadowDomUsed: false,
         fieldCount: 2,
+        hasOtpField: false,
       },
       requestedAt: Date.now(),
     });

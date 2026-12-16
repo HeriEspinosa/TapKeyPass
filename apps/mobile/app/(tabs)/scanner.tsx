@@ -1,21 +1,28 @@
 /**
- * Pantalla del Escáner QR nativo (`expo-camera`) para vinculación PQ-E2EE con la extensión.
+ * Pantalla del Escáner QR nativo (`expo-camera`).
  * Autor: Ing. Heri Espinosa
+ *
+ * Reconoce tres tipos de código:
+ * - `otpauth://totp/...`: abre el formulario con el 2FA prellenado.
+ * - `tkp://contact?...`: tarjeta de otro teléfono; `link` abre «Unirme a una bóveda» y
+ *   `share` abre «Compartir un espacio» (Fase 4b).
+ * - Cualquier otro: emparejamiento PQ-E2EE con la extensión.
  */
 
-import { parseOtpAuthUri } from '@tapkeypass/shared-crypto';
+import { isContactUri, parseContactUri, parseOtpAuthUri } from '@tapkeypass/shared-crypto';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
 import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
 import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-theme.js';
 import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
+import { noticeFromError } from '../../src/core/notices.js';
 
 export default function QrScannerScreen(): React.ReactElement {
   const { t } = useTranslation();
@@ -55,6 +62,22 @@ export default function QrScannerScreen(): React.ReactElement {
         return;
       }
 
+      // Tarjeta de otro teléfono: unirse a su bóveda o compartirle un espacio.
+      if (isContactUri(result.data)) {
+        try {
+          const card = parseContactUri(result.data, Date.now());
+          router.push({
+            pathname: card.purpose === 'link' ? '/sync/join' : '/sync/invite',
+            params: { uri: result.data.trim() },
+          });
+        } catch (err: unknown) {
+          Alert.alert(t('scanner.title'), noticeText(noticeFromError(err, 'qr.invalid')));
+        } finally {
+          setTimeout(() => setScannedLock(false), 1_500);
+        }
+        return;
+      }
+
       void pairFromQrUri(result.data);
       setTimeout(() => {
         setScannedLock(false);
@@ -63,7 +86,7 @@ export default function QrScannerScreen(): React.ReactElement {
         }
       }, 1_800);
     },
-    [pairFromQrUri, scannedLock],
+    [noticeText, pairFromQrUri, scannedLock, t],
   );
 
   const handleManualPair = useCallback(() => {

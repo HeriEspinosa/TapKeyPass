@@ -24,6 +24,10 @@
 
 **Buzón cifrado y recuperación (Fase 4a):** el relay suma un **buzón** en PostgreSQL que guarda sobres sellados que no puede leer, con caducidad de 14 días. Así, una revocación hecha con el navegador cerrado llega igual. Con un **código de 24 palabras** el usuario puede recuperar su bóveda en un teléfono nuevo; la copia en el relay está cifrada y el relay no puede abrirla. Los avisos push son opcionales y no llevan contenido.
 
+**Varios teléfonos y espacios compartidos (Fase 4b):** la misma bóveda puede vivir en varios teléfonos o tabletas. El teléfono nuevo escanea un QR del que ya tiene la bóveda, los dos muestran el mismo código de seguridad y, al aprobar con biometría, el nuevo recibe todo cifrado. Desde ahí cada cambio viaja por el buzón. Un espacio (por ejemplo, el de un cliente) también se puede compartir con otra persona como **editor** o **lector**; al sacar a alguien, la clave del espacio se renueva.
+
+**Autocompletado avanzado y Firefox (Fase 5a):** si escribes a mano un acceso en una página, TapKeyPass ofrece **guardarlo en el teléfono** (con biometría y sin que la contraseña toque el disco del navegador). El teléfono también envía el **código 2FA** vigente al campo de la página, solo si el sitio coincide, y puede **crear cuentas** con una contraseña generada por él. Para rellenar hay un botón propio dentro de los campos, el atajo **Alt+Shift+K** y el menú contextual; la activación permanente es opcional y se concede sitio por sitio. La misma extensión se genera para **Firefox** y pasa la validación oficial de Mozilla (`web-ext lint`).
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -100,6 +104,8 @@ pnpm dev:relay   # /health → mailbox: "persistent"
 3. Pulsa **Cargar descomprimida** y selecciona la carpeta `apps/extension/dist`.
 4. Fija el ícono de **TapKeyPass** en la barra de herramientas.
 
+**Firefox 142 o posterior:** ejecuta `pnpm --filter @tapkeypass/extension build:firefox`, abre `about:debugging` › **Este Firefox** › **Cargar complemento temporario** y elige `apps/extension/dist-firefox/manifest.json`.
+
 ### Paso 5: Iniciar la aplicación móvil Expo
 
 ```powershell
@@ -120,8 +126,10 @@ pnpm lint            # ESLint 10 + typescript-eslint + react-hooks
 pnpm test            # Suite completa Vitest (cripto PQ, TOTP RFC 6238, relay E2E, DOM/Shadow DOM, móvil y nav.js)
 # Con TEST_DATABASE_URL definido, la suite del buzón se repite contra PostgreSQL real
 pnpm test:e2e        # E2E real en Chromium cargando la extensión MV3 compilada + Relay + Sandbox + Presentación
-pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login
+pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login (también /register, /shadow-dom, /phishing y /otp)
 pnpm build           # Compilación total de paquetes, servidor y extensión MV3
+pnpm --filter @tapkeypass/extension build:firefox  # Versión para Firefox en apps/extension/dist-firefox
+pnpm --filter @tapkeypass/extension lint:firefox   # Validación oficial de Mozilla (web-ext lint)
 pnpm audit:security  # Auditoría de dependencias sin vulnerabilidades High/Critical
 pnpm brand:assets    # Regenera los iconos PNG de la extensión y la app desde design-app/logo/*.svg
 ```
@@ -181,6 +189,8 @@ npx eas build --profile production --platform all
 - [x] **Autenticación sin contraseñas:** reto de un solo uso (60 s) firmado con la identidad híbrida → token opaco de 15 min guardado como hash SHA-256. El relay responde igual a dispositivos desconocidos (sin oráculo de existencia).
 - [x] **Kit de recuperación de 24 palabras (BIP-39, es/en):** Argon2id sobre el código envuelve la Clave Raíz; el relay solo guarda `SHA-256(authKey)` y responde el mismo 404 ante código erróneo o inexistente.
 - [x] **Push sin contenido (opcional):** el aviso solo dice que hay algo nuevo; desactivado por defecto en el relay (`RELAY_PUSH_ENABLED=false`).
+- [x] **Teléfonos vinculados sin cuenta ni contraseña:** QR con huella de identidad y código de un solo uso (prueba HMAC), código de seguridad comparado en las dos pantallas y aprobación con biometría. El relay no puede sustituir la identidad de ninguno de los dos.
+- [x] **Espacios compartidos con roles firmados:** registro de miembros firmado por un dueño (ML-DSA-87 + Ed25519), roles `owner`/`editor`/`viewer` que aplica cada teléfono al recibir, y lotes cifrados con la Clave de Espacio dentro de sobres sellados. Sacar a un miembro rota la clave.
 - [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.
 
 ---

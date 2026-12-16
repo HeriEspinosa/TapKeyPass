@@ -172,7 +172,79 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 - La copia de recuperación se guarda en el relay configurado en `EXPO_PUBLIC_RELAY_URL`.
 - Registrar primero el `deviceId` de otro dispositivo solo provoca denegación de servicio: el relay exige firma de la identidad, así que no permite suplantarlo.
 - La sustitución completa de la bóveda local por una copia antigua íntegra sigue sin detectarse en local.
-- Varios teléfonos con la misma bóveda y compartir espacios llegan en la Fase 4b.
+- Varios teléfonos con la misma bóveda y compartir espacios: resuelto en la Fase 4b (ADR-015 y ADR-016).
+
+### 1.15. Teléfonos Vinculados y Tarjeta de Contacto (ADR-015)
+
+**Contexto.** La Fase 4a dejó un buzón cifrado, pero cada teléfono tenía su propia bóveda. Hacía falta presentar dos teléfonos que no se conocen sin cuentas ni contraseñas, y sin confiar en el relay.
+
+**Decisión.**
+1. **Tarjeta de contacto (QR):** `tkp://contact?v=1&p=link|share&r=<relay>&d=<deviceId>&f=<huella>&c=<código>&x=<caducidad>&n=<nombre>`. La huella es `SHA-256` de la identidad pública. El código tiene 16 bytes aleatorios, caduca a los 10 minutos y solo vive en la memoria del teléfono que muestra el QR.
+2. **Quien escanea fija la identidad:** pide al relay la identidad del dueño de la tarjeta y la acepta solo si su huella coincide con la del QR.
+3. **Quien muestra el QR autentica a quien escribe:** el primer sobre lleva `HMAC-SHA256(código, propósito | dueño | remitente | huella del remitente)`. Como el código nunca pasó por el relay, este no puede fabricarlo ni cambiar la identidad del remitente. Una tarjeta sirve una sola vez.
+4. **Confirmación humana:** ambos teléfonos muestran el mismo código de seguridad de 30 dígitos, como en la Fase 2. Aprobar exige biometría.
+5. **Qué recibe el teléfono nuevo:** por cada espacio, su registro firmado (con él como dueño), la Clave de Espacio y todos los elementos. La Clave Raíz **no** viaja: cada teléfono guarda las Claves de Espacio envueltas con su propia Raíz de Keychain/Keystore.
+6. **Lista de vinculados:** el sobre `linked_phones` lleva el conjunto completo con versión creciente. Desvincular un teléfono rota las claves de sus espacios y le envía una revocación; lo que ya tenía queda en él.
+
+### 1.16. Espacios Compartidos, Roles y Rotación de Clave (ADR-016)
+
+1. **Registro de miembros firmado:** `{workspaceId, version, keyEpoch, issuedAt, signerDeviceId, members[{deviceId, label, identity, role}]}` firmado en el dominio `workspace-roster`. Se acepta solo si lo firma un dueño del registro vigente (o, la primera vez, quien nos presentó) y si su versión es mayor. Un editor no puede ascenderse y el relay no puede añadir miembros.
+2. **Roles:** `owner` (todo, incluido invitar y sacar), `editor` (crear, modificar y borrar elementos) y `viewer` (solo leer). Cada teléfono los aplica al recibir: descarta lotes de lectores y metadatos del espacio que no firme un dueño.
+3. **Lotes de cambios:** `WorkspaceChangeSet {upserts, deletions, workspace?}` cifrado con XChaCha20-Poly1305 y la Clave de Espacio, con AAD `workspaceId | época | batchId`. Ese lote va además dentro de un sobre sellado y firmado para cada miembro. Cada lote mide como máximo 160 KiB sin cifrar.
+4. **Conflictos:** gana la última escritura por elemento (`updatedAt`). Las lápidas de borrado se guardan 30 días (máximo 5 000) y solo ganan si son estrictamente posteriores. Mover un elemento produce un borrado en el origen con la marca del movimiento y un alta en el destino. Solo un teléfono vinculado puede traer un elemento que ya existe en otro espacio.
+5. **Invitar no entrega nada:** la invitación solo lleva el nombre y el color del espacio. La clave y los elementos viajan cuando la otra persona acepta.
+6. **Sacar a un miembro:** se genera una Clave de Espacio nueva (época + 1), se reparte solo a los que quedan y la anterior se guarda 14 días para abrir lotes que ya estaban en camino. Lo que el miembro ya vio no se puede borrar de su teléfono.
+7. **Estado de sincronía:** documento sellado aparte (`tapkeypass.vault-sync.enc.json`) con su propia clave en Keychain/Keystore. Lo recibido se aplica en un solo sellado de la bóveda (`VaultService.applyRemoteChanges`).
+8. **Buzón lleno:** si el relay responde 429 al enviar, se reintenta cada 3 s durante un minuto mientras el otro teléfono recoge su buzón.
+9. **Dependencia nueva aprobada:** `qrcode@1.5.4` (y `@types/qrcode@1.5.6`) en la app móvil, la misma versión que ya usaba la extensión. Solo calcula la matriz; el dibujo se hace con `react-native-svg` usando siempre los colores claros de la marca, porque un QR invertido falla en muchas cámaras.
+
+**Límites conocidos (Fase 4b).**
+- Un espacio compartido llega solo al teléfono invitado, no a los otros teléfonos vinculados de esa persona.
+- Si dos dueños cambian los miembros a la vez con la misma versión, cada teléfono conserva la primera que recibió.
+- Dos ediciones simultáneas del mismo elemento: queda la de `updatedAt` más reciente (según el reloj de cada teléfono).
+- Todo el tráfico entre teléfonos usa el relay de la app (`EXPO_PUBLIC_RELAY_URL`); una tarjeta de otro relay se rechaza.
+- Después de restaurar con el kit de recuperación hay que volver a vincular los teléfonos y pedir de nuevo los espacios compartidos.
+- Desvincular un teléfono no borra lo que ya tenía.
+- Probado con la criptografía real y un relay simulado, más PostgreSQL real para los tipos de sobre. Todavía no se probó en teléfonos físicos.
+
+### 1.17. Guardar en el Teléfono un Acceso Escrito a Mano (ADR-017)
+
+**Contexto.** Hasta la Fase 4 solo se podía llenar un formulario con lo que ya estaba en la bóveda. Una cuenta creada o una contraseña cambiada en el navegador había que copiarla a mano al teléfono.
+
+**Decisión.**
+1. **Captura solo de lo escrito a mano:** el Content Script lee el usuario y la contraseña al enviar el formulario (evento `submit`, clic en el botón de envío o Enter, todos con `isTrusted`). Descarta la contraseña que escribió TapKeyPass (se marca al inyectarla), las de más de 512 caracteres y los registros cuya confirmación no coincide.
+2. **Origen tomado del navegador:** el Service Worker acepta la captura solo del marco principal de una pestaña (`sender.frameId === 0`) y usa `sender.url`, nunca lo que diga la página. Solo HTTPS, o HTTP en el propio equipo (`localhost`, `127.0.0.1`, `[::1]`).
+3. **La contraseña vive solo en memoria del Service Worker**, como máximo 120 s (`SAVE_OFFER_TTL_MS`). El estado público que ve el Popup lleva el sitio y el usuario, nunca la contraseña. Al enviarla, descartarla o caducar se borra la referencia.
+4. **Decisión del usuario:** en un aviso propio dentro de la página (shadow DOM cerrado que solo acepta clics y teclas reales) o en la tarjeta «Acceso nuevo» del Popup. Si el teléfono no está conectado, la oferta queda «en espera» y se envía sola al restablecerse el canal.
+5. **Mensajes nuevos del canal cifrado:** `save_credential_offer` (extensión → teléfono, con usuario y contraseña) y `save_credential_result` (teléfono → extensión, solo `saved`, `updated` o `dismissed`).
+6. **En el teléfono** (`captured-login.ts`, módulo puro): si existe un inicio de sesión del mismo sitio (host exacto o mismo dominio registrable) con el mismo usuario, se propone actualizar su contraseña. Si la contraseña es igual, no se hace nada. Si no existe, se crea uno nuevo con el nombre del catálogo o del dominio. **Nunca** se toca una credencial de otro sitio. Guardar exige biometría y no se permite en espacios donde el usuario es lector. Con la bóveda bloqueada la oferta se rechaza al instante.
+
+**Límites conocidos.**
+- Si el navegador suspende el Service Worker (unos 30 s sin actividad) mientras la oferta espera, se pierde. Es preferible a guardar la contraseña en cualquier almacenamiento.
+- Los formularios que no usan `submit` ni un botón de envío (por ejemplo, un `div` con evento de clic) no se capturan.
+- Solo se captura en el marco principal: un formulario dentro de un `iframe` no ofrece guardar.
+
+### 1.18. Código 2FA al Navegador y Registro Asistido (ADR-018)
+
+1. **Código 2FA (`totp_inject`):** el teléfono calcula el código vigente justo después de la biometría y envía el código, el dominio de la cuenta y su identificador. El secreto TOTP nunca sale del teléfono. La extensión comprueba el dominio dos veces (Service Worker y Content Script) y, si no coincide, **no hay forma de forzarlo**: a diferencia de la contraseña, el código 2FA no tiene la opción «inyectar de todos modos».
+2. **Detección del campo de código:** campo único con `autocomplete="one-time-code"` o con señales (`otp`, `2fa`, `código`, `verif`, `inputmode="numeric"`, longitud 6–8), o de 4 a 8 cajitas de un dígito seguidas. Los campos de código se excluyen de los candidatos a usuario. El resumen de campos gana `hasOtpField` (con valor por defecto `false`, compatible con versiones anteriores).
+3. **Registro asistido:** cuando la pestaña preparada es un formulario de registro, la bóveda del teléfono ofrece «Crear cuenta». El teléfono genera una contraseña CSPRNG de 24 caracteres, **la guarda primero** en la bóveda y después la envía con el mismo `credential_inject` de siempre, que rellena contraseña y confirmación. La contraseña inyectada queda marcada, así que el envío del formulario no vuelve a ofrecer guardarla.
+
+### 1.19. Experiencia en la Página, Atajo, Menú y Activación por Sitio (ADR-019)
+
+1. **Botón propio dentro de los campos:** un botón de 24 px con el isotipo de la marca, dibujado en un shadow DOM cerrado sobre el borde derecho del campo. Solo responde a clics reales (`isTrusted`) y se recoloca al desplazar o redimensionar.
+2. **Atajo de teclado `Alt+Shift+K`** (`commands.fill-credential`) y **menú contextual** «Rellenar con TapKeyPass» (permiso `contextMenus`). Ambos preparan la pestaña desde la que se usaron, igual que el botón del Popup.
+3. **Privilegio mínimo por defecto:** sin `<all_urls>` ni Content Script fijo. El script entra solo con `activeTab` (gesto del usuario). Si el usuario activa un sitio desde el Popup, el navegador le pide permiso para ESE origen (`optional_host_permissions`) y se registra el Content Script dinámico `tapkeypass-auto` solo para los orígenes concedidos. Quitar el permiso lo desregistra (`permissions.onRemoved`).
+4. **Textos de la extensión en `_locales` (es/en):** nombre, descripción, atajo y menú; idioma por defecto `es`. Los textos dentro de la página siguen el idioma del navegador.
+
+### 1.20. Versión para Firefox (ADR-020)
+
+1. **Mismo código, otro manifiesto:** `scripts/build-firefox.mjs` copia `dist/` en `dist-firefox/` y solo transforma el manifiesto: `background.scripts` en lugar de `service_worker`, identificador fijo `browser_specific_settings.gecko.id`, versión mínima 142 y `data_collection_permissions: { required: ['none'] }`, que AMO exige (TapKeyPass no recoge datos).
+2. **Desviación del plan:** el plan preveía un puerto `ExtensionRuntimePort` para adaptar `chrome.*` y `browser.*`. Firefox MV3 expone `chrome.*` con promesas, así que el puerto no aportaba nada (YAGNI). Si una API llega a diferir, se añadirá en ese punto.
+3. **Validación oficial:** `web-ext@10.10.0` (dependencia de desarrollo aprobada) con `pnpm --filter @tapkeypass/extension lint:firefox`, también en CI. Resultado: 0 errores y 5 avisos, todos de dependencias empaquetadas: 3 × `DANGEROUS_EVAL` por la prueba de `new Function` de Zod (desactivada en tiempo de ejecución por el modo `jitless`) y 2 × `UNSAFE_VAR_ASSIGNMENT` por `innerHTML` interno de React DOM en el Popup.
+4. **Zod en modo `jitless`** (`src/common/zod-jitless.ts`, importado primero en Popup, Service Worker y Content Script): evita que la CSP de Manifest V3 registre una violación en cada contexto por esa prueba de Zod.
+
+**Límites conocidos (Fase 5a).** La versión para Firefox pasa la validación de Mozilla, pero todavía no se probó de punta a punta en Firefox; las pruebas e2e se ejecutan en Chromium.
 
 ## 2. Modelos de Datos Canónicos (Zod)
 
@@ -188,6 +260,11 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 | `SignedKemPrekeySchema` | `packages/shared-types/src/protocol/mailbox.ts` | Clave de buzón publicada: suite, `prekeyId`, claves públicas ML-KEM-1024 y X25519, `issuedAt`, `expiresAt` y firma híbrida. |
 | `SealedEnvelopeSchema` | `packages/shared-types/src/protocol/mailbox.ts` | Sobre sellado: `envelopeId`, remitente, destinatario, tipo, `prekeyId`, encapsulaciones, nonce, texto cifrado (≤ 256 KiB), `sentAt` y firma. |
 | `TrustRevocationPayloadSchema` | `packages/shared-types/src/protocol/mailbox.ts` | Carga cifrada de una revocación (`revokedDeviceId`, `revokedAt`). |
+| `ContactCardSchema` | `packages/shared-types/src/protocol/vault-sync.ts` | Tarjeta del QR: propósito, relay, `deviceId`, huella, código de un solo uso, caducidad y nombre. |
+| `SignedWorkspaceRosterSchema` | `packages/shared-types/src/protocol/vault-sync.ts` | Registro de miembros con versión, época de clave, firmante (dueño) y miembros con rol. |
+| `WorkspaceChangeSetSchema` | `packages/shared-types/src/protocol/vault-sync.ts` | Lote descifrado: elementos nuevos o cambiados, borrados y metadatos opcionales de UN espacio. |
+| `MailboxPayloadSchema` | `packages/shared-types/src/protocol/vault-sync.ts` | Unión discriminada de los ocho contenidos de sobre; el tipo debe coincidir con el de la cabecera. |
+| `SyncStateSchema` | `apps/mobile/src/core/sync-state.ts` | Estado local sellado: vinculados, registros, claves anteriores, lápidas, foto base e invitaciones. |
 | `RecoveryBackupSchema` | `packages/shared-types/src/protocol/mailbox.ts` | Copia de recuperación: formato, idioma, parámetros Argon2id, salt, Clave Raíz envuelta y bóveda v2 sellada. |
 | `PairingQrPayloadSchema` | `packages/shared-types/src/protocol/pairing.ts` | Contrato estricto del código QR efímero con TTL máximo de 120 s. |
 | `EncryptedFrameSchema` | `packages/shared-types/src/protocol/messages.ts` | Envoltorio cifrado opaco que atraviesa el relay. |
@@ -199,11 +276,11 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 
 | Amenaza / Categoría | Mitigación Implementada en TapKeyPass |
 | :--- | :--- |
-| **A01 Broken Access Control** | Salas del relay limitadas a máximo 2 roles (`extension` y `mobile`). Un tercer cliente recibe `ROLE_ALREADY_OCCUPIED`. En el buzón, cada dispositivo solo lee y confirma sus propios elementos, y solo puede depositar como sí mismo. |
+| **A01 Broken Access Control** | Salas del relay limitadas a máximo 2 roles (`extension` y `mobile`). Un tercer cliente recibe `ROLE_ALREADY_OCCUPIED`. En el buzón, cada dispositivo solo lee y confirma sus propios elementos, y solo puede depositar como sí mismo. En los espacios compartidos, cada teléfono aplica los roles del registro firmado: un lector no puede escribir y nadie puede mover elementos ajenos entre espacios. |
 | **A02 Cryptographic Failures** | Sin algoritmos débiles ni cifrados caseros. Librerías `@noble/*` auditadas, PQ híbrido `ML-KEM-1024 + X25519` con agilidad y anti-downgrade, `XChaCha20-Poly1305`, `Argon2id`, comparación en tiempo constante y `zeroize()`. |
-| **A03 Injection / XSS** | Validación Zod en cada entrada; esquemas `javascript:`/`data:`/`chrome:` bloqueados en `extractHostname`; Content Script jamás usa `innerHTML` con datos de usuario ni `eval()`. |
-| **A04 Insecure Design** | Modelo de amenazas STRIDE aplicado: anti-replay (`±30 s` + caché `msgId`), pinning anti-MITM en QR y anti-phishing de doble capa (`eTLD+1`). |
-| **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`). |
+| **A03 Injection / XSS** | Validación Zod en cada entrada; esquemas `javascript:`/`data:`/`chrome:` bloqueados en `extractHostname`; Content Script jamás usa `innerHTML` con datos de usuario ni `eval()`. Los avisos y botones dentro de la página viven en shadow DOM cerrado y solo aceptan eventos reales (`isTrusted`): una página no puede «pulsar» Guardar ni leer su contenido. |
+| **A04 Insecure Design** | Modelo de amenazas STRIDE aplicado: anti-replay (`±30 s` + caché `msgId`), pinning anti-MITM en QR y anti-phishing de doble capa (`eTLD+1`). Presentación entre teléfonos con huella en el QR y prueba HMAC de un código que nunca pasa por el relay. |
+| **A05 Security Misconfiguration** | `@fastify/helmet` en relay, `perMessageDeflate: false` (anti-CRIME/BREACH), CSP estricta en Manifest V3 (`script-src 'self'; object-src 'none'`), permisos mínimos (`activeTab`, `storage`, `scripting`, `contextMenus`); los sitios con activación automática se piden uno a uno en tiempo de ejecución (`optional_host_permissions`). |
 | **A06 Vulnerable Components** | Versiones exactas fijadas en todos los `package.json`, lockfile verificado con políticas de cadena de suministro `pnpm` y auditoría `pnpm audit --audit-level=high`. |
 | **A07 Identification & Auth Failures** | Desbloqueo, envío, revelado y copia protegidos por biometría o PIN del sistema; un teléfono sin bloqueo de pantalla se rechaza (`DEVICE_NOT_SECURED`). Autenticación mutua de dispositivos con firmas híbridas ML-DSA-87 + Ed25519 y código de seguridad confirmado por el usuario. Buzón: reto de un solo uso firmado, token opaco de 15 min guardado como hash y respuesta idéntica para dispositivos desconocidos. |
 | **A08 Software & Data Integrity** | Etiqueta Poly1305/GCM sobre ciphertext + AAD + validación estricta de esquemas Zod antes y después del descifrado. En la bóveda v2, MAC del manifiesto (HMAC-SHA256) contra borrado o mezcla de piezas y migración verificada con reversión. |

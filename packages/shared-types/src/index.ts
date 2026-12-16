@@ -15,3 +15,4 @@ export * from './protocol/device-trust.js';
 export * from './protocol/mailbox.js';
 export * from './protocol/messages.js';
 export * from './protocol/pairing.js';
+export * from './protocol/vault-sync.js';

@@ -6,6 +6,9 @@
  * - Mostrar o copiar la contraseña exige biometría (o el PIN del sistema).
  * - La contraseña revelada se vuelve a ocultar sola a los 30 s y nunca es seleccionable.
  * - Copiar usa el portapapeles seguro, que se borra a los 30 s.
+ *
+ * Fase 5: si la cuenta tiene 2FA, «Enviar código al navegador» calcula el código vigente tras la
+ * biometría y lo manda cifrado; la extensión solo lo escribe si el sitio de la pestaña coincide.
  */
 
 import { router, useLocalSearchParams } from 'expo-router';
@@ -30,6 +33,7 @@ export default function CredentialDetailScreen(): React.ReactElement {
   const entry = useMobileAppStore((s) => s.items.filter(isLoginItem).find((item) => item.id === id));
   const syncState = useMobileAppStore((s) => s.syncState);
   const sendCredentialToBrowser = useMobileAppStore((s) => s.sendCredentialToBrowser);
+  const sendTotpToBrowser = useMobileAppStore((s) => s.sendTotpToBrowser);
   const deleteItem = useMobileAppStore((s) => s.deleteItem);
   const authorizeReveal = useMobileAppStore((s) => s.authorizeReveal);
   const copySecret = useMobileAppStore((s) => s.copySecret);
@@ -130,7 +134,16 @@ export default function CredentialDetailScreen(): React.ReactElement {
         </View>
 
         {entry.totp ? (
-          <TotpCodeCard config={entry.totp} onCopy={(code) => void copySecret(code)} />
+          <View style={styles.totpBlock}>
+            <TotpCodeCard config={entry.totp} onCopy={(code) => void copySecret(code)} />
+            <PrimaryButton
+              label={t('totp.sendToBrowser')}
+              variant="secondary"
+              disabled={syncState !== 'paired'}
+              onPress={() => void sendTotpToBrowser(entry)}
+            />
+            <Text style={styles.totpHint}>{t('totp.sendHint')}</Text>
+          </View>
         ) : null}
 
         <View style={styles.actions}>
@@ -161,6 +174,14 @@ const createStyles = (theme: MobileTheme) =>
   content: {
     padding: theme.spacing.lg,
     gap: theme.spacing.lg,
+  },
+  totpBlock: {
+    gap: theme.spacing.sm,
+  },
+  totpHint: {
+    fontFamily: theme.fonts.regular,
+    color: theme.colors.muted,
+    fontSize: theme.fontSize.sm,
   },
   notFound: {
     color: theme.colors.muted,

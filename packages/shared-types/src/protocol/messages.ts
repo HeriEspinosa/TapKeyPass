@@ -115,6 +115,8 @@ export const DetectedFieldsSummarySchema = z.object({
   isRegistrationForm: z.boolean(),
   shadowDomUsed: z.boolean(),
   fieldCount: z.number().int().nonnegative(),
+  /** Hay un campo de código de un solo uso (2FA) en la página (Fase 5). */
+  hasOtpField: z.boolean().default(false),
 });
 
 export type DetectedFieldsSummary = z.infer<typeof DetectedFieldsSummarySchema>;
@@ -152,6 +154,38 @@ export const DecryptedChannelMessageSchema = z.discriminatedUnion('kind', [
     activeHostname: z.string().max(255).optional(),
     message: z.string().max(256).optional(),
     completedAt: z.number().int().positive(),
+  }),
+  /**
+   * Fase 5 — guardar un inicio de sesión: el usuario escribió una contraseña en la página y
+   * eligió «Guardar en el teléfono». Solo viaja tras esa decisión explícita.
+   */
+  z.object({
+    kind: z.literal('save_credential_offer'),
+    offerId: z.string().uuid(),
+    tabOrigin: z.string().url(),
+    tabHostname: z.string().min(1).max(255),
+    tabTitle: z.string().max(255),
+    username: z.string().max(255),
+    password: z.string().min(1).max(512),
+    formKind: z.enum(['login', 'signup']),
+    capturedAt: z.number().int().positive(),
+  }),
+  /** Respuesta del teléfono a `save_credential_offer` (sin datos de la credencial). */
+  z.object({
+    kind: z.literal('save_credential_result'),
+    offerId: z.string().uuid(),
+    status: z.enum(['saved', 'updated', 'dismissed']),
+    completedAt: z.number().int().positive(),
+  }),
+  /** Fase 5 — código 2FA vigente calculado en el teléfono para el campo de código de la página. */
+  z.object({
+    kind: z.literal('totp_inject'),
+    requestId: z.string().uuid().optional(),
+    credentialId: z.string().uuid(),
+    serviceName: z.string().trim().min(1).max(100),
+    credentialDomain: z.string().trim().min(1).max(255),
+    code: z.string().regex(/^\d{6,8}$/),
+    sentAt: z.number().int().positive(),
   }),
   z.object({
     kind: z.literal('session_unlock_request'),

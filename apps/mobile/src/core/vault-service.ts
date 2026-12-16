@@ -79,6 +79,19 @@ const DEFAULT_PERSONAL_WORKSPACE_NAME = 'Personal';
 /** Color por defecto del formulario: si llega sin cambios se reemplaza por el del catálogo. */
 const DEFAULT_ACCENT_COLOR = '#0D9488';
 
+/** Cambios ya decididos que llegaron de otro dispositivo (ver `applyRemoteChanges`). */
+export interface RemoteVaultChanges {
+  /** Espacios nuevos o con metadatos más recientes; `key` instala su Clave de Espacio. */
+  readonly workspaces?: readonly { readonly workspace: Workspace; readonly key?: Uint8Array }[];
+  readonly removedWorkspaceIds?: readonly string[];
+  /** Si es `true`, se quitan los espacios locales que no vengan en `workspaces` (unirse a otra bóveda). */
+  readonly replaceAll?: boolean;
+  readonly upserts?: readonly VaultItem[];
+  readonly deletedItemIds?: readonly string[];
+  /** Nombre del espacio personal que se crea si la bóveda queda sin espacios. */
+  readonly fallbackWorkspaceName?: string;
+}
+
 interface OpenedVault {
   readonly document: VaultDocumentV2;
   readonly keyring: WorkspaceKeyring;
@@ -487,6 +500,82 @@ export class VaultService {
       { ...current, revision: Math.max(current.revision, imported.revision), workspaces, items },
       nowIso,
     );
+    return this.requireVault();
+  }
+
+  // ───────────────────── Sincronía con otros dispositivos ─────────────────────
+
+  /** Copia de la Clave de Espacio vigente, para enviarla dentro de un sobre sellado. */
+  public exportWorkspaceKey(workspaceId: string): Uint8Array {
+    this.requireWorkspace(workspaceId);
+    return new Uint8Array(this.requireKeys().keyring.get(workspaceId));
+  }
+
+  /**
+   * Sustituye la clave de un espacio y vuelve a sellar la bóveda. Devuelve una copia de la
+   * clave nueva (al sacar a un miembro, para enviársela a los que quedan).
+   */
+  public async rotateWorkspaceKey(workspaceId: string): Promise<Uint8Array> {
+    const vault = this.requireVault();
+    this.requireWorkspace(workspaceId);
+    this.requireKeys().keyring.rotate(workspaceId);
+    await this.commit(vault, new Date().toISOString());
+    return this.exportWorkspaceKey(workspaceId);
+  }
+
+  /**
+   * Aplica en un solo sellado cambios que llegaron de otro dispositivo. Las decisiones de
+   * «quién gana» (última escritura, lápidas, roles) ya las tomó el servicio de sincronía.
+   * - Los espacios recibidos instalan su clave antes de sellar.
+   * - Quitar un espacio quita también sus elementos (lo decidió su dueño, no un toque local).
+   * - Un elemento cuyo espacio no existe se ignora.
+   * - Si la bóveda queda sin espacios, se crea uno personal vacío.
+   */
+  public async applyRemoteChanges(changes: RemoteVaultChanges): Promise<VaultDocumentV2> {
+    const vault = this.requireVault();
+    const { keyring } = this.requireKeys();
+    const removed = new Set(changes.removedWorkspaceIds ?? []);
+    const incoming = new Map((changes.workspaces ?? []).map((entry) => [entry.workspace.id, entry]));
+
+    let workspaces = vault.workspaces
+      .filter((workspace) => !removed.has(workspace.id))
+      .filter((workspace) => !changes.replaceAll || incoming.has(workspace.id))
+      .map((workspace) => incoming.get(workspace.id)?.workspace ?? workspace);
+    for (const entry of incoming.values()) {
+      if (!workspaces.some((workspace) => workspace.id === entry.workspace.id)) {
+        workspaces.push(entry.workspace);
+      }
+    }
+    for (const entry of incoming.values()) {
+      if (entry.key) {
+        keyring.set(entry.workspace.id, new Uint8Array(entry.key));
+      }
+    }
+    const nowIso = new Date().toISOString();
+    if (workspaces.length === 0) {
+      workspaces = [
+        createEmptyVaultV2(vault.vaultId, {
+          workspaceId: randomUuid(),
+          workspaceName: changes.fallbackWorkspaceName ?? DEFAULT_PERSONAL_WORKSPACE_NAME,
+          nowIso,
+        }).workspaces[0] as Workspace,
+      ];
+    }
+
+    const workspaceIds = new Set(workspaces.map((workspace) => workspace.id));
+    const deleted = new Set(changes.deletedItemIds ?? []);
+    const byId = new Map<string, VaultItem>();
+    for (const item of vault.items) {
+      if (!deleted.has(item.id) && workspaceIds.has(item.workspaceId)) {
+        byId.set(item.id, item);
+      }
+    }
+    for (const item of changes.upserts ?? []) {
+      if (workspaceIds.has(item.workspaceId)) {
+        byId.set(item.id, item);
+      }
+    }
+    await this.commit({ ...vault, workspaces, items: Array.from(byId.values()) }, nowIso);
     return this.requireVault();
   }
 

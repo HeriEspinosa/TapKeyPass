@@ -179,6 +179,30 @@ export const MAILBOX = {
   TOKEN_BYTES: 32,
 } as const;
 
+/**
+ * Sincronía entre teléfonos y espacios compartidos (Fase 4b). Todo viaja en sobres sellados
+ * del buzón; estos límites acotan las tarjetas de contacto, los miembros y los lotes de cambios.
+ */
+export const SYNC = {
+  /** Vida de una tarjeta de contacto (QR para vincular un teléfono o recibir un espacio). */
+  CONTACT_CARD_TTL_MS: 10 * 60_000,
+  /** Bytes del código de un solo uso que viaja en el QR (nunca pasa por el relay). */
+  CONTACT_CODE_BYTES: 16,
+  /** Teléfonos vinculados a la misma bóveda, contando este. */
+  MAX_LINKED_PHONES: 8,
+  /** Dispositivos miembros de un espacio compartido. */
+  MAX_WORKSPACE_MEMBERS: 32,
+  /** Tamaño objetivo de un lote de cambios antes de cifrarlo (cabe holgado en un sobre de 256 KiB). */
+  CHANGESET_TARGET_BYTES: 160 * 1_024,
+  /** Elementos por lote (tope duro, además del tamaño). */
+  MAX_CHANGESET_ITEMS: 2_000,
+  /** Lápidas de borrado que se recuerdan para que un cambio viejo no resucite un elemento. */
+  MAX_TOMBSTONES: 5_000,
+  TOMBSTONE_TTL_MS: 30 * 86_400_000,
+  /** La clave anterior de un espacio se conserva lo que dura un sobre sin recoger. */
+  PREVIOUS_KEY_TTL_MS: 14 * 86_400_000,
+} as const;
+
 /** Formato del respaldo de recuperación guardado (opcionalmente) en el buzón. */
 export const RECOVERY_BACKUP_FORMAT = 'tapkeypass-recovery-v1' as const;
 

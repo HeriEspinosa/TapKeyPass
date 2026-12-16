@@ -7,10 +7,9 @@
  */
 
 import React from 'react';
+import { BRAND_MARK_DOT, BRAND_MARK_OUTLINE_PATH } from '../../common/brand-mark.js';
 
-/** Trazado del isotipo en una retícula de 64×64. Compartido con los assets de la marca. */
-export const BRAND_MARK_OUTLINE_PATH =
-  'M25 6 H39 A7 7 0 0 1 46 13 V30 H40 V36 H46 V41 H42 V47 H46 V51 A7 7 0 0 1 39 58 H25 A7 7 0 0 1 18 51 V13 A7 7 0 0 1 25 6 Z';
+export { BRAND_MARK_OUTLINE_PATH };
 
 interface BrandMarkProps {
   readonly className?: string;
@@ -24,7 +23,7 @@ export const BrandMark: React.FC<BrandMarkProps> = React.memo(({ className = 'h-
       strokeWidth={5}
       strokeLinejoin="round"
     />
-    <circle cx={30} cy={20} r={5} className="fill-brand" />
+    <circle cx={BRAND_MARK_DOT.cx} cy={BRAND_MARK_DOT.cy} r={BRAND_MARK_DOT.r} className="fill-brand" />
   </svg>
 ));
 

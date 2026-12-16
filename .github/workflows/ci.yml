@@ -52,6 +52,11 @@ jobs:
       - name: Pruebas unitarias e integración (Vitest)
         run: pnpm test
 
+      - name: Versión para Firefox y validación oficial de Mozilla (web-ext lint)
+        run: |
+          pnpm --filter @tapkeypass/extension build:firefox
+          pnpm --filter @tapkeypass/extension lint:firefox
+
       - name: Verificación sintáctica de scripts UMD de presentación y sandbox
         run: |
           node --check tools/sandbox/server.mjs
@@ -68,6 +73,13 @@ jobs:
         with:
           name: tapkeypass-extension-mv3
           path: apps/extension/dist
+          retention-days: 14
+
+      - name: Publicar artefacto de la versión para Firefox
+        uses: actions/upload-artifact@v4
+        with:
+          name: tapkeypass-extension-firefox
+          path: apps/extension/dist-firefox
           retention-days: 14
 
   e2e-mv3-playwright:

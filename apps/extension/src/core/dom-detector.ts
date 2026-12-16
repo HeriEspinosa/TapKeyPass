@@ -5,9 +5,19 @@
  * Recorre de forma recursiva el documento principal y los Shadow Roots abiertos para localizar
  * formularios de inicio de sesión o registro modernos (React, Angular, Vue, Web Components),
  * evitando inputs deshabilitados, de solo lectura o decorativos ocultos.
+ *
+ * Fase 5: también localiza el campo del código de un solo uso (2FA), sea un único campo o una
+ * fila de cajitas de un dígito, y lo excluye de los candidatos a usuario.
  */
 
 import type { DetectedFieldsSummary } from '@tapkeypass/shared-types';
+
+export interface DetectedOtpFields {
+  /** Campo único, o las cajitas de un dígito en orden. */
+  readonly inputs: readonly HTMLInputElement[];
+  /** `true` si el código se reparte en varias cajitas de un dígito. */
+  readonly split: boolean;
+}
 
 export interface DetectedCredentialFields {
   readonly usernameInput: HTMLInputElement | null;
@@ -23,6 +33,14 @@ const USERNAME_KEYWORDS =
 const PASSWORD_KEYWORDS = /\b(pass|password|passwd|contrase|clave|secret|pwd)\b/i;
 
 const SIGNUP_KEYWORDS = /\b(register|signup|sign-up|create|registro|crear|new-password)\b/i;
+
+const OTP_KEYWORDS = /(otp|one[-_ ]?time|2fa|mfa|totp|verif|c[oó]digo|code|token)/i;
+
+/** Tipos de campo admitidos para un código de un solo uso. */
+const OTP_INPUT_TYPES = new Set<string>(['text', 'tel', 'number']);
+
+/** Puntuación mínima para tratar un campo único como código 2FA. */
+const OTP_MIN_SCORE = 60;
 
 const EXCLUDED_INPUT_TYPES = new Set<string>([
   'hidden',
@@ -193,15 +211,83 @@ function scoreUsernameCandidate(
   return score;
 }
 
+function inputType(input: HTMLInputElement): string {
+  return (input.getAttribute('type') ?? 'text').toLowerCase();
+}
+
+function scoreOtpCandidate(input: HTMLInputElement): number {
+  if (!OTP_INPUT_TYPES.has(inputType(input))) {
+    return -1;
+  }
+  let score = 0;
+  if ((input.getAttribute('autocomplete') ?? '').toLowerCase().includes('one-time-code')) {
+    score += 100;
+  }
+  if (OTP_KEYWORDS.test(getInputSignalText(input))) {
+    score += 40;
+  }
+  if ((input.getAttribute('inputmode') ?? '').toLowerCase() === 'numeric') {
+    score += 20;
+  }
+  if (input.maxLength >= 6 && input.maxLength <= 8) {
+    score += 20;
+  }
+  return score;
+}
+
+/**
+ * Busca una fila de 4 a 8 cajitas consecutivas de un dígito (`maxlength=1`), el patrón habitual
+ * de las pantallas de verificación.
+ */
+function findSplitOtp(fillable: readonly CollectedInput[]): HTMLInputElement[] | null {
+  let run: HTMLInputElement[] = [];
+  const flush = (): HTMLInputElement[] | null => (run.length >= 4 && run.length <= 8 ? run : null);
+  for (const item of fillable) {
+    const input = item.element;
+    if (input.maxLength === 1 && OTP_INPUT_TYPES.has(inputType(input))) {
+      run.push(input);
+      continue;
+    }
+    const found = flush();
+    if (found) {
+      return found;
+    }
+    run = [];
+  }
+  return flush();
+}
+
+function findOtp(fillable: readonly CollectedInput[]): DetectedOtpFields {
+  const split = findSplitOtp(fillable);
+  if (split) {
+    return { inputs: split, split: true };
+  }
+  const best = fillable
+    .map((item) => ({ item, score: scoreOtpCandidate(item.element) }))
+    .filter((entry) => entry.score >= OTP_MIN_SCORE)
+    .sort((a, b) => b.score - a.score || a.item.orderIndex - b.item.orderIndex)[0];
+  return best ? { inputs: [best.item.element], split: false } : { inputs: [], split: false };
+}
+
+function collectFillable(doc: Document): CollectedInput[] {
+  const allInputs: CollectedInput[] = [];
+  collectInputsRecursively(doc, false, allInputs);
+  return allInputs.filter((item) => isFillableInput(item.element));
+}
+
+/** Detecta el campo (o las cajitas) del código de un solo uso de la página. */
+export function detectOtpFields(doc: Document = document): DetectedOtpFields {
+  return findOtp(collectFillable(doc));
+}
+
 /**
  * Detecta los campos principales de autenticación (usuario/correo, contraseña y confirmación
  * en formularios de registro) dentro del documento activo.
  */
 export function detectCredentialFields(doc: Document = document): DetectedCredentialFields {
-  const allInputs: CollectedInput[] = [];
-  collectInputsRecursively(doc, false, allInputs);
-
-  const fillable = allInputs.filter((item) => isFillableInput(item.element));
+  const fillable = collectFillable(doc);
+  const otp = findOtp(fillable);
+  const otpInputs = new Set<HTMLInputElement>(otp.inputs);
 
   const passwordCandidates = fillable
     .map((item) => ({ item, score: scorePasswordCandidate(item.element) }))
@@ -215,7 +301,9 @@ export function detectCredentialFields(doc: Document = document): DetectedCreden
   const usernameCandidates = fillable
     .filter(
       (item) =>
-        item.element !== primaryPassword?.element && item.element !== confirmPassword?.element,
+        item.element !== primaryPassword?.element &&
+        item.element !== confirmPassword?.element &&
+        !otpInputs.has(item.element),
     )
     .map((item) => ({
       item,
@@ -253,6 +341,7 @@ export function detectCredentialFields(doc: Document = document): DetectedCreden
       isRegistrationForm,
       shadowDomUsed,
       fieldCount,
+      hasOtpField: otp.inputs.length > 0,
     },
   };
 }

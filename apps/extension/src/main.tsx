@@ -3,6 +3,7 @@
  * Autor: Ing. Heri Espinosa
  */
 
+import './common/zod-jitless.js';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 // Tipografías de la marca empaquetadas con la extensión (sin peticiones a terceros; CSP MV3

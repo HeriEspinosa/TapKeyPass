@@ -17,6 +17,10 @@
  *    exige una oferta FIRMADA por ese navegador y responde firmando con la identidad del teléfono.
  *    Cada reconexión negocia claves efímeras nuevas.
  *
+ * Fase 5: el navegador puede ofrecer guardar un inicio de sesión que el usuario escribió
+ * (`save_credential_offer`); el teléfono responde solo con el resultado, nunca con datos. El
+ * teléfono también puede enviar el código 2FA vigente (`totp_inject`) para el campo de código.
+ *
  * Siempre: la bóveda completa nunca viaja hacia la extensión; solo la credencial autorizada.
  * Esta capa no produce textos visibles: emite `AppNotice` tipados que la interfaz traduce.
  */
@@ -78,6 +82,30 @@ export interface InjectionResultNotice {
   readonly completedAt: number;
 }
 
+/**
+ * Oferta de guardado recibida del navegador. Contiene la contraseña escrita en la página: vive
+ * solo en memoria hasta que el usuario decide o caduca.
+ */
+export interface BrowserSaveOffer {
+  readonly offerId: string;
+  readonly tabOrigin: string;
+  readonly tabHostname: string;
+  readonly tabTitle: string;
+  readonly username: string;
+  readonly password: string;
+  readonly formKind: 'login' | 'signup';
+  readonly capturedAt: number;
+}
+
+export type SaveOfferOutcome = 'saved' | 'updated' | 'dismissed';
+
+/** Datos de la credencial que identifican el código 2FA enviado (sin el secreto TOTP). */
+export interface TotpTarget {
+  readonly id: string;
+  readonly serviceName: string;
+  readonly domain: string;
+}
+
 /** Datos que la interfaz muestra para que el usuario compare el código de seguridad. */
 export interface PendingTrustRequest {
   readonly deviceId: string;
@@ -100,6 +128,8 @@ export interface MobileRelayClientCallbacks {
   readonly onDeviceRevoked: (deviceId: string) => void;
   /** Sesión restablecida sin QR con un navegador de confianza. */
   readonly onTrustedSessionRestored: (deviceId: string) => void;
+  /** El navegador ofrece guardar un inicio de sesión escrito por el usuario. */
+  readonly onSaveOffer: (offer: BrowserSaveOffer) => void;
 }
 
 type ConnectionMode =
@@ -214,12 +244,7 @@ export class MobileRelaySyncClient {
       readonly allowDomainOverride?: boolean;
     } = {},
   ): void {
-    if (!this.isPaired()) {
-      throw new TapKeyPassError(
-        'SESSION_NOT_READY',
-        'Debes vincular primero el teléfono con la extensión escaneando el código QR.',
-      );
-    }
+    this.assertPaired();
     this.sendEncrypted({
       kind: 'credential_inject',
       requestId: options.requestId,
@@ -232,6 +257,38 @@ export class MobileRelaySyncClient {
       allowDomainOverride: options.allowDomainOverride ?? false,
       sentAt: Date.now(),
     });
+  }
+
+  /** Informa al navegador qué se hizo con su oferta de guardado (sin datos de la credencial). */
+  public sendSaveResult(offerId: string, status: SaveOfferOutcome): void {
+    this.assertPaired();
+    this.sendEncrypted({ kind: 'save_credential_result', offerId, status, completedAt: Date.now() });
+  }
+
+  /**
+   * Envía el código 2FA vigente. Viaja el dominio de la credencial para que la extensión lo
+   * compare con la pestaña activa: si no coincide, el código nunca se escribe.
+   */
+  public sendTotp(target: TotpTarget, code: string, requestId?: string): void {
+    this.assertPaired();
+    this.sendEncrypted({
+      kind: 'totp_inject',
+      requestId,
+      credentialId: target.id,
+      serviceName: target.serviceName,
+      credentialDomain: target.domain,
+      code,
+      sentAt: Date.now(),
+    });
+  }
+
+  private assertPaired(): void {
+    if (!this.isPaired()) {
+      throw new TapKeyPassError(
+        'SESSION_NOT_READY',
+        'Debes vincular primero el teléfono con la extensión escaneando el código QR.',
+      );
+    }
   }
 
   /** Cierra la conexión, notifica salida de la sala y borra claves efímeras de RAM. */
@@ -499,8 +556,23 @@ export class MobileRelaySyncClient {
         return;
       }
 
+      case 'save_credential_offer':
+        this.callbacks.onSaveOffer({
+          offerId: message.offerId,
+          tabOrigin: message.tabOrigin,
+          tabHostname: message.tabHostname,
+          tabTitle: message.tabTitle,
+          username: message.username,
+          password: message.password,
+          formKind: message.formKind,
+          capturedAt: message.capturedAt,
+        });
+        return;
+
       case 'device_trust_confirm':
       case 'credential_inject':
+      case 'save_credential_result':
+      case 'totp_inject':
       case 'session_unlock_request':
       case 'session_unlock_approval':
       case 'pong':

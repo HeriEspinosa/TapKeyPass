@@ -36,8 +36,23 @@ const ENVELOPE_SUITE_SIZES = KEM_SUITE_DESCRIPTORS[MAILBOX.ENVELOPE_SUITE];
 const B64_PREKEY_ID = z.string().length(base64UrlLengthOf(MAILBOX.PREKEY_ID_BYTES));
 const B64_X25519 = z.string().length(base64UrlLengthOf(32));
 
-/** Tipos de sobre admitidos. 4a: revocación de confianza. 4b añadirá sincronía de bóveda y concesión de espacios. */
-export const MailboxItemKindSchema = z.enum(['trust_revocation']);
+/**
+ * Tipos de sobre admitidos.
+ * - 4a: `trust_revocation` (romper un vínculo).
+ * - 4b: vincular teléfonos (`device_link_request`, `linked_phones`) y espacios compartidos
+ *   (`workspace_invite`, `workspace_invite_reply`, `workspace_grant`, `workspace_items`,
+ *   `workspace_exit`). Sus contenidos están en `vault-sync.ts`.
+ */
+export const MailboxItemKindSchema = z.enum([
+  'trust_revocation',
+  'device_link_request',
+  'linked_phones',
+  'workspace_invite',
+  'workspace_invite_reply',
+  'workspace_grant',
+  'workspace_items',
+  'workspace_exit',
+]);
 export type MailboxItemKind = z.infer<typeof MailboxItemKindSchema>;
 
 export const SignedKemPrekeySchema = z.object({

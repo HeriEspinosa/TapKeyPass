@@ -212,7 +212,16 @@ export default function VaultHomeScreen(): React.ReactElement {
             <Text style={styles.readyTitle}>
               {t('vault.readyBannerTitle')}: {readyTab.tabHostname}
             </Text>
-            <Text style={styles.readySubtitle}>{t('vault.readyBannerHint')}</Text>
+            <Text style={styles.readySubtitle}>
+              {readyTab.fields.isRegistrationForm
+                ? t('signup.banner', { host: readyTab.tabHostname })
+                : t('vault.readyBannerHint')}
+            </Text>
+            {readyTab.fields.isRegistrationForm ? (
+              <View style={styles.readyAction}>
+                <PrimaryButton label={t('signup.bannerCta')} onPress={() => router.push('/credential/signup')} />
+              </View>
+            ) : null}
           </View>
         </View>
       ) : null}
@@ -247,6 +256,13 @@ export default function VaultHomeScreen(): React.ReactElement {
           accessibilityLabel={t('workspaces.label')}
         />
       </View>
+      {activeWorkspaceId ? (
+        <PrimaryButton
+          label={t('members.manage')}
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/workspace/[id]', params: { id: activeWorkspaceId } })}
+        />
+      ) : null}
 
       <View style={styles.listWrapper}>
         {visibleItems.length === 0 ? (
@@ -342,6 +358,9 @@ const createStyles = (theme: MobileTheme) =>
   },
   readyBannerText: {
     flex: 1,
+  },
+  readyAction: {
+    marginTop: theme.spacing.sm,
   },
   readyTitle: {
     fontFamily: theme.fonts.bold,

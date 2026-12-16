@@ -2,9 +2,12 @@
  * Pruebas E2E reales en Chromium con la Extensión Manifest V3 compilada (`apps/extension/dist`),
  * el proceso compilado real del Servidor Relay (`apps/relay-server/dist/main.js`) y el Sandbox HTTP.
  * Autor: Ing. Heri Espinosa
+ *
+ * Fase 5: guardar en el teléfono un acceso escrito a mano (aviso en la página y tarjeta del Popup)
+ * y escribir el código 2FA enviado por el teléfono, bloqueado si el sitio no coincide.
  */
 
-import { chromium, expect, test, type BrowserContext, type Worker } from '@playwright/test';
+import { chromium, expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
@@ -153,6 +156,23 @@ class SimulatedMobilePeer {
     this.engine?.destroy();
     this.ws.close();
   }
+}
+
+/** Activa la pestaña con esa URL y pide a la extensión que la prepare (como el botón del Popup). */
+async function prepareTab(popupPage: Page, targetUrl: string): Promise<void> {
+  await popupPage.evaluate(async (url: string) => {
+    const api = (globalThis as unknown as ChromeBridgeGlobal).chrome;
+    const tabs = await api.tabs.query({});
+    const found = tabs.find((t) => t.url === url);
+    if (found?.id === undefined) {
+      throw new Error(`No se encontró la pestaña ${url} en Chrome.`);
+    }
+    await api.tabs.update(found.id, { active: true });
+    const res = (await api.runtime.sendMessage({ action: 'DETECT_AND_PREPARE_TAB' })) as { ok?: boolean };
+    if (!res.ok) {
+      throw new Error('DETECT_AND_PREPARE_TAB falló.');
+    }
+  }, targetUrl);
 }
 
 async function getExtensionServiceWorker(context: BrowserContext): Promise<Worker> {
@@ -368,5 +388,105 @@ test.describe('TapKeyPass E2E Real — Extensión MV3 + Relay Compilado + Sandbo
     await expect(popupPage.getByText(/Advertencia Anti-Phishing/i)).toBeVisible();
     await popupPage.getByRole('button', { name: /Bloquear y cancelar/i }).click();
     await expect(popupPage.getByRole('alertdialog')).not.toBeVisible();
+  });
+
+  test('Fase 5: ofrece guardar en el teléfono un acceso escrito a mano y escribe el código 2FA solo en su sitio', async () => {
+    const peer = mobilePeer;
+    expect(peer, 'El test anterior debe dejar el teléfono emparejado.').not.toBeNull();
+    if (!peer?.engine) {
+      return;
+    }
+    const engine = peer.engine;
+    const popupPage = await context.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+
+    // --- 1. Guardar un acceso escrito a mano ---
+    const loginPage = await context.newPage();
+    const loginUrl = `${sandboxBaseUrl}/login`;
+    await loginPage.goto(loginUrl);
+    await prepareTab(popupPage, loginUrl);
+    const ready = engine.decryptFrame(await peer.nextMessage());
+    expect(ready.kind).toBe('ready_for_credential');
+
+    await loginPage.locator('#login-email').fill('nueva.cuenta@tapkeypass.dev');
+    await loginPage.locator('#login-password').fill('EscritaAMano!2026');
+    await loginPage.getByRole('button', { name: 'Iniciar sesión' }).click();
+
+    // El aviso propio aparece en la página (shadow DOM cerrado: solo se ve su anfitrión).
+    await expect(loginPage.locator('#tapkeypass-save-prompt-host')).toBeAttached({ timeout: 5_000 });
+
+    // El usuario acepta desde la tarjeta del Popup (la otra vía, además del aviso de la página).
+    await popupPage.bringToFront();
+    const saveButton = popupPage.getByRole('button', { name: /Guardar en el teléfono/i });
+    await expect(saveButton).toBeVisible({ timeout: 5_000 });
+    await expect(popupPage.getByText(/nueva\.cuenta@tapkeypass\.dev/)).toBeVisible();
+    await expect(popupPage.getByText('EscritaAMano!2026')).toHaveCount(0);
+    await saveButton.click();
+
+    const offer = engine.decryptFrame(await peer.nextMessage());
+    expect(offer.kind).toBe('save_credential_offer');
+    if (offer.kind !== 'save_credential_offer') {
+      return;
+    }
+    expect(offer.username).toBe('nueva.cuenta@tapkeypass.dev');
+    expect(offer.password).toBe('EscritaAMano!2026');
+    expect(offer.tabOrigin).toBe(sandboxBaseUrl);
+    expect(offer.formKind).toBe('login');
+    await expect(popupPage.getByText(/Confírmalo en tu teléfono/i)).toBeVisible();
+
+    // El teléfono confirma con biometría y responde solo con el resultado.
+    peer.sendEncrypted({
+      kind: 'save_credential_result',
+      offerId: offer.offerId,
+      status: 'saved',
+      completedAt: Date.now(),
+    });
+    await expect(saveButton).toHaveCount(0);
+    await expect(popupPage.getByText(/Confírmalo en tu teléfono/i)).toHaveCount(0);
+
+    // --- 2. Código 2FA en su sitio ---
+    const otpUrl = `${sandboxBaseUrl}/otp`;
+    await loginPage.goto(otpUrl);
+    await prepareTab(popupPage, otpUrl);
+    const otpReady = engine.decryptFrame(await peer.nextMessage());
+    expect(otpReady.kind).toBe('ready_for_credential');
+    if (otpReady.kind === 'ready_for_credential') {
+      expect(otpReady.fields.hasOtpField).toBe(true);
+    }
+
+    peer.sendEncrypted({
+      kind: 'totp_inject',
+      credentialId: randomUuid(),
+      serviceName: 'TapKeyPass Sandbox',
+      credentialDomain: '127.0.0.1',
+      code: '481516',
+      sentAt: Date.now(),
+    });
+    await expect(loginPage.locator('#otp-code')).toHaveValue('481516');
+    const otpAck = engine.decryptFrame(await peer.nextMessage());
+    expect(otpAck.kind).toBe('injection_ack');
+    if (otpAck.kind === 'injection_ack') {
+      expect(otpAck.status).toBe('injected');
+    }
+
+    // --- 3. Código 2FA de otro sitio: bloqueado siempre ---
+    await loginPage.locator('#otp-code').fill('');
+    peer.sendEncrypted({
+      kind: 'totp_inject',
+      credentialId: randomUuid(),
+      serviceName: 'GitHub',
+      credentialDomain: 'github.com',
+      code: '999999',
+      sentAt: Date.now(),
+    });
+    const blockedAck = engine.decryptFrame(await peer.nextMessage());
+    expect(blockedAck.kind).toBe('injection_ack');
+    if (blockedAck.kind === 'injection_ack') {
+      expect(blockedAck.status).toBe('domain_mismatch_blocked');
+    }
+    await expect(loginPage.locator('#otp-code')).toHaveValue('');
+
+    await loginPage.close();
+    await popupPage.close();
   });
 });

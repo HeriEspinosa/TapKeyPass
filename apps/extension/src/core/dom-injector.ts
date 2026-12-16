@@ -9,6 +9,10 @@
  * 3) Limpiar cualquier valor previo en los campos e inyectar el nuevo valor usando el descriptor
  *    nativo `HTMLInputElement.prototype.value`, reiniciando `_valueTracker` (React) y disparando
  *    la cadena completa de eventos nativos (`focus`, `input`, `change`, `keyup`, `blur`).
+ * 4) (Fase 5) Escribir el código 2FA en su campo o en las cajitas de un dígito, con la misma
+ *    verificación de dominio y SIN posibilidad de forzarla.
+ * 5) (Fase 5) Recordar qué contraseña escribió TapKeyPass en cada campo para no ofrecer
+ *    «guardar» algo que ya viene de la bóveda.
  */
 
 import { THEME } from '@tapkeypass/design-tokens';
@@ -17,8 +21,9 @@ import {
   evaluateDomainMatch,
   type DetectedFieldsSummary,
 } from '@tapkeypass/shared-types';
-import { detectCredentialFields, type DetectedCredentialFields } from './dom-detector.js';
+import { detectCredentialFields, detectOtpFields, type DetectedCredentialFields } from './dom-detector.js';
 import type { ContentInjectResponse } from './internal-messages.js';
+import { pageText } from './page-text.js';
 
 interface ReactTrackedInput extends HTMLInputElement {
   _valueTracker?: {
@@ -43,6 +48,18 @@ const PAGE_HIGHLIGHT = {
   fontFamily: THEME.font.body.map((family) => (family.includes(' ') ? `"${family}"` : family)).join(', '),
 } as const;
 const HIGHLIGHT_ATTR = 'data-tapkeypass-highlighted';
+
+/**
+ * Último valor que TapKeyPass escribió en cada campo de contraseña. Solo sirve para comparar:
+ * la página ya tiene ese valor en su propio campo, y la referencia muere con el elemento.
+ */
+const injectedPasswords = new WeakMap<HTMLInputElement, string>();
+
+/** `true` si el campo conserva exactamente el valor que inyectó TapKeyPass. */
+export function holdsInjectedValue(input: HTMLInputElement): boolean {
+  const injected = injectedPasswords.get(input);
+  return injected !== undefined && injected === input.value;
+}
 
 let autoClearTimer: ReturnType<typeof setTimeout> | null = null;
 const highlightedElements = new Map<HTMLInputElement, { outline: string; outlineOffset: string }>();
@@ -138,23 +155,28 @@ export function highlightDetectedFields(doc: Document = document): {
   if (detected.usernameInput) {
     targets.push({
       element: detected.usernameInput,
-      label: 'TapKeyPass · Usuario / Correo',
+      label: pageText('badgeUsername'),
       accent: PAGE_HIGHLIGHT.username,
     });
   }
   if (detected.passwordInput) {
     targets.push({
       element: detected.passwordInput,
-      label: 'TapKeyPass · Contraseña',
+      label: pageText('badgePassword'),
       accent: PAGE_HIGHLIGHT.password,
     });
   }
   if (detected.confirmPasswordInput && detected.summary.isRegistrationForm) {
     targets.push({
       element: detected.confirmPasswordInput,
-      label: 'TapKeyPass · Confirmar contraseña',
+      label: pageText('badgeConfirm'),
       accent: PAGE_HIGHLIGHT.confirmPassword,
     });
+  }
+  const otp = detectOtpFields(doc);
+  const firstOtp = otp.inputs[0];
+  if (firstOtp) {
+    targets.push({ element: firstOtp, label: pageText('badgeOtp'), accent: PAGE_HIGHLIGHT.password });
   }
 
   for (const target of targets) {
@@ -303,10 +325,12 @@ export function executeSafeCredentialInjection(
 
     if (detected.passwordInput && secretBuffer.password) {
       clearAndSetNativeInputValue(detected.passwordInput, secretBuffer.password);
+      injectedPasswords.set(detected.passwordInput, secretBuffer.password);
     }
 
     if (detected.confirmPasswordInput && detected.summary.isRegistrationForm && secretBuffer.password) {
       clearAndSetNativeInputValue(detected.confirmPasswordInput, secretBuffer.password);
+      injectedPasswords.set(detected.confirmPasswordInput, secretBuffer.password);
     }
 
     clearFieldHighlights(doc);
@@ -322,4 +346,61 @@ export function executeSafeCredentialInjection(
     secretBuffer.username = null;
     secretBuffer.password = null;
   }
+}
+
+export interface SafeTotpInjectionParams {
+  readonly credentialDomain: string;
+  /** Código de 6 a 8 dígitos calculado en el teléfono. */
+  readonly code: string;
+  readonly doc?: Document;
+  readonly currentUrl?: string;
+}
+
+/**
+ * Escribe el código 2FA en el campo de código de la página. A diferencia de la contraseña, una
+ * discrepancia de dominio NO se puede forzar: un código válido en el sitio equivocado es
+ * exactamente lo que busca un phishing en tiempo real.
+ */
+export function executeSafeTotpInjection(params: SafeTotpInjectionParams): ContentInjectResponse {
+  const doc = params.doc ?? document;
+  const activeUrl = params.currentUrl ?? window.location.href;
+  const domainCheck = evaluateDomainMatch(params.credentialDomain, activeUrl);
+  const activeHostname = domainCheck.activeHost ?? window.location.hostname;
+
+  if (!domainCheck.isSafeForAutoInject) {
+    return {
+      ok: false,
+      status: 'domain_mismatch_blocked',
+      activeHostname,
+      expectedDomain: params.credentialDomain,
+      message: `Código 2FA bloqueado: pertenece a "${params.credentialDomain}", pero esta pestaña es "${activeHostname}".`,
+    };
+  }
+  if (!/^\d{6,8}$/.test(params.code)) {
+    return { ok: false, status: 'error', activeHostname, message: 'Código 2FA con formato inválido.' };
+  }
+
+  const otp = detectOtpFields(doc);
+  const first = otp.inputs[0];
+  if (!first) {
+    return {
+      ok: false,
+      status: 'no_fields_found',
+      activeHostname,
+      message: 'No se encontró un campo de código de verificación en la página actual.',
+    };
+  }
+
+  if (otp.split) {
+    otp.inputs.forEach((input, index) => {
+      const digit = params.code[index];
+      if (digit !== undefined) {
+        clearAndSetNativeInputValue(input, digit);
+      }
+    });
+  } else {
+    clearAndSetNativeInputValue(first, params.code);
+  }
+  clearFieldHighlights(doc);
+  return { ok: true, status: 'injected', activeHostname, message: 'Código 2FA escrito en la página.' };
 }
