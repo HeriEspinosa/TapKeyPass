@@ -4,7 +4,7 @@
 
 **Autor:** Ing. Heri Espinosa  
 **Licencia:** MIT  
-**Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-1024` / `ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · React Native + Expo SDK 58 + Expo Router · Zod · Vitest · Tokens de diseño DTCG propios (`@tapkeypass/design-tokens`, WCAG AA)
+**Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-1024` / `ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · Next.js 16 (App Router) + next-intl + Serwist (sitio público) · React Native + Expo SDK 58 + Expo Router · Zod · Vitest · Tokens de diseño DTCG propios (`@tapkeypass/design-tokens`, WCAG AA)
 
 **Marca:** Dirección B · «Llave» — *tu teléfono es la llave*. Ver [design-app/BRAND.md](design-app/BRAND.md).
 
@@ -30,6 +30,8 @@
 
 **Llaves de acceso con el teléfono (Fase 5b):** si el usuario lo activa, el teléfono actúa como autenticador WebAuthn: crea las llaves de acceso (passkeys) de los sitios, las guarda cifradas en la bóveda y firma los inicios de sesión con biometría. La clave privada nunca sale del teléfono y la firma solo se hace tras comprobar que el sitio corresponde a la página abierta. Si el teléfono no está o el usuario prefiere otro método, el navegador usa el suyo.
 
+**Sitio público (Fase 6):** `apps/web` presenta el producto en español e inglés: portada, cómo funciona, seguridad (imprimible como PDF), planes, empresas, preguntas frecuentes, roadmap, descargas, prensa y legal. Es estático, instalable como PWA, no usa cookies ni analítica y cada afirmación de seguridad enlaza al código y a la prueba que la demuestra; una prueba automática falla si alguna de esas rutas desaparece. Cada página pasa axe-core (WCAG 2.1 AA) en modo claro, y las principales también en modo oscuro.
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -44,9 +46,10 @@ Tap_key_pass/
 │   ├── relay-server/      # Servidor Relay WebSocket Zero-Knowledge (Fastify 5 + Helmet + Rate Limit + Pino redaction)
 │   │   └── prisma/        # Esquema y migraciones del buzón cifrado (PostgreSQL 17, Prisma 7)
 │   ├── extension/         # Extensión Chrome/Edge/Brave Manifest V3 (Vite 8 + React 19 + Tailwind 4 + SW resiliente + Content Script)
-│   └── mobile/            # App Móvil React Native Expo SDK 58 (Expo Router, FlashList, Biometría, SecureStore, QR Camera, .tkpv)
+│   ├── mobile/            # App Móvil React Native Expo SDK 58 (Expo Router, FlashList, Biometría, SecureStore, QR Camera, .tkpv)
+│   └── web/               # Sitio público Next.js 16 (App Router, next-intl es/en, Serwist PWA, Tailwind 4, SSG)
 ├── design-app/            # Referencia de diseño: BRAND.md y logos SVG fuente (design-app/logo/)
-├── tools/brand/           # Generador de iconos PNG a partir de los SVG de la marca
+├── tools/brand/           # Generador de iconos PNG (extensión, app y PWA) a partir de los SVG de la marca
 ├── docs/
 │   ├── ARCHITECTURE.md    # Arquitectura Clean/Hexagonal y diagramas Mermaid
 │   ├── TECHNICAL.md       # Protocolo PQ-E2EE, decisiones ADRs, OWASP Top 10/MASVS y escalabilidad
@@ -116,6 +119,16 @@ pnpm dev:mobile
 
 > **Nota para pruebas con teléfono físico en red local:** sustituye `127.0.0.1` en la URL del relay por la dirección IP local de tu equipo (por ejemplo `ws://192.168.1.50:8787/ws`) y en producción utiliza siempre `wss://` sobre TLS 1.3.
 
+### Paso 6: Abrir el sitio público (opcional)
+
+```powershell
+pnpm dev:web                                   # Desarrollo con recarga en caliente
+pnpm --filter @tapkeypass/web build            # Build estático de producción
+pnpm --filter @tapkeypass/web start            # Sirve el build en http://localhost:3000
+```
+
+Las variables `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` y `NEXT_PUBLIC_SOURCE_URL` están documentadas en `.env.example`; para el sitio se copian a `apps/web/.env.local`. Si las opcionales quedan vacías, el sitio oculta los enlaces de contacto y de código fuente.
+
 ---
 
 ## 4. Pruebas, Sandbox y Despliegue en Producción
@@ -127,13 +140,15 @@ pnpm typecheck       # Verificación TypeScript estricta (cero `any`)
 pnpm lint            # ESLint 10 + typescript-eslint + react-hooks
 pnpm test            # Suite completa Vitest (cripto PQ, TOTP RFC 6238, relay E2E, DOM/Shadow DOM, móvil y nav.js)
 # Con TEST_DATABASE_URL definido, la suite del buzón se repite contra PostgreSQL real
-pnpm test:e2e        # E2E real en Chromium cargando la extensión MV3 compilada + Relay + Sandbox + Presentación
+pnpm test:e2e        # E2E real en Chromium: extensión MV3 + Relay + Sandbox + Presentación + sitio público (axe-core WCAG AA)
+pnpm dev:web         # Sitio público en http://localhost:3000 (redirige a /es o /en según el navegador)
 pnpm sandbox         # Inicia el Sandbox interactivo local en http://127.0.0.1:4177/login (también /register, /shadow-dom, /phishing, /otp y, en http://localhost, /passkey)
 pnpm build           # Compilación total de paquetes, servidor y extensión MV3
 pnpm --filter @tapkeypass/extension build:firefox  # Versión para Firefox en apps/extension/dist-firefox
 pnpm --filter @tapkeypass/extension lint:firefox   # Validación oficial de Mozilla (web-ext lint)
 pnpm audit:security  # Auditoría de dependencias sin vulnerabilidades High/Critical
-pnpm brand:assets    # Regenera los iconos PNG de la extensión y la app desde design-app/logo/*.svg
+pnpm brand:assets    # Regenera los iconos PNG de la extensión, la app y la PWA desde design-app/logo/*.svg
+pnpm brand:assets apps/web  # Solo los del sitio público (iconos PWA, favicon y logotipos de Prensa)
 ```
 
 ### Despliegue en producción con Docker + Caddy TLS 1.3 (`wss://`)

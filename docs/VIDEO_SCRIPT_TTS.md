@@ -235,3 +235,22 @@
 > Si una página falsa pide una llave de otro dominio, el teléfono se niega a firmar.
 >
 > Y si prefieres otro método, un toque te devuelve al diálogo de siempre del navegador.
+
+---
+
+## Escena 13 — El Sitio Público: Lo Que Decimos, y Cómo Comprobarlo (11:00 – 12:00)
+
+**Acción en pantalla:** Abrir `http://localhost:3000`. El navegador está en español y el sitio abre `/es`. Mostrar la portada con la ilustración del teléfono aprobando una solicitud y bajar por «Tres pasos, y el último es tuyo» y «Lo que TapKeyPass no hace». Entrar en **Seguridad**: recorrer la tabla «Dónde vive cada dato», la lista «Lo que el relay ve y lo que no» y una afirmación verificable con sus rutas de evidencia. Pulsar **English** y ver la misma página en inglés. Por último, cortar la red, pulsar **Términos** en el pie y ver «Estás sin conexión».
+
+**Guion para Qwen3-TTS:**
+> Este es el sitio de TapKeyPass. Está en español y en inglés, y elige el idioma de tu navegador.
+>
+> La portada cuenta la idea en una frase: tu teléfono es la llave. El navegador pregunta, el teléfono comprueba y tú decides.
+>
+> En la página de Seguridad está todo el modelo: qué guarda cada pieza, qué ve nuestro servidor y qué no ve nunca.
+>
+> Cada afirmación lleva las rutas del código y de las pruebas que la demuestran. Si una de esas rutas desaparece, nuestras propias pruebas fallan. No pedimos confianza: te damos con qué comprobarlo.
+>
+> El sitio no usa cookies, ni siquiera para recordar el idioma, y una prueba automática lo verifica en cada página.
+>
+> Puedes instalarlo como aplicación, y si te quedas sin red, te avisa con claridad en lugar de mostrar un error.

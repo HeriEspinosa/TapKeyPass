@@ -1,0 +1,983 @@
+{
+  "Meta": {
+    "siteName": "TapKeyPass",
+    "titleTemplate": "%s · TapKeyPass",
+    "ogTagline": "Your phone is the key.",
+    "ogSubline": "Passwords on your phone, approved with one tap. Hybrid post-quantum encryption.",
+    "ogAlt": "TapKeyPass: your phone is the key."
+  },
+  "Common": {
+    "skipToContent": "Skip to content",
+    "mainNavigation": "Main navigation",
+    "footerNavigation": "Footer navigation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "languageSwitcher": "Change language",
+    "otherLanguageName": "Español",
+    "home": "TapKeyPass home",
+    "evidence": "Evidence in the repository",
+    "included": "Included",
+    "excluded": "Not included",
+    "draftNotice": "Draft pending legal review. It is not yet a binding document."
+  },
+  "Nav": {
+    "home": "Home",
+    "howItWorks": "How it works",
+    "security": "Security",
+    "pricing": "Plans",
+    "business": "Business",
+    "faq": "FAQ",
+    "roadmap": "Roadmap",
+    "download": "Downloads",
+    "press": "Press",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "cookies": "Cookies",
+    "cta": "Get TapKeyPass"
+  },
+  "Pages": {
+    "home": {
+      "title": "Your phone is the key",
+      "description": "A password manager whose vault lives on your phone, while the browser only receives what you approve with one tap. Hybrid post-quantum encryption with ML-KEM-1024 + X25519."
+    },
+    "howItWorks": {
+      "title": "How it works",
+      "description": "Pair your browser with your phone once, then approve every sign-in, 2FA code or passkey with one tap."
+    },
+    "security": {
+      "title": "Security",
+      "description": "Where each piece of data lives, what the relay sees, which cryptography we use and the tests behind every claim."
+    },
+    "pricing": {
+      "title": "Plans",
+      "description": "An unlimited vault on the Free plan. Paid plans cover syncing between phones, online recovery and teams."
+    },
+    "business": {
+      "title": "Business and agencies",
+      "description": "One encrypted workspace per client, roles when sharing, and a relay you can run on your own infrastructure."
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "description": "Answers about how TapKeyPass works, its security, devices, recovery and plans."
+    },
+    "roadmap": {
+      "title": "Roadmap",
+      "description": "What already works, what we are building and what comes next for TapKeyPass."
+    },
+    "download": {
+      "title": "Downloads",
+      "description": "Extension for Chrome, Edge and Firefox, and app for Android and iPhone. How to build them from source today."
+    },
+    "press": {
+      "title": "Press",
+      "description": "Fact sheet, description, logos, colors and typography of TapKeyPass."
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "description": "What data the TapKeyPass website and service handle, and which data never reaches our servers."
+    },
+    "terms": {
+      "title": "Terms of use",
+      "description": "Terms of use for the website and the TapKeyPass software during its pre-launch phase."
+    },
+    "cookies": {
+      "title": "Cookie policy",
+      "description": "This website uses no cookies. Here is what your browser stores and why."
+    },
+    "offline": {
+      "title": "Offline",
+      "description": "This page is not available offline."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "description": "The address you are looking for does not exist."
+    }
+  },
+  "Footer": {
+    "product": "Product",
+    "company": "Resources",
+    "legal": "Legal",
+    "tagline": "Your phone is the key.",
+    "signature": "Designed and built by Ing. Heri Espinosa.",
+    "sourceCode": "Source code",
+    "contact": "Contact"
+  },
+  "Home": {
+    "hero": {
+      "eyebrow": "Password manager · hybrid post-quantum encryption",
+      "title": "Your phone is the key",
+      "lead": "Your passwords live on your phone, not in the cloud or in the browser. When a page asks you to sign in, you approve it with one tap and only that tab receives the password, end-to-end encrypted.",
+      "primaryCta": "Get TapKeyPass",
+      "secondaryCta": "See how it works",
+      "illustration": {
+        "description": "Illustration: the phone shows a sign-in request coming from Chrome for panel.example.com, with the domain verified and a button to approve with a fingerprint.",
+        "request": "Sign-in request",
+        "from": "Chrome · laptop",
+        "domain": "panel.example.com",
+        "verified": "Domain verified",
+        "account": "ana@example.com",
+        "approve": "Approve with fingerprint",
+        "decline": "Decline",
+        "filled": "Password filled"
+      }
+    },
+    "steps": {
+      "eyebrow": "The tap",
+      "title": "Three steps, and the last one is yours",
+      "items": {
+        "ask": {
+          "title": "The browser asks",
+          "body": "The extension spots the sign-in form and asks your phone. It does not store any password."
+        },
+        "verify": {
+          "title": "The phone checks",
+          "body": "Your phone shows which page is asking and checks that the domain matches the saved account. If it does not match, it offers nothing."
+        },
+        "tap": {
+          "title": "You decide",
+          "body": "You approve with your fingerprint or face. The password travels encrypted to that tab only and is typed into the form."
+        }
+      }
+    },
+    "nonGoals": {
+      "eyebrow": "By design",
+      "title": "What TapKeyPass does not do",
+      "lead": "Much of security comes down to not holding what could be stolen.",
+      "items": {
+        "noCloudVault": {
+          "title": "It does not keep your vault on a server",
+          "body": "Your whole vault lives encrypted on your phone. Only encrypted packets we cannot open pass through our relay."
+        },
+        "noBrowserStorage": {
+          "title": "It does not leave passwords in the browser",
+          "body": "The extension receives only the password you approve, types it and does not keep it. There is none to find in the browser's storage."
+        },
+        "noReadableRelay": {
+          "title": "It does not read what it carries",
+          "body": "The relay forwards and holds sealed envelopes for your other devices. It does not know your passwords, your codes or the sites you sign in to."
+        },
+        "noTracking": {
+          "title": "It does not follow you around the web",
+          "body": "This website uses no cookies, analytics or third-party scripts, and neither the extension nor the app ships an analytics kit."
+        }
+      }
+    },
+    "capabilities": {
+      "eyebrow": "What it does",
+      "title": "The essentials of a password manager, without a cloud vault",
+      "items": {
+        "oneTapFill": {
+          "title": "One-tap sign-in",
+          "body": "You approve on your phone and the form is filled in the browser."
+        },
+        "phishingCheck": {
+          "title": "A brake on phishing",
+          "body": "If the tab's domain does not match the account's, the phone does not offer it."
+        },
+        "totp": {
+          "title": "One-time codes",
+          "body": "The phone computes the 2FA code and types it into the field. The secret never leaves it."
+        },
+        "passkeys": {
+          "title": "Passkeys",
+          "body": "Your phone acts as a WebAuthn authenticator on the sites you enable. When it cannot, the browser answers."
+        },
+        "saveLogins": {
+          "title": "Saves what you type",
+          "body": "When you sign in with a password that was not saved, the extension offers to send it to your phone."
+        },
+        "workspaces": {
+          "title": "Separate workspaces",
+          "body": "Personal, each client, each team: every workspace has its own key."
+        },
+        "health": {
+          "title": "Password health",
+          "body": "Flags weak, reused or old passwords, and checks for breaches without sending the password."
+        },
+        "sharing": {
+          "title": "Sharing with roles",
+          "body": "Invite someone to a workspace as editor or viewer. When you revoke them, the workspace key is renewed."
+        },
+        "recovery": {
+          "title": "24-word recovery",
+          "body": "If you lose your phone, you restore the vault on a new one with your recovery code."
+        }
+      }
+    },
+    "crypto": {
+      "eyebrow": "Cryptography",
+      "title": "Classical and post-quantum at once",
+      "lead": "Every protection pairs a proven classical algorithm with a post-quantum one standardized by NIST. Breaking it would mean breaking both.",
+      "items": {
+        "channel": "Browser ↔ phone channel",
+        "identity": "Identity of each device",
+        "cipher": "Data encryption",
+        "kdf": "Password-derived keys"
+      },
+      "values": {
+        "channel": "ML-KEM-1024 + X25519",
+        "identity": "ML-DSA-87 + Ed25519",
+        "cipher": "XChaCha20-Poly1305",
+        "kdf": "Argon2id"
+      },
+      "cta": "Read the security model"
+    },
+    "closing": {
+      "title": "Start with your phone",
+      "body": "TapKeyPass is not in the stores yet. Today you can build the extension and the app from source and try them end to end.",
+      "primaryCta": "See download options",
+      "secondaryCta": "Read the FAQ"
+    }
+  },
+  "HowItWorks": {
+    "header": {
+      "eyebrow": "How it works",
+      "title": "The browser asks. Your phone decides.",
+      "lead": "TapKeyPass splits two roles: the browser spots forms and the phone stores and decides. Between them runs an encrypted channel that is created anew on every connection."
+    },
+    "setup": {
+      "title": "The first time: pairing",
+      "lead": "You only do this once per browser.",
+      "steps": {
+        "install": {
+          "title": "Install both pieces",
+          "body": "The extension in your browser and the app on your phone."
+        },
+        "pair": {
+          "title": "Scan the QR code",
+          "body": "The extension shows a QR code that expires after 90 seconds. When you scan it, both sides agree on keys with ML-KEM-1024 and X25519."
+        },
+        "confirm": {
+          "title": "Compare the safety code",
+          "body": "Both screens show the same 30-digit code. If they match, you confirm on the phone and the browser becomes a trusted device. From then on it reconnects by itself, without a QR code."
+        }
+      }
+    },
+    "flows": {
+      "title": "Day to day",
+      "lead": "Four situations, one principle: nothing leaves the phone without your approval.",
+      "tabsLabel": "Usage situations",
+      "items": {
+        "signIn": {
+          "label": "Sign in",
+          "steps": {
+            "one": "You open a sign-in page and press the TapKeyPass button inside the field, or use the keyboard shortcut.",
+            "two": "Your phone shows the tab's domain and the saved accounts that match it.",
+            "three": "You pick the account and approve with biometrics. The password arrives encrypted and is typed into the form."
+          }
+        },
+        "saveLogin": {
+          "label": "Save a new account",
+          "steps": {
+            "one": "You sign in to a site by typing your username and password by hand.",
+            "two": "Inside the page, the extension offers to send that account to your phone.",
+            "three": "On the phone you choose the workspace and confirm with biometrics. The browser keeps no copy."
+          }
+        },
+        "oneTimeCode": {
+          "label": "One-time code",
+          "steps": {
+            "one": "The site asks you for a 6-digit verification code.",
+            "two": "Your phone computes it with the TOTP secret it stores.",
+            "three": "When you approve, the code, not the secret, is typed into the field."
+          }
+        },
+        "passkey": {
+          "label": "Passkey",
+          "steps": {
+            "one": "You turn on passkeys in the extension: they come switched off.",
+            "two": "When a site creates or requests a passkey, your phone checks the domain and signs with a key that never leaves it.",
+            "three": "If the phone is not available or you choose another method, the browser's authenticator answers."
+          }
+        }
+      }
+    },
+    "fallback": {
+      "title": "What if your phone is not nearby?",
+      "body": "Without your phone, the browser cannot fill anything in: that is exactly the point. If you need to, open the account in the app and copy the password; the clipboard is cleared after 30 seconds."
+    }
+  },
+  "Security": {
+    "header": {
+      "eyebrow": "Security",
+      "title": "What we protect, how, and how to check it",
+      "lead": "This is the TapKeyPass security model on one page. Every claim points to the code and the automated tests that back it."
+    },
+    "residency": {
+      "title": "Where each piece of data lives",
+      "lead": "There are three pieces: your phone, the browser extension and the relay that connects them.",
+      "caption": "What each piece does with each kind of data",
+      "legendTitle": "How to read the table",
+      "columns": {
+        "data": "Data",
+        "phone": "Phone",
+        "browser": "Browser",
+        "relay": "Relay"
+      },
+      "kinds": {
+        "passwords": "Passwords",
+        "totpSecrets": "2FA secrets (TOTP)",
+        "passkeyKeys": "Passkey private keys",
+        "workspaceKeys": "Workspace keys",
+        "deviceKeys": "Device identity keys",
+        "pushToken": "Push notification token (optional)"
+      },
+      "modes": {
+        "stored": {
+          "label": "Stored encrypted",
+          "description": "Kept encrypted on the device itself."
+        },
+        "transient": {
+          "label": "Only on approval",
+          "description": "Held in memory just long enough to use it after you approve."
+        },
+        "sealed": {
+          "label": "Sealed envelope",
+          "description": "Passes through, or waits up to 14 days, as an encrypted packet the relay cannot open."
+        },
+        "publicOnly": {
+          "label": "Public part only",
+          "description": "Only the public keys are known."
+        },
+        "plain": {
+          "label": "Unencrypted",
+          "description": "Stored as is because it is needed to send the notification."
+        },
+        "never": {
+          "label": "Never arrives",
+          "description": "This data never reaches this piece."
+        }
+      }
+    },
+    "layers": {
+      "title": "The layers",
+      "items": {
+        "channel": {
+          "title": "Hybrid channel between browser and phone",
+          "body": "Each connection agrees on fresh keys with ML-KEM-1024 and X25519 at once. The suite name is part of the key derivation: if someone tries to force a weaker suite, the agreement fails."
+        },
+        "identity": {
+          "title": "Identity of each device",
+          "body": "Every device signs with ML-DSA-87 and with Ed25519, and a signature only counts if both verify. Thanks to that identity, a trusted browser reconnects without scanning the QR code again."
+        },
+        "vault": {
+          "title": "A vault split into workspaces",
+          "body": "Each workspace has its own 256-bit key, wrapped with the root key held by the phone's secure keystore. Items are encrypted with XChaCha20-Poly1305 and bound to their workspace and version."
+        },
+        "mailbox": {
+          "title": "Encrypted mailbox",
+          "body": "To sync phones and share workspaces, the relay holds envelopes sealed to the recipient's key and signed by the sender. Those nobody collects are deleted after 14 days."
+        },
+        "passkeys": {
+          "title": "Passkeys",
+          "body": "The phone builds the data it signs from the tab's real origin and applies the WebAuthn domain rule. It never signs a digest it has not checked."
+        },
+        "phishing": {
+          "title": "Domain check",
+          "body": "Before offering an account, the phone compares the tab's domain with the saved one. A page that imitates another receives nothing."
+        }
+      }
+    },
+    "parameters": {
+      "title": "Parameters in use",
+      "lead": "Values read straight from the constants in the code.",
+      "items": {
+        "kem": "Key agreement",
+        "signature": "Device signatures",
+        "aead": "Authenticated encryption",
+        "kdf": "Password-based key derivation",
+        "mailboxTtl": "Mailbox envelope expiry"
+      },
+      "days": "{days, plural, one {# day} other {# days}}"
+    },
+    "relaySees": {
+      "title": "What the relay sees, and what it does not",
+      "lead": "A server that connects devices always sees some metadata. Here it is, plainly.",
+      "seesTitle": "Sees",
+      "neverTitle": "Never sees",
+      "sees": {
+        "deviceIds": "Random identifiers for your devices and whether each one is a browser or a phone.",
+        "publicKeys": "The public keys of each device.",
+        "envelopes": "Who sends each envelope, to whom, its type, its size and when it expires.",
+        "network": "The IP address you connect from and the time of each connection.",
+        "pushToken": "The push notification token, only if you turn notifications on."
+      },
+      "never": {
+        "secrets": "Your passwords, 2FA codes or passkeys.",
+        "vault": "The names of your accounts, notes or workspaces.",
+        "domains": "The sites you sign in to.",
+        "keys": "Your private keys or workspace keys."
+      }
+    },
+    "claims": {
+      "title": "Verifiable claims",
+      "lead": "Every claim on this site points to the code and tests that prove it. If one of those paths disappears, our own test suite fails.",
+      "items": {
+        "passwordsStayOnPhone": {
+          "title": "The extension stores no passwords",
+          "body": "It only receives the one you approve, for the active tab, and types it into the form."
+        },
+        "hybridChannel": {
+          "title": "An ML-KEM-1024 + X25519 channel that cannot be downgraded",
+          "body": "The 1024 suite is the default and an offer downgraded to 768 is rejected."
+        },
+        "relayTamperDetected": {
+          "title": "A tampering relay does not go unnoticed",
+          "body": "If the relay changes a single byte of a public key or a message, the session is rejected."
+        },
+        "deviceIdentity": {
+          "title": "Both signatures are required",
+          "body": "A device signature where only one of the two parts is valid is rejected."
+        },
+        "workspaceKeys": {
+          "title": "Each workspace, its own key",
+          "body": "An item moved to another workspace, or with its version altered, does not decrypt."
+        },
+        "opaqueMailbox": {
+          "title": "An opaque mailbox that expires",
+          "body": "Envelopes are sealed to the recipient and signed by the sender, and the relay deletes them when they expire."
+        },
+        "phishingCheck": {
+          "title": "Strict domain matching",
+          "body": "A look-alike domain, or one that merely contains the original name, does not count as the same site."
+        },
+        "passkeysVerified": {
+          "title": "Passkeys verified by a real site",
+          "body": "A test page acting as a website verifies the phone's signatures with WebCrypto."
+        },
+        "breachPrivacy": {
+          "title": "Breach checks with k-anonymity",
+          "body": "Only the first 5 characters of the password's SHA-1 hash leave the phone; the comparison happens on the phone."
+        },
+        "recoveryCode": {
+          "title": "24-word recovery",
+          "body": "From the BIP-39 code, in Spanish or English, Argon2id derives the key that protects the backup."
+        },
+        "noCookies": {
+          "title": "This website uses no cookies",
+          "body": "Not even to remember the language. A test in a real browser checks it on every page."
+        },
+        "accessibleBrand": {
+          "title": "AA contrast and accessibility",
+          "body": "The brand colors pass a WCAG AA contrast audit and every page on this site passes axe-core."
+        }
+      }
+    },
+    "limits": {
+      "title": "Known limits",
+      "lead": "What we have not done yet or do not cover, so you can decide with all the information.",
+      "items": {
+        "audit": {
+          "title": "No external audit yet",
+          "body": "The cryptography relies on the open-source @noble libraries, but TapKeyPass has not yet passed an independent audit. It is planned before launch."
+        },
+        "stores": {
+          "title": "Not in the stores yet",
+          "body": "Today it is built from source."
+        },
+        "metadata": {
+          "title": "Some metadata is visible",
+          "body": "The relay sees the connection metadata listed above. If that worries you, you can run your own relay."
+        },
+        "passkeys": {
+          "title": "Passkeys with limits",
+          "body": "Only with the ES256 algorithm and only in the top-level tab. In every other case the browser answers."
+        },
+        "phone": {
+          "title": "Your phone is the central piece",
+          "body": "If your phone is compromised, so is your vault. Protect it with a screen lock and biometrics."
+        }
+      }
+    },
+    "print": "Print or save as PDF"
+  },
+  "Pricing": {
+    "header": {
+      "eyebrow": "Plans",
+      "title": "Your vault, free. What needs a server, paid.",
+      "lead": "The vault on your phone has no item limit on any plan. Paid plans cover what needs infrastructure: syncing phones, online recovery and teams."
+    },
+    "note": "TapKeyPass is not in the stores yet, so today every feature can be tried from source. Prices and limits will apply when the paid plans arrive.",
+    "price": {
+      "free": "Free",
+      "toBeAnnounced": "Price to be announced"
+    },
+    "status": {
+      "available": "Available",
+      "inDevelopment": "In development"
+    },
+    "recommended": "Recommended",
+    "plans": {
+      "free": {
+        "name": "Free",
+        "summary": "For one person with one browser and one phone."
+      },
+      "plus": {
+        "name": "Plus",
+        "summary": "For people who use several browsers or phones and want online recovery."
+      },
+      "teams": {
+        "name": "Teams",
+        "summary": "For agencies and teams that share workspaces between people."
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "summary": "For organizations that need their own relay and their own policies."
+      }
+    },
+    "features": {
+      "vault": "Vault on your phone, no item limit",
+      "devices": "Several browsers and phones",
+      "autofill": "One-tap sign-in and phishing brake",
+      "totp": "2FA codes (TOTP)",
+      "health": "Password health and breach checks",
+      "recoveryKit": "24-word recovery code and .tkpv backups",
+      "passkeys": "Passkeys on your phone",
+      "phoneSync": "Encrypted sync between phones and push notifications",
+      "onlineRecovery": "Encrypted recovery backup in the mailbox",
+      "sharedWorkspaces": "Shared workspaces with editor and viewer roles",
+      "auditLog": "Audit log",
+      "selfHostedRelay": "Relay running on your own server",
+      "policies": "Policies for device approval, networks and schedules"
+    },
+    "limits": {
+      "devices": "1 browser and 1 phone"
+    },
+    "table": {
+      "title": "Full comparison",
+      "caption": "Features included in each plan",
+      "feature": "Feature"
+    },
+    "cta": {
+      "free": "How to get started",
+      "paid": "See the roadmap"
+    }
+  },
+  "Business": {
+    "header": {
+      "eyebrow": "Business and agencies",
+      "title": "One workspace per client, one key per person",
+      "lead": "TapKeyPass keeps each client's credentials in workspaces with their own key and lets you share them without sending passwords over chat."
+    },
+    "status": {
+      "available": "Available",
+      "planned": "Planned"
+    },
+    "points": {
+      "clientWorkspaces": {
+        "title": "Workspaces per client",
+        "body": "Each client in its own workspace, with a name, color and icon, and its own key. Sharing one workspace exposes none of the others."
+      },
+      "roles": {
+        "title": "Roles when sharing",
+        "body": "You invite people as editors or viewers with a signed invitation. When you revoke someone, the workspace key is renewed for everyone else."
+      },
+      "selfHosted": {
+        "title": "Your own relay",
+        "body": "The relay is deployed with Docker Compose and PostgreSQL, so connection metadata stays on your infrastructure."
+      },
+      "policies": {
+        "title": "Organization policies",
+        "body": "Approval of new devices, allowed networks, time windows and mandatory locking."
+      },
+      "audit": {
+        "title": "Audit log",
+        "body": "Signed events on the devices and metadata on the server, with no content."
+      }
+    },
+    "selfHost": {
+      "title": "Deploy the relay",
+      "body": "The repository includes a docker-compose.yml with PostgreSQL, the migrations, the relay and an HTTPS proxy. The variables are documented in .env.example."
+    },
+    "contact": {
+      "title": "Let's talk",
+      "withEmail": "Write to us if you want to try TapKeyPass with your team:",
+      "withoutEmail": "The business contact channel will be published at launch. Meanwhile, the roadmap shows what is coming.",
+      "roadmapCta": "See the roadmap"
+    }
+  },
+  "Faq": {
+    "header": {
+      "eyebrow": "Frequently asked questions",
+      "title": "Straight answers",
+      "lead": "If your question is not here, the Security page probably answers it."
+    },
+    "categories": {
+      "general": "General",
+      "security": "Security",
+      "devices": "Devices",
+      "recovery": "Recovery",
+      "pricing": "Plans",
+      "business": "Business"
+    },
+    "items": {
+      "whatIs": {
+        "question": "What is TapKeyPass?",
+        "answer": "A password manager whose vault lives on your phone. A browser extension asks the phone for credentials and you approve them with one tap."
+      },
+      "whyPhone": {
+        "question": "Why on the phone and not in the cloud?",
+        "answer": "Because it is the device you always carry, and it has a keystore protected by hardware and biometrics. If the vault is not on a server, there is no central database to attack."
+      },
+      "browsers": {
+        "question": "Which browsers does it work with?",
+        "answer": "With Chrome, Edge and other Chromium-based browsers through the Manifest V3 extension, and with Firefox through its own build. Safari is being explored."
+      },
+      "connection": {
+        "question": "Do I need an internet connection?",
+        "answer": "For the browser and the phone to talk, yes: they do it through the relay. The vault and the 2FA codes on the phone work offline."
+      },
+      "postQuantum": {
+        "question": "What does \"hybrid post-quantum\" mean?",
+        "answer": "That every key agreement and every signature pairs a classical algorithm (X25519, Ed25519) with a quantum-resistant one standardized by NIST (ML-KEM-1024, ML-DSA-87). Breaking the protection would mean breaking both."
+      },
+      "relaySees": {
+        "question": "What does your server see?",
+        "answer": "Metadata: device identifiers, public keys, the type and size of encrypted envelopes, and your IP. Never your passwords, your accounts or the sites you visit. The full list is on the Security page."
+      },
+      "computerCompromised": {
+        "question": "What if someone controls my computer?",
+        "answer": "The extension stores no passwords, so there is no vault to steal in the browser. Even so, a compromised computer can read what is typed into a page after you approve, which is why every send needs your approval."
+      },
+      "lostPhone": {
+        "question": "What happens if I lose my phone?",
+        "answer": "Nobody opens the vault without unlocking it. On a new phone you restore it with your 24-word code or a .tkpv backup, and pair your browsers again."
+      },
+      "secondPhone": {
+        "question": "Can I use two phones?",
+        "answer": "Yes. A second linked phone receives your workspace keys in sealed envelopes, and changes sync through the encrypted mailbox."
+      },
+      "revokeBrowser": {
+        "question": "How do I unlink a browser?",
+        "answer": "From Settings → Devices on the phone, or from the extension itself. From then on its requests are rejected."
+      },
+      "recoveryCode": {
+        "question": "What is the recovery code?",
+        "answer": "It is 24 words, in Spanish or English, that the app gives you. They derive the key that protects your recovery backup. Keep them on paper: we cannot recover them for you."
+      },
+      "backups": {
+        "question": "Can I make backups?",
+        "answer": "Yes. The app exports .tkpv backups encrypted with a password you choose, protected with Argon2id."
+      },
+      "freeLimits": {
+        "question": "Does the Free plan limit how many passwords I can store?",
+        "answer": "No. The vault on your phone has no item limit on any plan."
+      },
+      "oneTimePayment": {
+        "question": "Will there be a one-time payment?",
+        "answer": "We are evaluating it along with plan prices. We will announce it on the Plans page before launch."
+      },
+      "selfHost": {
+        "question": "Can I run the relay on my own server?",
+        "answer": "Yes. The relay is deployed with Docker Compose and PostgreSQL. Organization policies for self-hosted setups are on the roadmap."
+      },
+      "clientWorkspaces": {
+        "question": "How do I keep each client's credentials apart?",
+        "answer": "Create one workspace per client. Each workspace has its own key and you can share it with editor or viewer roles."
+      }
+    },
+    "more": {
+      "title": "Still have questions?",
+      "body": "The security model and the roadmap explain the rest in detail.",
+      "security": "Go to Security",
+      "roadmap": "Go to the roadmap"
+    }
+  },
+  "Roadmap": {
+    "header": {
+      "eyebrow": "Roadmap",
+      "title": "Where we are",
+      "lead": "No promised dates: each milestone shows its real status and only changes when the work is finished and tested."
+    },
+    "statuses": {
+      "shipped": {
+        "label": "Done",
+        "description": "Works and has automated tests."
+      },
+      "building": {
+        "label": "Building",
+        "description": "We are working on it now."
+      },
+      "next": {
+        "label": "Up next",
+        "description": "Planned right after."
+      },
+      "exploring": {
+        "label": "Exploring",
+        "description": "We are studying it; not decided yet."
+      }
+    },
+    "items": {
+      "postQuantumChannel": {
+        "title": "ML-KEM-1024 post-quantum channel",
+        "body": "Default hybrid suite, protected against downgrades."
+      },
+      "brand": {
+        "title": "Our own identity",
+        "body": "Brand, design tokens, and light and dark modes with AA contrast."
+      },
+      "trustedDevices": {
+        "title": "Trusted devices",
+        "body": "Safety code, reconnection without QR and revocation."
+      },
+      "workspaces": {
+        "title": "Workspaces and vault health",
+        "body": "Workspaces with their own key, secure notes, API secrets and a health score."
+      },
+      "encryptedMailbox": {
+        "title": "Encrypted mailbox and recovery",
+        "body": "Sealed envelopes, content-free push notifications and a 24-word code."
+      },
+      "smarterAutofill": {
+        "title": "Extended autofill",
+        "body": "Saving new accounts, 2FA codes, an in-field button, a keyboard shortcut and Firefox."
+      },
+      "passkeys": {
+        "title": "Passkeys",
+        "body": "The phone as a WebAuthn authenticator."
+      },
+      "website": {
+        "title": "This website",
+        "body": "Public site in Spanish and English, installable as a web app."
+      },
+      "teamsAndPlans": {
+        "title": "Teams and plans",
+        "body": "Organizations, roles, auditing, policies for self-hosted setups and paid plans."
+      },
+      "launchAndAudit": {
+        "title": "Launch and audit",
+        "body": "External audit, reproducible builds and publishing in the stores."
+      },
+      "safari": {
+        "title": "Safari",
+        "body": "An extension for Safari on macOS and iOS."
+      },
+      "mobileAutofill": {
+        "title": "Autofill on mobile",
+        "body": "Filling apps and pages on the phone itself."
+      }
+    }
+  },
+  "Download": {
+    "header": {
+      "eyebrow": "Downloads",
+      "title": "Get TapKeyPass",
+      "lead": "You need two pieces: the extension in your browser and the app on your phone."
+    },
+    "storesNote": "TapKeyPass is not published in the stores yet; it will be at launch. Until then, you can build it from source.",
+    "kinds": {
+      "browser": "Browser",
+      "phone": "Phone"
+    },
+    "status": {
+      "buildFromSource": "From source",
+      "inStore": "In the store"
+    },
+    "platforms": {
+      "chrome": {
+        "name": "Chrome",
+        "note": "Manifest V3 extension."
+      },
+      "edge": {
+        "name": "Microsoft Edge",
+        "note": "Uses the same build as Chrome."
+      },
+      "firefox": {
+        "name": "Firefox",
+        "note": "Its own build, validated with web-ext."
+      },
+      "android": {
+        "name": "Android",
+        "note": "App with biometric unlock."
+      },
+      "ios": {
+        "name": "iPhone",
+        "note": "App with Face ID or Touch ID."
+      }
+    },
+    "fromSource": {
+      "title": "Build it today",
+      "lead": "You need Node.js 22 or later and pnpm.",
+      "steps": {
+        "install": "Install the dependencies",
+        "extension": "Build the extension for Chrome and Edge",
+        "firefox": "Build the extension for Firefox",
+        "relay": "Start the relay locally",
+        "mobile": "Start the mobile app with Expo"
+      },
+      "loadUnpacked": "In Chrome or Edge, open the extensions page, turn on developer mode and load the apps/extension/dist folder.",
+      "sourceLink": "See the source code"
+    }
+  },
+  "Press": {
+    "header": {
+      "eyebrow": "Press",
+      "title": "Fact sheet and brand resources",
+      "lead": "What you need to write about TapKeyPass accurately."
+    },
+    "facts": {
+      "title": "Key facts",
+      "items": {
+        "name": {
+          "label": "Name",
+          "value": "TapKeyPass"
+        },
+        "category": {
+          "label": "Category",
+          "value": "Password manager"
+        },
+        "platforms": {
+          "label": "Platforms",
+          "value": "Chrome, Edge, Firefox, Android and iOS"
+        },
+        "crypto": {
+          "label": "Cryptography",
+          "value": "Hybrid post-quantum: ML-KEM-1024 + X25519 and ML-DSA-87 + Ed25519"
+        },
+        "languages": {
+          "label": "Languages",
+          "value": "Spanish and English"
+        },
+        "creator": {
+          "label": "Created by",
+          "value": "Ing. Heri Espinosa"
+        }
+      }
+    },
+    "boilerplate": {
+      "title": "Description",
+      "shortLabel": "Short version",
+      "longLabel": "Long version",
+      "short": "TapKeyPass is a password manager where your phone is the key: the vault lives on the phone and the browser only receives what you approve with one tap.",
+      "long": "TapKeyPass stores passwords, 2FA codes and passkeys on the phone, encrypted with one key per workspace. A browser extension spots sign-in forms and asks the phone for credentials over an end-to-end encrypted channel that uses hybrid post-quantum cryptography. Every send is approved with biometrics and the extension keeps no passwords."
+    },
+    "assets": {
+      "title": "Logos",
+      "lead": "Original SVG files. Check the usage rules before adapting them.",
+      "download": "Download SVG",
+      "items": {
+        "isotipo": "Symbol for light backgrounds",
+        "isotipoInverso": "Symbol for dark backgrounds",
+        "logotipo": "Horizontal logo",
+        "appIcon": "App icon"
+      }
+    },
+    "rules": {
+      "title": "Usage rules",
+      "items": {
+        "spacing": "Leave clear space around the symbol equal to the diameter of the dot.",
+        "minimum": "Do not use it below 16 pixels: the key's teeth get lost.",
+        "name": "Always write TapKeyPass, with capital T, K and P and no spaces.",
+        "noEffects": "Do not rotate, distort or fill it, and do not add gradients, shadows, shields or padlocks."
+      }
+    },
+    "colors": {
+      "title": "Colors",
+      "items": {
+        "pino": "Pino (pine)",
+        "niebla": "Niebla (mist)",
+        "lima": "Lima (lime)",
+        "bosque": "Bosque (forest)",
+        "musgo": "Musgo (moss)",
+        "salvia": "Salvia (sage)"
+      }
+    },
+    "typography": {
+      "title": "Typography",
+      "items": {
+        "display": "Headings: Space Grotesk",
+        "body": "Text: IBM Plex Sans",
+        "mono": "Codes: IBM Plex Mono"
+      }
+    },
+    "contact": {
+      "withEmail": "Press contact:",
+      "withoutEmail": "The press contact will be published at launch."
+    }
+  },
+  "Legal": {
+    "lastUpdated": "Last reviewed: {date}",
+    "documents": {
+      "privacy": {
+        "title": "Privacy policy",
+        "intro": "TapKeyPass is designed to handle as little data as possible. This policy explains what data the website handles, what data the service handles and which data never reaches our servers.",
+        "sections": {
+          "site": {
+            "title": "This website",
+            "body": "The website uses no cookies, analytics or third-party scripts. Like any web server, the server hosting it may log the IP address, the date and the requested page for technical and security purposes."
+          },
+          "product": {
+            "title": "The app and the extension",
+            "body": "Your passwords, 2FA codes, passkeys and notes are stored encrypted on your phone. The browser extension keeps no passwords. Neither the app nor the extension ships an analytics kit."
+          },
+          "relay": {
+            "title": "The relay and the encrypted mailbox",
+            "body": "To connect your devices, the relay handles random device identifiers, public keys, the metadata of each encrypted envelope (sender, recipient, type, size and expiry), your IP address and, if you turn notifications on, a push notification token. Envelopes nobody collects are deleted after 14 days."
+          },
+          "breach": {
+            "title": "Breach checks",
+            "body": "When you request a breach check from the Health tab, the phone sends a public breach service only the first 5 characters of each password's SHA-1 hash. The full comparison happens on the phone."
+          },
+          "rights": {
+            "title": "Your rights",
+            "body": "Since the contents of your vault are not on our servers, you can erase them completely by uninstalling the app. To remove your data from the relay, revoke your devices from the app. The controller's contact details will be published with the final version of this policy."
+          }
+        }
+      },
+      "terms": {
+        "title": "Terms of use",
+        "intro": "These terms describe the conditions for using the website and the TapKeyPass software while the product is in its pre-launch phase.",
+        "sections": {
+          "service": {
+            "title": "What the service is",
+            "body": "TapKeyPass is a password manager made of a mobile app, a browser extension and a relay that connects them. The relay cannot read the content it carries."
+          },
+          "beta": {
+            "title": "Pre-launch phase",
+            "body": "The software is not yet published in the stores and has not passed an external audit. It may change without notice. Always keep a backup of your vault and your recovery code."
+          },
+          "responsibility": {
+            "title": "Your responsibility",
+            "body": "You are responsible for protecting your phone with a screen lock, keeping your recovery code safe and not sharing your backups or their passwords. Without them we cannot recover your vault."
+          },
+          "license": {
+            "title": "License",
+            "body": "The TapKeyPass code is distributed under the MIT license. The TapKeyPass brand, logo and name are not part of that license."
+          },
+          "changes": {
+            "title": "Changes to these terms",
+            "body": "We will publish any change on this page with its review date. The final version will accompany the launch."
+          }
+        }
+      },
+      "cookies": {
+        "title": "Cookie policy",
+        "intro": "This website uses no cookies: neither our own nor third-party ones, not even to remember your language.",
+        "sections": {
+          "none": {
+            "title": "No cookies",
+            "body": "The language is chosen by the page address (/es or /en) and by your browser's language preference. An automated test in a real browser checks on every page that no cookie is created."
+          },
+          "storage": {
+            "title": "What your browser stores",
+            "body": "As an installable web app, the site registers a service worker that keeps copies of its own pages and files in your browser's cache so they load faster and work offline. That cache holds no personal data and you can clear it from your browser settings."
+          },
+          "changes": {
+            "title": "If this changes",
+            "body": "If the site ever needed cookies, we would say so here and ask for your consent before using any that are not strictly necessary."
+          }
+        }
+      }
+    }
+  },
+  "Offline": {
+    "title": "You are offline",
+    "body": "This page was not saved for offline use. Once you are back online, you can open it as usual.",
+    "home": "Go to the home page"
+  },
+  "NotFound": {
+    "title": "This page does not exist",
+    "body": "The address may be misspelled, or the page may have moved.",
+    "home": "Back to the home page"
+  }
+}

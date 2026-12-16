@@ -6,6 +6,8 @@ coverage/
 .turbo/
 .expo/
 web-build/
+.next/
+next-env.d.ts
 
 # Variables de entorno locales (nunca versionar secretos)
 .env

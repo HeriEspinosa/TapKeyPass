@@ -1,0 +1,983 @@
+{
+  "Meta": {
+    "siteName": "TapKeyPass",
+    "titleTemplate": "%s · TapKeyPass",
+    "ogTagline": "Tu teléfono es la llave.",
+    "ogSubline": "Contraseñas en tu teléfono, aprobadas con un toque. Cifrado híbrido post-cuántico.",
+    "ogAlt": "TapKeyPass: tu teléfono es la llave."
+  },
+  "Common": {
+    "skipToContent": "Saltar al contenido",
+    "mainNavigation": "Navegación principal",
+    "footerNavigation": "Navegación del pie de página",
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú",
+    "languageSwitcher": "Cambiar idioma",
+    "otherLanguageName": "English",
+    "home": "Inicio de TapKeyPass",
+    "evidence": "Evidencia en el repositorio",
+    "included": "Incluido",
+    "excluded": "No incluido",
+    "draftNotice": "Borrador pendiente de revisión legal. No constituye todavía un documento vinculante."
+  },
+  "Nav": {
+    "home": "Inicio",
+    "howItWorks": "Cómo funciona",
+    "security": "Seguridad",
+    "pricing": "Planes",
+    "business": "Empresas",
+    "faq": "Preguntas",
+    "roadmap": "Roadmap",
+    "download": "Descargas",
+    "press": "Prensa",
+    "privacy": "Privacidad",
+    "terms": "Términos",
+    "cookies": "Cookies",
+    "cta": "Conseguir TapKeyPass"
+  },
+  "Pages": {
+    "home": {
+      "title": "Tu teléfono es la llave",
+      "description": "Gestor de contraseñas donde la bóveda vive en tu teléfono y el navegador solo recibe lo que apruebas con un toque. Cifrado híbrido post-cuántico ML-KEM-1024 + X25519."
+    },
+    "howItWorks": {
+      "title": "Cómo funciona",
+      "description": "Empareja tu navegador con tu teléfono una vez y aprueba cada inicio de sesión, código 2FA o llave de acceso con un toque."
+    },
+    "security": {
+      "title": "Seguridad",
+      "description": "Dónde vive cada dato, qué ve el relay, qué criptografía usamos y las pruebas que respaldan cada afirmación."
+    },
+    "pricing": {
+      "title": "Planes",
+      "description": "Bóveda sin límite de elementos en el plan Gratis. Los planes de pago cubren la sincronización entre teléfonos, la recuperación en línea y los equipos."
+    },
+    "business": {
+      "title": "Empresas y agencias",
+      "description": "Un espacio cifrado por cliente, roles al compartir y un relay que puedes instalar en tu propia infraestructura."
+    },
+    "faq": {
+      "title": "Preguntas frecuentes",
+      "description": "Respuestas sobre el funcionamiento, la seguridad, los dispositivos, la recuperación y los planes de TapKeyPass."
+    },
+    "roadmap": {
+      "title": "Roadmap",
+      "description": "Lo que ya funciona, lo que estamos construyendo y lo que viene después en TapKeyPass."
+    },
+    "download": {
+      "title": "Descargas",
+      "description": "Extensión para Chrome, Edge y Firefox, y app para Android e iPhone. Cómo compilarlas hoy desde el código fuente."
+    },
+    "press": {
+      "title": "Prensa",
+      "description": "Ficha técnica, descripción, logotipos, colores y tipografía de TapKeyPass."
+    },
+    "privacy": {
+      "title": "Política de privacidad",
+      "description": "Qué datos trata el sitio y el servicio de TapKeyPass, y cuáles nunca llegan a nuestros servidores."
+    },
+    "terms": {
+      "title": "Términos de uso",
+      "description": "Condiciones de uso del sitio y del software TapKeyPass durante su fase previa al lanzamiento."
+    },
+    "cookies": {
+      "title": "Política de cookies",
+      "description": "Este sitio no usa cookies. Aquí explicamos qué guarda tu navegador y por qué."
+    },
+    "offline": {
+      "title": "Sin conexión",
+      "description": "Esta página no está disponible sin conexión."
+    },
+    "notFound": {
+      "title": "Página no encontrada",
+      "description": "La dirección que buscas no existe."
+    }
+  },
+  "Footer": {
+    "product": "Producto",
+    "company": "Recursos",
+    "legal": "Legal",
+    "tagline": "Tu teléfono es la llave.",
+    "signature": "Diseñado y desarrollado por Ing. Heri Espinosa.",
+    "sourceCode": "Código fuente",
+    "contact": "Contacto"
+  },
+  "Home": {
+    "hero": {
+      "eyebrow": "Gestor de contraseñas · cifrado híbrido post-cuántico",
+      "title": "Tu teléfono es la llave",
+      "lead": "Tus contraseñas viven en tu teléfono, no en la nube ni en el navegador. Cuando una página te pide iniciar sesión, lo apruebas con un toque y solo esa pestaña recibe la contraseña, cifrada de extremo a extremo.",
+      "primaryCta": "Conseguir TapKeyPass",
+      "secondaryCta": "Ver cómo funciona",
+      "illustration": {
+        "description": "Ilustración: el teléfono muestra una solicitud de inicio de sesión que llega desde Chrome para panel.ejemplo.com, con el dominio verificado y un botón para aprobar con la huella.",
+        "request": "Solicitud de inicio de sesión",
+        "from": "Chrome · portátil",
+        "domain": "panel.ejemplo.com",
+        "verified": "Dominio verificado",
+        "account": "ana@ejemplo.com",
+        "approve": "Aprobar con huella",
+        "decline": "Rechazar",
+        "filled": "Contraseña escrita"
+      }
+    },
+    "steps": {
+      "eyebrow": "El toque",
+      "title": "Tres pasos, y el último es tuyo",
+      "items": {
+        "ask": {
+          "title": "El navegador pregunta",
+          "body": "La extensión detecta el formulario de inicio de sesión y se lo pregunta a tu teléfono. No guarda ninguna contraseña."
+        },
+        "verify": {
+          "title": "El teléfono comprueba",
+          "body": "Tu teléfono muestra qué página lo pide y comprueba que el dominio coincide con la cuenta guardada. Si no coincide, no ofrece nada."
+        },
+        "tap": {
+          "title": "Tú decides",
+          "body": "Apruebas con tu huella o tu rostro. La contraseña viaja cifrada solo a esa pestaña y se escribe en el formulario."
+        }
+      }
+    },
+    "nonGoals": {
+      "eyebrow": "Por diseño",
+      "title": "Lo que TapKeyPass no hace",
+      "lead": "Buena parte de la seguridad consiste en no tener lo que se podría robar.",
+      "items": {
+        "noCloudVault": {
+          "title": "No guarda tu bóveda en un servidor",
+          "body": "La bóveda completa vive cifrada en tu teléfono. Por nuestro relay solo pasan paquetes cifrados que no podemos abrir."
+        },
+        "noBrowserStorage": {
+          "title": "No deja contraseñas en el navegador",
+          "body": "La extensión recibe solo la contraseña que apruebas, la escribe y no la conserva. En el almacenamiento del navegador no hay ninguna que encontrar."
+        },
+        "noReadableRelay": {
+          "title": "No lee lo que transporta",
+          "body": "El relay reenvía y guarda sobres sellados para tus otros dispositivos. No conoce tus contraseñas, tus códigos ni los sitios en los que entras."
+        },
+        "noTracking": {
+          "title": "No te sigue por la web",
+          "body": "Este sitio no usa cookies, analítica ni scripts de terceros, y ni la extensión ni la app incluyen kits de analítica."
+        }
+      }
+    },
+    "capabilities": {
+      "eyebrow": "Qué hace",
+      "title": "Lo esencial de un gestor, sin la bóveda en la nube",
+      "items": {
+        "oneTapFill": {
+          "title": "Inicio de sesión con un toque",
+          "body": "Apruebas en el teléfono y el formulario se rellena en el navegador."
+        },
+        "phishingCheck": {
+          "title": "Freno al phishing",
+          "body": "Si el dominio de la pestaña no coincide con el de la cuenta, el teléfono no la ofrece."
+        },
+        "totp": {
+          "title": "Códigos de un solo uso",
+          "body": "El teléfono calcula el código 2FA y lo escribe en el campo. El secreto nunca sale de él."
+        },
+        "passkeys": {
+          "title": "Llaves de acceso",
+          "body": "Tu teléfono actúa como autenticador WebAuthn en los sitios que activas. Si no puede, responde el navegador."
+        },
+        "saveLogins": {
+          "title": "Guarda lo que escribes",
+          "body": "Cuando entras con una contraseña que no estaba guardada, la extensión te ofrece enviarla al teléfono."
+        },
+        "workspaces": {
+          "title": "Espacios separados",
+          "body": "Personal, cada cliente, cada equipo: cada espacio tiene su propia clave."
+        },
+        "health": {
+          "title": "Salud de contraseñas",
+          "body": "Señala contraseñas débiles, repetidas o antiguas, y consulta filtraciones sin enviar la contraseña."
+        },
+        "sharing": {
+          "title": "Compartir con roles",
+          "body": "Invita a alguien a un espacio como editor o lector. Al revocarlo, la clave del espacio se renueva."
+        },
+        "recovery": {
+          "title": "Recuperación con 24 palabras",
+          "body": "Si pierdes el teléfono, recuperas la bóveda en uno nuevo con tu código de recuperación."
+        }
+      }
+    },
+    "crypto": {
+      "eyebrow": "Criptografía",
+      "title": "Clásica y post-cuántica a la vez",
+      "lead": "Cada protección combina un algoritmo clásico probado con uno post-cuántico estandarizado por el NIST. Para romperla habría que romper los dos.",
+      "items": {
+        "channel": "Canal navegador ↔ teléfono",
+        "identity": "Identidad de cada dispositivo",
+        "cipher": "Cifrado de los datos",
+        "kdf": "Claves derivadas de contraseñas"
+      },
+      "values": {
+        "channel": "ML-KEM-1024 + X25519",
+        "identity": "ML-DSA-87 + Ed25519",
+        "cipher": "XChaCha20-Poly1305",
+        "kdf": "Argon2id"
+      },
+      "cta": "Leer el modelo de seguridad"
+    },
+    "closing": {
+      "title": "Empieza por tu teléfono",
+      "body": "TapKeyPass todavía no está en las tiendas. Hoy puedes compilar la extensión y la app desde el código fuente y probarlas de punta a punta.",
+      "primaryCta": "Ver opciones de descarga",
+      "secondaryCta": "Leer las preguntas frecuentes"
+    }
+  },
+  "HowItWorks": {
+    "header": {
+      "eyebrow": "Cómo funciona",
+      "title": "El navegador pregunta. Tu teléfono decide.",
+      "lead": "TapKeyPass reparte dos papeles: el navegador detecta formularios y el teléfono guarda y decide. Entre ambos viaja un canal cifrado que se crea de nuevo en cada conexión."
+    },
+    "setup": {
+      "title": "La primera vez: emparejar",
+      "lead": "Solo se hace una vez por navegador.",
+      "steps": {
+        "install": {
+          "title": "Instala las dos piezas",
+          "body": "La extensión en tu navegador y la app en tu teléfono."
+        },
+        "pair": {
+          "title": "Escanea el código QR",
+          "body": "La extensión muestra un QR que caduca a los 90 segundos. Al escanearlo, ambos acuerdan claves con ML-KEM-1024 y X25519."
+        },
+        "confirm": {
+          "title": "Compara el código de seguridad",
+          "body": "Las dos pantallas muestran el mismo código de 30 dígitos. Si coinciden, lo confirmas en el teléfono y el navegador queda como dispositivo de confianza. A partir de ahí se reconecta solo, sin QR."
+        }
+      }
+    },
+    "flows": {
+      "title": "En el día a día",
+      "lead": "Cuatro situaciones, un mismo principio: nada sale del teléfono sin tu aprobación.",
+      "tabsLabel": "Situaciones de uso",
+      "items": {
+        "signIn": {
+          "label": "Iniciar sesión",
+          "steps": {
+            "one": "Abres una página de inicio de sesión y pulsas el botón de TapKeyPass dentro del campo, o usas el atajo de teclado.",
+            "two": "Tu teléfono muestra el dominio de la pestaña y las cuentas guardadas que coinciden con él.",
+            "three": "Eliges la cuenta y apruebas con biometría. La contraseña llega cifrada y se escribe en el formulario."
+          }
+        },
+        "saveLogin": {
+          "label": "Guardar una cuenta nueva",
+          "steps": {
+            "one": "Entras en un sitio escribiendo tu usuario y tu contraseña a mano.",
+            "two": "Dentro de la página, la extensión te ofrece enviar esa cuenta a tu teléfono.",
+            "three": "En el teléfono eliges el espacio y confirmas con biometría. El navegador no conserva ninguna copia."
+          }
+        },
+        "oneTimeCode": {
+          "label": "Código de un solo uso",
+          "steps": {
+            "one": "El sitio te pide un código de verificación de 6 dígitos.",
+            "two": "Tu teléfono lo calcula con el secreto TOTP que guarda.",
+            "three": "Al aprobar, se escribe en el campo el código, no el secreto."
+          }
+        },
+        "passkey": {
+          "label": "Llave de acceso",
+          "steps": {
+            "one": "Activas las llaves de acceso en la extensión: vienen apagadas de serie.",
+            "two": "Cuando un sitio crea o pide una llave, tu teléfono comprueba el dominio y firma con una clave que no sale de él.",
+            "three": "Si el teléfono no está disponible o eliges otro método, responde el autenticador del navegador."
+          }
+        }
+      }
+    },
+    "fallback": {
+      "title": "¿Y si el teléfono no está cerca?",
+      "body": "Sin tu teléfono, el navegador no puede rellenar nada: esa es precisamente la idea. Si lo necesitas, abre la cuenta en la app y copia la contraseña; el portapapeles se vacía a los 30 segundos."
+    }
+  },
+  "Security": {
+    "header": {
+      "eyebrow": "Seguridad",
+      "title": "Qué protegemos, cómo, y cómo comprobarlo",
+      "lead": "Este es el modelo de seguridad de TapKeyPass en una página. Cada afirmación remite al código y a las pruebas automáticas que la sostienen."
+    },
+    "residency": {
+      "title": "Dónde vive cada dato",
+      "lead": "Hay tres piezas: tu teléfono, la extensión del navegador y el relay que las conecta.",
+      "caption": "Qué hace cada pieza con cada tipo de dato",
+      "legendTitle": "Cómo leer la tabla",
+      "columns": {
+        "data": "Dato",
+        "phone": "Teléfono",
+        "browser": "Navegador",
+        "relay": "Relay"
+      },
+      "kinds": {
+        "passwords": "Contraseñas",
+        "totpSecrets": "Secretos 2FA (TOTP)",
+        "passkeyKeys": "Claves privadas de las llaves de acceso",
+        "workspaceKeys": "Claves de espacio",
+        "deviceKeys": "Claves de identidad del dispositivo",
+        "pushToken": "Token de avisos push (opcional)"
+      },
+      "modes": {
+        "stored": {
+          "label": "Guardado cifrado",
+          "description": "Se guarda cifrado en el propio dispositivo."
+        },
+        "transient": {
+          "label": "Solo al aprobar",
+          "description": "Está en memoria el tiempo justo para usarlo después de tu aprobación."
+        },
+        "sealed": {
+          "label": "Sobre sellado",
+          "description": "Pasa, o espera hasta 14 días, como paquete cifrado que el relay no puede abrir."
+        },
+        "publicOnly": {
+          "label": "Solo la parte pública",
+          "description": "Solo se conocen las claves públicas."
+        },
+        "plain": {
+          "label": "Sin cifrar",
+          "description": "Se guarda tal cual porque hace falta para enviar el aviso."
+        },
+        "never": {
+          "label": "Nunca llega",
+          "description": "Este dato no llega a esta pieza."
+        }
+      }
+    },
+    "layers": {
+      "title": "Las capas",
+      "items": {
+        "channel": {
+          "title": "Canal híbrido entre navegador y teléfono",
+          "body": "Cada conexión acuerda claves nuevas con ML-KEM-1024 y X25519 a la vez. El nombre de la suite entra en la derivación de claves: si alguien intenta forzar una suite más débil, el acuerdo falla."
+        },
+        "identity": {
+          "title": "Identidad de cada dispositivo",
+          "body": "Cada dispositivo firma con ML-DSA-87 y con Ed25519, y una firma solo vale si verifican las dos. Gracias a esa identidad, un navegador de confianza se reconecta sin volver a escanear el QR."
+        },
+        "vault": {
+          "title": "Bóveda por espacios",
+          "body": "Cada espacio tiene su propia clave de 256 bits, envuelta con la clave raíz que guarda el almacén seguro del teléfono. Los elementos se cifran con XChaCha20-Poly1305 y quedan ligados a su espacio y a su versión."
+        },
+        "mailbox": {
+          "title": "Buzón cifrado",
+          "body": "Para sincronizar teléfonos y compartir espacios, el relay guarda sobres sellados para la clave del destinatario y firmados por el remitente. Los que nadie recoge se borran a los 14 días."
+        },
+        "passkeys": {
+          "title": "Llaves de acceso",
+          "body": "El teléfono construye él mismo los datos que firma a partir del origen real de la pestaña y aplica la regla de dominio de WebAuthn. Nunca firma un resumen que no haya comprobado."
+        },
+        "phishing": {
+          "title": "Comprobación de dominio",
+          "body": "Antes de ofrecer una cuenta, el teléfono compara el dominio de la pestaña con el que tiene guardado. Una página que imita a otra no recibe nada."
+        }
+      }
+    },
+    "parameters": {
+      "title": "Parámetros en uso",
+      "lead": "Valores leídos directamente de las constantes del código.",
+      "items": {
+        "kem": "Acuerdo de claves",
+        "signature": "Firmas de dispositivo",
+        "aead": "Cifrado autenticado",
+        "kdf": "Derivación de claves desde contraseña",
+        "mailboxTtl": "Caducidad de los sobres del buzón"
+      },
+      "days": "{days, plural, one {# día} other {# días}}"
+    },
+    "relaySees": {
+      "title": "Lo que el relay ve y lo que no",
+      "lead": "Un servidor que conecta dispositivos siempre ve algunos metadatos. Estos son, sin rodeos.",
+      "seesTitle": "Ve",
+      "neverTitle": "No ve",
+      "sees": {
+        "deviceIds": "Identificadores aleatorios de tus dispositivos y si cada uno es un navegador o un teléfono.",
+        "publicKeys": "Las claves públicas de cada dispositivo.",
+        "envelopes": "Quién envía cada sobre, a quién, de qué tipo es, cuánto ocupa y cuándo caduca.",
+        "network": "La dirección IP desde la que te conectas y la hora de cada conexión.",
+        "pushToken": "El token de avisos push, solo si los activas."
+      },
+      "never": {
+        "secrets": "Tus contraseñas, tus códigos 2FA ni tus llaves de acceso.",
+        "vault": "Los nombres de tus cuentas, notas o espacios.",
+        "domains": "Los sitios en los que inicias sesión.",
+        "keys": "Tus claves privadas ni tus claves de espacio."
+      }
+    },
+    "claims": {
+      "title": "Afirmaciones verificables",
+      "lead": "Cada afirmación de este sitio apunta al código y a las pruebas que la demuestran. Si una de esas rutas desaparece, nuestra propia batería de pruebas falla.",
+      "items": {
+        "passwordsStayOnPhone": {
+          "title": "La extensión no guarda contraseñas",
+          "body": "Solo recibe la que apruebas, para la pestaña activa, y la escribe en el formulario."
+        },
+        "hybridChannel": {
+          "title": "Canal ML-KEM-1024 + X25519 que no se deja degradar",
+          "body": "La suite de 1024 es la predeterminada y una oferta rebajada a 768 se rechaza."
+        },
+        "relayTamperDetected": {
+          "title": "Un relay manipulado no pasa desapercibido",
+          "body": "Si el relay altera un solo byte de una clave pública o de un mensaje, la sesión se rechaza."
+        },
+        "deviceIdentity": {
+          "title": "Las dos firmas son obligatorias",
+          "body": "Una firma de dispositivo en la que solo una de las dos partes es válida se rechaza."
+        },
+        "workspaceKeys": {
+          "title": "Cada espacio, su clave",
+          "body": "Un elemento trasladado a otro espacio, o con su versión alterada, no se descifra."
+        },
+        "opaqueMailbox": {
+          "title": "Buzón opaco y con caducidad",
+          "body": "Los sobres van sellados al destinatario y firmados por el remitente, y el relay los borra al caducar."
+        },
+        "phishingCheck": {
+          "title": "Coincidencia estricta de dominio",
+          "body": "Un dominio parecido o que solo contiene el nombre del original no cuenta como el mismo sitio."
+        },
+        "passkeysVerified": {
+          "title": "Llaves de acceso verificadas por un sitio real",
+          "body": "Una página de prueba que actúa como sitio web verifica con WebCrypto las firmas que produce el teléfono."
+        },
+        "breachPrivacy": {
+          "title": "Consulta de filtraciones con k-anonimato",
+          "body": "Solo salen los 5 primeros caracteres del hash SHA-1 de la contraseña; la comparación se hace en el teléfono."
+        },
+        "recoveryCode": {
+          "title": "Recuperación con 24 palabras",
+          "body": "Del código BIP-39, en español o en inglés, se deriva con Argon2id la clave que protege el respaldo."
+        },
+        "noCookies": {
+          "title": "Este sitio no usa cookies",
+          "body": "Ni siquiera para recordar el idioma. Una prueba en navegador real lo comprueba en cada página."
+        },
+        "accessibleBrand": {
+          "title": "Contraste y accesibilidad AA",
+          "body": "Los colores de la marca pasan una auditoría de contraste WCAG AA y cada página de este sitio pasa axe-core."
+        }
+      }
+    },
+    "limits": {
+      "title": "Límites conocidos",
+      "lead": "Lo que todavía no hemos hecho o no cubrimos, para que decidas con toda la información.",
+      "items": {
+        "audit": {
+          "title": "Aún sin auditoría externa",
+          "body": "La criptografía se apoya en las bibliotecas de código abierto @noble, pero TapKeyPass todavía no ha pasado una auditoría independiente. Está prevista antes del lanzamiento."
+        },
+        "stores": {
+          "title": "Aún no está en las tiendas",
+          "body": "Hoy se compila desde el código fuente."
+        },
+        "metadata": {
+          "title": "Hay metadatos visibles",
+          "body": "El relay ve los metadatos de conexión que listamos arriba. Si eso te preocupa, puedes instalar tu propio relay."
+        },
+        "passkeys": {
+          "title": "Llaves de acceso con límites",
+          "body": "Solo con el algoritmo ES256 y solo en la pestaña principal. En los demás casos responde el navegador."
+        },
+        "phone": {
+          "title": "Tu teléfono es la pieza central",
+          "body": "Si tu teléfono está comprometido, también lo está tu bóveda. Protégelo con bloqueo de pantalla y biometría."
+        }
+      }
+    },
+    "print": "Imprimir o guardar como PDF"
+  },
+  "Pricing": {
+    "header": {
+      "eyebrow": "Planes",
+      "title": "Tu bóveda, gratis. Lo que necesita servidor, de pago.",
+      "lead": "La bóveda de tu teléfono no tiene límite de elementos en ningún plan. Los planes de pago cubren lo que requiere infraestructura: sincronizar teléfonos, la recuperación en línea y los equipos."
+    },
+    "note": "TapKeyPass aún no está en las tiendas, así que hoy todas las funciones se pueden probar desde el código fuente. Los precios y los límites se aplicarán cuando lleguen los planes de pago.",
+    "price": {
+      "free": "Gratis",
+      "toBeAnnounced": "Precio por anunciar"
+    },
+    "status": {
+      "available": "Disponible",
+      "inDevelopment": "En desarrollo"
+    },
+    "recommended": "Recomendado",
+    "plans": {
+      "free": {
+        "name": "Gratis",
+        "summary": "Para una persona con un navegador y un teléfono."
+      },
+      "plus": {
+        "name": "Plus",
+        "summary": "Para quien usa varios navegadores o teléfonos y quiere recuperación en línea."
+      },
+      "teams": {
+        "name": "Equipos",
+        "summary": "Para agencias y equipos que comparten espacios entre personas."
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "summary": "Para organizaciones que necesitan su propio relay y sus propias políticas."
+      }
+    },
+    "features": {
+      "vault": "Bóveda en el teléfono, sin límite de elementos",
+      "devices": "Varios navegadores y teléfonos",
+      "autofill": "Inicio de sesión con un toque y freno al phishing",
+      "totp": "Códigos 2FA (TOTP)",
+      "health": "Salud de contraseñas y consulta de filtraciones",
+      "recoveryKit": "Código de recuperación de 24 palabras y respaldos .tkpv",
+      "passkeys": "Llaves de acceso con el teléfono",
+      "phoneSync": "Sincronización cifrada entre teléfonos y avisos push",
+      "onlineRecovery": "Respaldo de recuperación cifrado en el buzón",
+      "sharedWorkspaces": "Espacios compartidos con roles de editor y lector",
+      "auditLog": "Registro de auditoría",
+      "selfHostedRelay": "Relay instalado en tu propio servidor",
+      "policies": "Políticas de aprobación de dispositivos, redes y horarios"
+    },
+    "limits": {
+      "devices": "1 navegador y 1 teléfono"
+    },
+    "table": {
+      "title": "Comparación completa",
+      "caption": "Funciones incluidas en cada plan",
+      "feature": "Función"
+    },
+    "cta": {
+      "free": "Cómo empezar",
+      "paid": "Ver el roadmap"
+    }
+  },
+  "Business": {
+    "header": {
+      "eyebrow": "Empresas y agencias",
+      "title": "Un espacio por cliente, una llave por persona",
+      "lead": "TapKeyPass separa las credenciales de cada cliente en espacios con su propia clave y te deja compartirlas sin mandar contraseñas por chat."
+    },
+    "status": {
+      "available": "Disponible",
+      "planned": "Planificado"
+    },
+    "points": {
+      "clientWorkspaces": {
+        "title": "Espacios por cliente",
+        "body": "Cada cliente en su espacio, con nombre, color e icono, y con una clave propia. Compartir un espacio no expone los demás."
+      },
+      "roles": {
+        "title": "Roles al compartir",
+        "body": "Invitas como editor o como lector con una invitación firmada. Al revocar a alguien, la clave del espacio se renueva para el resto."
+      },
+      "selfHosted": {
+        "title": "Tu propio relay",
+        "body": "El relay se despliega con Docker Compose y PostgreSQL. Así los metadatos de conexión se quedan en tu infraestructura."
+      },
+      "policies": {
+        "title": "Políticas de organización",
+        "body": "Aprobación de dispositivos nuevos, redes permitidas, franjas horarias y bloqueo obligatorio."
+      },
+      "audit": {
+        "title": "Registro de auditoría",
+        "body": "Eventos firmados en los dispositivos y metadatos en el servidor, sin contenido."
+      }
+    },
+    "selfHost": {
+      "title": "Despliega el relay",
+      "body": "El repositorio incluye un docker-compose.yml con PostgreSQL, las migraciones, el relay y un proxy con HTTPS. Las variables están documentadas en .env.example."
+    },
+    "contact": {
+      "title": "Hablemos",
+      "withEmail": "Escríbenos si quieres probar TapKeyPass con tu equipo:",
+      "withoutEmail": "El canal de contacto para empresas se publicará con el lanzamiento. Mientras tanto, el roadmap muestra lo que viene.",
+      "roadmapCta": "Ver el roadmap"
+    }
+  },
+  "Faq": {
+    "header": {
+      "eyebrow": "Preguntas frecuentes",
+      "title": "Respuestas directas",
+      "lead": "Si tu pregunta no está aquí, seguramente la responda la página de Seguridad."
+    },
+    "categories": {
+      "general": "General",
+      "security": "Seguridad",
+      "devices": "Dispositivos",
+      "recovery": "Recuperación",
+      "pricing": "Planes",
+      "business": "Empresas"
+    },
+    "items": {
+      "whatIs": {
+        "question": "¿Qué es TapKeyPass?",
+        "answer": "Un gestor de contraseñas en el que la bóveda vive en tu teléfono. Una extensión del navegador le pide las credenciales al teléfono y tú las apruebas con un toque."
+      },
+      "whyPhone": {
+        "question": "¿Por qué en el teléfono y no en la nube?",
+        "answer": "Porque es el dispositivo que siempre llevas encima y tiene un almacén de claves protegido por hardware y biometría. Si la bóveda no está en un servidor, no hay una base de datos central que atacar."
+      },
+      "browsers": {
+        "question": "¿Con qué navegadores funciona?",
+        "answer": "Con Chrome, Edge y otros navegadores basados en Chromium mediante la extensión Manifest V3, y con Firefox mediante su propio build. Safari está en exploración."
+      },
+      "connection": {
+        "question": "¿Necesito conexión a internet?",
+        "answer": "Para que el navegador y el teléfono se hablen, sí: lo hacen a través del relay. La bóveda y los códigos 2FA del teléfono funcionan sin conexión."
+      },
+      "postQuantum": {
+        "question": "¿Qué significa «híbrido post-cuántico»?",
+        "answer": "Que cada acuerdo de claves y cada firma combinan un algoritmo clásico (X25519, Ed25519) con uno resistente a ordenadores cuánticos estandarizado por el NIST (ML-KEM-1024, ML-DSA-87). Para romper la protección habría que romper los dos."
+      },
+      "relaySees": {
+        "question": "¿Qué ve vuestro servidor?",
+        "answer": "Metadatos: identificadores de dispositivos, claves públicas, tipo y tamaño de los sobres cifrados y tu IP. Nunca tus contraseñas, tus cuentas ni los sitios que visitas. La lista completa está en la página de Seguridad."
+      },
+      "computerCompromised": {
+        "question": "¿Y si alguien controla mi computadora?",
+        "answer": "La extensión no guarda contraseñas, así que en el navegador no hay una bóveda que robar. Aun así, un equipo comprometido puede leer lo que se escribe en una página después de que apruebas, y por eso cada envío necesita tu aprobación."
+      },
+      "lostPhone": {
+        "question": "¿Qué pasa si pierdo el teléfono?",
+        "answer": "Sin desbloquearlo, nadie abre la bóveda. En un teléfono nuevo la recuperas con tu código de 24 palabras o con un respaldo .tkpv, y vuelves a emparejar tus navegadores."
+      },
+      "secondPhone": {
+        "question": "¿Puedo usar dos teléfonos?",
+        "answer": "Sí. Un segundo teléfono vinculado recibe las claves de tus espacios en sobres sellados, y los cambios se sincronizan por el buzón cifrado."
+      },
+      "revokeBrowser": {
+        "question": "¿Cómo desvinculo un navegador?",
+        "answer": "Desde Ajustes → Dispositivos en el teléfono, o desde la propia extensión. A partir de ese momento sus solicitudes se rechazan."
+      },
+      "recoveryCode": {
+        "question": "¿Qué es el código de recuperación?",
+        "answer": "Son 24 palabras, en español o en inglés, que te da la app. De ellas se deriva la clave que protege tu respaldo de recuperación. Guárdalas en papel: nosotros no podemos recuperarlas por ti."
+      },
+      "backups": {
+        "question": "¿Puedo hacer copias de seguridad?",
+        "answer": "Sí. La app exporta respaldos .tkpv cifrados con una contraseña que tú eliges, protegida con Argon2id."
+      },
+      "freeLimits": {
+        "question": "¿El plan Gratis limita cuántas contraseñas guardo?",
+        "answer": "No. La bóveda de tu teléfono no tiene límite de elementos en ningún plan."
+      },
+      "oneTimePayment": {
+        "question": "¿Habrá un pago único?",
+        "answer": "Lo estamos evaluando junto con los precios de los planes. Lo anunciaremos en la página de Planes antes del lanzamiento."
+      },
+      "selfHost": {
+        "question": "¿Puedo instalar el relay en mi servidor?",
+        "answer": "Sí. El relay se despliega con Docker Compose y PostgreSQL. Las políticas de organización para instalaciones propias están en el roadmap."
+      },
+      "clientWorkspaces": {
+        "question": "¿Cómo separo las credenciales de cada cliente?",
+        "answer": "Crea un espacio por cliente. Cada espacio tiene su propia clave y puedes compartirlo con roles de editor o de lector."
+      }
+    },
+    "more": {
+      "title": "¿Sigues con dudas?",
+      "body": "El modelo de seguridad y el roadmap explican el resto en detalle.",
+      "security": "Ir a Seguridad",
+      "roadmap": "Ir al roadmap"
+    }
+  },
+  "Roadmap": {
+    "header": {
+      "eyebrow": "Roadmap",
+      "title": "En qué estamos",
+      "lead": "Sin fechas prometidas: cada hito muestra su estado real y solo cambia cuando el trabajo está terminado y probado."
+    },
+    "statuses": {
+      "shipped": {
+        "label": "Hecho",
+        "description": "Funciona y tiene pruebas automáticas."
+      },
+      "building": {
+        "label": "En construcción",
+        "description": "Lo estamos haciendo ahora."
+      },
+      "next": {
+        "label": "Lo siguiente",
+        "description": "Planificado a continuación."
+      },
+      "exploring": {
+        "label": "En exploración",
+        "description": "Lo estamos estudiando; aún no está decidido."
+      }
+    },
+    "items": {
+      "postQuantumChannel": {
+        "title": "Canal post-cuántico ML-KEM-1024",
+        "body": "Suite híbrida predeterminada, con protección contra la degradación."
+      },
+      "brand": {
+        "title": "Identidad propia",
+        "body": "Marca, tokens de diseño y modos claro y oscuro con contraste AA."
+      },
+      "trustedDevices": {
+        "title": "Dispositivos de confianza",
+        "body": "Código de seguridad, reconexión sin QR y revocación."
+      },
+      "workspaces": {
+        "title": "Espacios y salud de la bóveda",
+        "body": "Espacios con clave propia, notas seguras, secretos de API y puntuación de salud."
+      },
+      "encryptedMailbox": {
+        "title": "Buzón cifrado y recuperación",
+        "body": "Sobres sellados, avisos push sin contenido y código de 24 palabras."
+      },
+      "smarterAutofill": {
+        "title": "Autocompletado ampliado",
+        "body": "Guardar cuentas nuevas, códigos 2FA, botón dentro del campo, atajo de teclado y Firefox."
+      },
+      "passkeys": {
+        "title": "Llaves de acceso",
+        "body": "El teléfono como autenticador WebAuthn."
+      },
+      "website": {
+        "title": "Este sitio",
+        "body": "Sitio público en español e inglés, instalable como aplicación web."
+      },
+      "teamsAndPlans": {
+        "title": "Equipos y planes",
+        "body": "Organizaciones, roles, auditoría, políticas para instalaciones propias y planes de pago."
+      },
+      "launchAndAudit": {
+        "title": "Lanzamiento y auditoría",
+        "body": "Auditoría externa, builds reproducibles y publicación en las tiendas."
+      },
+      "safari": {
+        "title": "Safari",
+        "body": "Extensión para Safari en macOS e iOS."
+      },
+      "mobileAutofill": {
+        "title": "Autocompletado en el móvil",
+        "body": "Rellenar apps y páginas dentro del propio teléfono."
+      }
+    }
+  },
+  "Download": {
+    "header": {
+      "eyebrow": "Descargas",
+      "title": "Consigue TapKeyPass",
+      "lead": "Necesitas dos piezas: la extensión en tu navegador y la app en tu teléfono."
+    },
+    "storesNote": "TapKeyPass aún no está publicado en las tiendas; llegará con el lanzamiento. Hasta entonces, puedes compilarlo desde el código fuente.",
+    "kinds": {
+      "browser": "Navegador",
+      "phone": "Teléfono"
+    },
+    "status": {
+      "buildFromSource": "Desde el código fuente",
+      "inStore": "En la tienda"
+    },
+    "platforms": {
+      "chrome": {
+        "name": "Chrome",
+        "note": "Extensión Manifest V3."
+      },
+      "edge": {
+        "name": "Microsoft Edge",
+        "note": "Usa el mismo build que Chrome."
+      },
+      "firefox": {
+        "name": "Firefox",
+        "note": "Build propio, validado con web-ext."
+      },
+      "android": {
+        "name": "Android",
+        "note": "App con desbloqueo biométrico."
+      },
+      "ios": {
+        "name": "iPhone",
+        "note": "App con Face ID o Touch ID."
+      }
+    },
+    "fromSource": {
+      "title": "Compílalo hoy",
+      "lead": "Necesitas Node.js 22 o superior y pnpm.",
+      "steps": {
+        "install": "Instala las dependencias",
+        "extension": "Compila la extensión para Chrome y Edge",
+        "firefox": "Compila la extensión para Firefox",
+        "relay": "Arranca el relay en local",
+        "mobile": "Arranca la app móvil con Expo"
+      },
+      "loadUnpacked": "En Chrome o Edge, abre la página de extensiones, activa el modo de desarrollador y carga la carpeta apps/extension/dist.",
+      "sourceLink": "Ver el código fuente"
+    }
+  },
+  "Press": {
+    "header": {
+      "eyebrow": "Prensa",
+      "title": "Ficha técnica y recursos de marca",
+      "lead": "Lo necesario para escribir sobre TapKeyPass con precisión."
+    },
+    "facts": {
+      "title": "Datos clave",
+      "items": {
+        "name": {
+          "label": "Nombre",
+          "value": "TapKeyPass"
+        },
+        "category": {
+          "label": "Categoría",
+          "value": "Gestor de contraseñas"
+        },
+        "platforms": {
+          "label": "Plataformas",
+          "value": "Chrome, Edge, Firefox, Android e iOS"
+        },
+        "crypto": {
+          "label": "Criptografía",
+          "value": "Híbrida post-cuántica: ML-KEM-1024 + X25519 y ML-DSA-87 + Ed25519"
+        },
+        "languages": {
+          "label": "Idiomas",
+          "value": "Español e inglés"
+        },
+        "creator": {
+          "label": "Creado por",
+          "value": "Ing. Heri Espinosa"
+        }
+      }
+    },
+    "boilerplate": {
+      "title": "Descripción",
+      "shortLabel": "Versión corta",
+      "longLabel": "Versión larga",
+      "short": "TapKeyPass es un gestor de contraseñas en el que tu teléfono es la llave: la bóveda vive en el teléfono y el navegador solo recibe lo que apruebas con un toque.",
+      "long": "TapKeyPass guarda las contraseñas, los códigos 2FA y las llaves de acceso en el teléfono, cifrados con una clave por espacio. Una extensión del navegador detecta los formularios de inicio de sesión y pide las credenciales al teléfono por un canal cifrado de extremo a extremo con criptografía híbrida post-cuántica. Cada envío se aprueba con biometría y la extensión no conserva ninguna contraseña."
+    },
+    "assets": {
+      "title": "Logotipos",
+      "lead": "Archivos SVG originales. Revisa las reglas de uso antes de adaptarlos.",
+      "download": "Descargar SVG",
+      "items": {
+        "isotipo": "Isotipo para fondos claros",
+        "isotipoInverso": "Isotipo para fondos oscuros",
+        "logotipo": "Logotipo horizontal",
+        "appIcon": "Icono de aplicación"
+      }
+    },
+    "rules": {
+      "title": "Reglas de uso",
+      "items": {
+        "spacing": "Deja alrededor del isotipo un margen libre igual al diámetro del punto.",
+        "minimum": "No lo uses a menos de 16 píxeles: los dientes de la llave se pierden.",
+        "name": "Escribe siempre TapKeyPass, con T, K y P mayúsculas y sin espacios.",
+        "noEffects": "No lo rotes, deformes ni rellenes, y no le añadas degradados, sombras, escudos ni candados."
+      }
+    },
+    "colors": {
+      "title": "Colores",
+      "items": {
+        "pino": "Pino",
+        "niebla": "Niebla",
+        "lima": "Lima",
+        "bosque": "Bosque",
+        "musgo": "Musgo",
+        "salvia": "Salvia"
+      }
+    },
+    "typography": {
+      "title": "Tipografía",
+      "items": {
+        "display": "Titulares: Space Grotesk",
+        "body": "Texto: IBM Plex Sans",
+        "mono": "Códigos: IBM Plex Mono"
+      }
+    },
+    "contact": {
+      "withEmail": "Contacto de prensa:",
+      "withoutEmail": "El contacto de prensa se publicará con el lanzamiento."
+    }
+  },
+  "Legal": {
+    "lastUpdated": "Última revisión: {date}",
+    "documents": {
+      "privacy": {
+        "title": "Política de privacidad",
+        "intro": "TapKeyPass está diseñado para tratar la menor cantidad posible de datos. Esta política explica qué datos trata el sitio, qué datos trata el servicio y cuáles no llegan nunca a nuestros servidores.",
+        "sections": {
+          "site": {
+            "title": "Este sitio web",
+            "body": "El sitio no usa cookies, analítica ni scripts de terceros. El servidor que lo aloja puede registrar, como cualquier servidor web, la dirección IP, la fecha y la página solicitada, con fines técnicos y de seguridad."
+          },
+          "product": {
+            "title": "La aplicación y la extensión",
+            "body": "Tus contraseñas, códigos 2FA, llaves de acceso y notas se guardan cifrados en tu teléfono. La extensión del navegador no conserva contraseñas. Ni la app ni la extensión incluyen kits de analítica."
+          },
+          "relay": {
+            "title": "El relay y el buzón cifrado",
+            "body": "Para conectar tus dispositivos, el relay trata identificadores aleatorios de dispositivo, claves públicas, los metadatos de cada sobre cifrado (remitente, destinatario, tipo, tamaño y caducidad), tu dirección IP y, si activas los avisos, un token de notificaciones push. Los sobres que nadie recoge se borran a los 14 días."
+          },
+          "breach": {
+            "title": "Consulta de filtraciones",
+            "body": "Cuando pides una consulta de filtraciones desde la pestaña Salud, el teléfono envía a un servicio público de filtraciones solo los 5 primeros caracteres del hash SHA-1 de cada contraseña. La comparación completa se hace en el teléfono."
+          },
+          "rights": {
+            "title": "Tus derechos",
+            "body": "Como el contenido de tu bóveda no está en nuestros servidores, puedes borrarlo por completo desinstalando la app. Para eliminar los datos del relay, revoca tus dispositivos desde la app. Los datos de contacto del responsable se publicarán junto con la versión definitiva de esta política."
+          }
+        }
+      },
+      "terms": {
+        "title": "Términos de uso",
+        "intro": "Estos términos describen las condiciones de uso del sitio y del software TapKeyPass mientras el producto está en su fase previa al lanzamiento.",
+        "sections": {
+          "service": {
+            "title": "Qué es el servicio",
+            "body": "TapKeyPass es un gestor de contraseñas formado por una app móvil, una extensión de navegador y un relay que conecta ambos. El relay no puede leer el contenido que transporta."
+          },
+          "beta": {
+            "title": "Fase previa al lanzamiento",
+            "body": "El software todavía no está publicado en las tiendas y no ha pasado una auditoría externa. Puede cambiar sin previo aviso. Mantén siempre un respaldo de tu bóveda y tu código de recuperación."
+          },
+          "responsibility": {
+            "title": "Tu responsabilidad",
+            "body": "Eres responsable de proteger tu teléfono con bloqueo de pantalla, de guardar tu código de recuperación y de no compartir tus respaldos ni sus contraseñas. Sin ellos no podemos recuperar tu bóveda."
+          },
+          "license": {
+            "title": "Licencia",
+            "body": "El código de TapKeyPass se distribuye bajo la licencia MIT. La marca, el logotipo y el nombre TapKeyPass no forman parte de esa licencia."
+          },
+          "changes": {
+            "title": "Cambios en estos términos",
+            "body": "Publicaremos cualquier cambio en esta página con su fecha de revisión. La versión definitiva acompañará al lanzamiento."
+          }
+        }
+      },
+      "cookies": {
+        "title": "Política de cookies",
+        "intro": "Este sitio no usa cookies: ni propias ni de terceros, ni siquiera para recordar el idioma.",
+        "sections": {
+          "none": {
+            "title": "Sin cookies",
+            "body": "El idioma se elige por la dirección de la página (/es o /en) y por la preferencia de idioma de tu navegador. Una prueba automática en navegador real comprueba en cada página que no se crea ninguna cookie."
+          },
+          "storage": {
+            "title": "Qué guarda tu navegador",
+            "body": "Como aplicación web instalable, el sitio registra un service worker que guarda en la caché de tu navegador copias de sus propias páginas y archivos para que carguen más rápido y funcionen sin conexión. Esa caché no contiene datos personales y puedes borrarla desde los ajustes del navegador."
+          },
+          "changes": {
+            "title": "Si esto cambia",
+            "body": "Si algún día el sitio necesitara cookies, lo indicaremos aquí y pediremos tu consentimiento antes de usar las que no sean imprescindibles."
+          }
+        }
+      }
+    }
+  },
+  "Offline": {
+    "title": "Estás sin conexión",
+    "body": "Esta página no se guardó para usarla sin conexión. Cuando vuelvas a tener red, podrás abrirla con normalidad.",
+    "home": "Ir al inicio"
+  },
+  "NotFound": {
+    "title": "Esta página no existe",
+    "body": "Puede que la dirección esté mal escrita o que la página haya cambiado de sitio.",
+    "home": "Volver al inicio"
+  }
+}

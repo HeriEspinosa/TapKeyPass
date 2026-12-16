@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/.expo/**',
       '**/.turbo/**',
       '**/coverage/**',
+      '**/.next/**',
+      'apps/web/next-env.d.ts',
       'apps/relay-server/src/generated/**',
       'playwright-report/**',
       'test-results/**',

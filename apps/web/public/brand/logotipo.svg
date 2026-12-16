@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 80" role="img" aria-label="TapKeyPass">
+  <title>TapKeyPass · logotipo horizontal (isotipo + nombre en Space Grotesk 700)</title>
+  <g transform="translate(8 8)">
+    <path d="M25 6 H39 A7 7 0 0 1 46 13 V30 H40 V36 H46 V41 H42 V47 H46 V51 A7 7 0 0 1 39 58 H25 A7 7 0 0 1 18 51 V13 A7 7 0 0 1 25 6 Z" fill="none" stroke="#0E1F1B" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="30" cy="20" r="5" fill="#1F6B4A"/>
+  </g>
+  <text x="84" y="53" fill="#0E1F1B" font-family="'Space Grotesk', ui-sans-serif, system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-1">TapKeyPass</text>
+</svg>

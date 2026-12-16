@@ -104,6 +104,8 @@ flowchart LR
     AUDIT -- "cumple" --> TS["src/generated/theme.ts (THEME)"]
     AUDIT -- "cumple" --> CSS["dist/tokens.css (--tkp-*)"]
     CSS --> EXT["Extensión: Tailwind v4 @theme inline"]
+    CSS --> WEB["Sitio público: Tailwind v4 @theme inline"]
+    TS --> WEBTS["Sitio público: manifiesto, theme-color, imagen OG y paleta de Prensa"]
     TS --> MOB["Móvil: useAppTheme / useThemedStyles"]
     TS --> PAGE["Content script: resaltados en la página"]
 ```
@@ -112,7 +114,16 @@ flowchart LR
 - **`src/infrastructure/token-source.ts`**: único punto que toca el disco; el núcleo recibe objetos ya parseados.
 - **`src/cli/`**: `generate` (DTCG → `theme.ts`) y `emit-css` (tema compilado → `tokens.css`).
 - **Variables CSS:** modo claro en `:root`, oscuro con `prefers-color-scheme: dark` o forzado con `data-theme="dark"`; las duraciones pasan a 0 ms con `prefers-reduced-motion`.
-- **Assets:** los SVG de `design-app/logo/` son la fuente del logo; `pnpm brand:assets` (Playwright headless) genera los PNG de la extensión (16/32/48/128) y del móvil (icono 1024, adaptativo y splash).
+- **Assets:** los SVG de `design-app/logo/` son la fuente del logo; `pnpm brand:assets` (Playwright headless) genera los PNG de la extensión (16/32/48/128), del móvil (icono 1024, adaptativo y splash) y de la PWA del sitio (192, 512, maskable y apple-icon), y copia los SVG que el sitio sirve (favicon y logotipos de Prensa).
+
+### 2.7. `apps/web` (Sitio Público)
+Sitio de marketing y confianza en Next.js 16 (App Router), generado de forma estática en español e inglés. Sigue la misma separación por capas:
+
+- **`src/core/`** (sin dependencias de framework): el contenido tipado del sitio. Mapa de páginas (`site-pages.ts`), planes y su matriz de funciones (`plans.ts`), preguntas (`faq.ts`), roadmap, plataformas, la tabla «dónde vive cada dato» (`data-residency.ts`) y las **afirmaciones verificables** con sus rutas de evidencia (`claims.ts`). Solo ids: los textos viven en i18n.
+- **`src/common/`**: configuración validada con Zod (`config/site.ts`), i18n con next-intl (`i18n/`: enrutado sin cookies, carga de mensajes, tipado estricto de claves), SEO (`seo/`: metadatos, hreflang, sitemap y JSON-LD con escape anti-XSS), la geometría del isotipo y el tema (`theme/globals.css`, el puente de tokens a Tailwind).
+- **`src/components/`**: Atomic Design. Átomos (isotipo, botón-enlace, etiqueta de estado, borde dentado de llave…), moléculas (encabezado de sección, tarjeta de plan, pregunta `<details>`, ilustración del toque…) y organismos (cabecera, menú móvil, pestañas ARIA, tablas comparativas, secciones de la portada).
+- **`src/app/`**: rutas. `[locale]/` contiene todas las páginas; `serwist/[path]` compila el service worker; `sitemap.ts`, `robots.ts`, `manifest.ts` y `[locale]/og-image.png` generan los archivos de SEO y PWA.
+- **`src/proxy.ts`**: el proxy de Next 16 (antes «middleware») que añade el idioma a las URL que no lo tienen.
 
 ---
 
@@ -429,6 +440,35 @@ sequenceDiagram
     I->>S: PublicKeyCredential
     Note over I,S: Si el resultado es «fallback», el interceptor<br/>llama al método original del navegador
 ```
+
+---
+
+## 4-sexies. Sitio Público (Fase 6)
+
+| Pieza | Ubicación | Qué hace |
+| :--- | :--- | :--- |
+| Contenido tipado | `apps/web/src/core/` | Ids de páginas, planes, preguntas, hitos, plataformas, residencia de datos y afirmaciones con evidencia. |
+| Textos | `apps/web/src/common/i18n/messages/{es,en}.json` | Todos los textos; el español define las claves y el inglés debe tener las mismas (lo comprueba una prueba). |
+| Enrutado por idioma | `src/common/i18n/routing.ts` + `src/proxy.ts` | `/es/...` y `/en/...`; la raíz elige por `Accept-Language`; sin cookie de idioma. |
+| Render estático | `src/app/[locale]/**` con `generateStaticParams` | 37 rutas generadas en el build; ninguna página necesita servidor. |
+| PWA | `src/app/sw.ts` + `src/app/serwist/[path]/route.ts` | Precarga el build y las páginas «sin conexión» y las sirve cuando no hay red. |
+| SEO | `src/common/seo/` + `sitemap.ts`, `robots.ts`, `manifest.ts`, `og-image.png` | Canonical, hreflang con `x-default`, Open Graph por idioma, JSON-LD y sitemap. |
+| Cabeceras de seguridad | `apps/web/next.config.ts` | CSP, `frame-ancestors none`, `nosniff`, HSTS, política de permisos y COOP. |
+
+```mermaid
+flowchart TD
+    V["Visitante abre /"] --> P{"proxy.ts (next-intl)"}
+    P -- "Accept-Language: es" --> ES["/es (HTML estático)"]
+    P -- "Accept-Language: en" --> EN["/en (HTML estático)"]
+    ES --> SW["Registra /serwist/sw.js"]
+    EN --> SW
+    SW --> PRE["Precarga el build y /es/offline, /en/offline"]
+    N["Navegación sin red a una página no visitada"] --> F{"¿Está en caché?"}
+    F -- "sí" --> C["Página en caché"]
+    F -- "no" --> OFF["Página «sin conexión» del idioma de la URL"]
+```
+
+**Afirmaciones verificables.** Cada afirmación de la página de Seguridad declara en `claims.ts` las rutas del repositorio que la demuestran (código y, al menos, una prueba). `claims.test.ts` falla si alguna ruta deja de existir y la página muestra esas rutas (enlazadas al repositorio si se configura `NEXT_PUBLIC_SOURCE_URL`).
 
 ---
 

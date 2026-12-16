@@ -14,6 +14,12 @@ allowBuilds:
   # Prisma 7 (buzón del relay): descarga el motor de migraciones oficial durante la instalación.
   "@prisma/engines": true
   prisma: true
+  # Sitio público (apps/web): @serwist/turbopack y next-intl traen @swc/core, y next-intl trae
+  # @parcel/watcher. Ambos publican binarios precompilados por plataforma como dependencias
+  # opcionales, así que su script de instalación no hace falta: se deniega para no ejecutar
+  # código de terceros durante `pnpm install`.
+  "@swc/core": false
+  "@parcel/watcher": false
 
 overrides:
   # GHSA-7589-6fvf-x4pw (ReDoS, High): @prisma/config@7.10.1 fija effect@3.20.0.

@@ -350,6 +350,30 @@ Para borrar una llave, ábrela en la bóveda y toca **Eliminar cuenta**. Bórral
 
 Para comprobar el paquete con la herramienta oficial de Mozilla: `pnpm --filter @tapkeypass/extension lint:firefox`.
 
+## 9-duodecies. El Sitio Público de TapKeyPass
+
+El sitio explica qué es TapKeyPass, cómo protege tus datos y cómo conseguirlo. Está en español y en inglés.
+
+### Paso 1: Abrir el sitio
+
+1. En una computadora con el proyecto instalado, ejecuta `pnpm dev:web`.
+2. Abre `http://localhost:3000` en el navegador. El sitio elige el idioma de tu navegador y te lleva a `/es` o a `/en`.
+
+### Paso 2: Recorrer las secciones
+
+- **Cómo funciona:** el emparejamiento de la primera vez y, en pestañas, los cuatro usos diarios: iniciar sesión, guardar una cuenta nueva, código de un solo uso y llave de acceso. Las pestañas se cambian con las flechas del teclado.
+- **Seguridad:** dónde vive cada dato, qué ve el servidor y qué no, los parámetros criptográficos y las afirmaciones verificables, cada una con las rutas del código y de las pruebas que la demuestran. El botón **Imprimir o guardar como PDF** produce una versión limpia, sin menús.
+- **Planes, Empresas, Preguntas, Roadmap, Descargas y Prensa:** los planes con su estado real, el uso con clientes y equipos, las respuestas directas, lo hecho y lo que viene, cómo compilar hoy cada pieza y la ficha de marca con los logotipos descargables.
+- **Legal:** privacidad, términos y cookies. Son borradores pendientes de revisión legal y así lo indican.
+
+### Paso 3: Cambiar de idioma
+
+Pulsa **English** (o **Español**) en la cabecera. Te lleva a la misma página en el otro idioma. El sitio no guarda cookies: la elección queda en la dirección de la página.
+
+### Paso 4: Instalarlo como aplicación (opcional)
+
+En Chrome o Edge, usa **Instalar TapKeyPass** en la barra de direcciones. Las páginas que ya visitaste se abren sin conexión; si abres una nueva sin red, verás la página **Estás sin conexión** con un botón para volver al inicio.
+
 ## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
@@ -384,6 +408,9 @@ Para comprobar el paquete con la herramienta oficial de Mozilla: `pnpm --filter 
 | «Se bloqueó una llave para …: no corresponde a la página abierta» | El sitio pidió una llave para un dominio que no es el suyo. | Es una protección: revisa la dirección de la página. No hay forma de forzarlo. |
 | La llave aparece en la bóveda, pero el sitio no la reconoce | La página canceló la operación antes de que confirmaras en el teléfono. | Borra esa llave en el teléfono y vuelve a crearla. |
 | El interruptor **TapKeyPass en este sitio** no se puede activar | El sitio no es `https://` o negaste el permiso. | Solo se admiten sitios HTTPS; vuelve a activarlo y acepta el permiso del navegador. |
+| El sitio público muestra «Estás sin conexión» | No hay red y esa página no estaba guardada en tu navegador. | Recupera la conexión y vuelve a abrirla; las páginas que ya visitaste sí funcionan sin red. |
+| En el sitio no aparecen los enlaces de contacto o de código fuente | Las variables `NEXT_PUBLIC_CONTACT_EMAIL` o `NEXT_PUBLIC_SOURCE_URL` están vacías. | Defínelas en `apps/web/.env.local` (ver `.env.example`) y vuelve a compilar el sitio. |
+| El build del sitio falla con un error de URL | `NEXT_PUBLIC_SITE_URL` no es una URL `http`/`https` válida, o `NEXT_PUBLIC_SOURCE_URL` no usa `https`. | Corrige el valor en `apps/web/.env.local`; el build se detiene a propósito para no publicar metadatos incorrectos. |
 
 ---
 
