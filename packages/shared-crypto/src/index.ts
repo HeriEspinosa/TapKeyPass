@@ -12,6 +12,7 @@ export * from './core/kdf.js';
 export * from './core/password-range.js';
 export * from './core/totp.js';
 export * from './protocol/anti-replay.js';
+export * from './protocol/audit-chain.js';
 export * from './protocol/contact-card.js';
 export * from './protocol/handshake-auth.js';
 export * from './protocol/kem-prekey.js';

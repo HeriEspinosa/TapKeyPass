@@ -7,24 +7,20 @@
  * - Cambiar un evento cambia su hash y deja de coincidir con el `prevHash` del siguiente.
  * - Borrar un evento intermedio deja un hueco en la secuencia.
  * - Reordenar eventos rompe la secuencia y los enlaces.
- * La cadena detecta la manipulación; no la impide. Quien quiera además impedirla puede copiar
- * periódicamente el último hash fuera del relay (por ejemplo, desde la consola de la Fase 7c).
+ * La cadena detecta la manipulación; no la impide. Desde la Fase 7c el algoritmo vive en
+ * `@tapkeypass/shared-crypto` (`protocol/audit-chain.ts`) para que la consola y el teléfono lo
+ * recalculen por su cuenta y lo comparen con puntos de control guardados fuera del relay.
  */
 
-import { hashSha256, utf8ToBytes } from '@tapkeypass/shared-crypto';
+import { auditEventHash, verifyAuditChain as verifyChainWithAnchors } from '@tapkeypass/shared-crypto';
 import {
   ORGANIZATION_LIMITS,
-  auditEventHashInput,
   type AuditAction,
   type AuditActor,
   type AuditEvent,
   type AuditVerifyResponse,
 } from '@tapkeypass/shared-types';
 import type { AuditTip } from './ports.js';
-
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export interface AuditEntryInput {
   readonly eventId: string;
@@ -36,9 +32,7 @@ export interface AuditEntryInput {
   readonly detail?: string | null;
 }
 
-export function auditEventHash(orgId: string, event: Omit<AuditEvent, 'hash'>): string {
-  return toHex(hashSha256(utf8ToBytes(auditEventHashInput(orgId, event))));
-}
+export { auditEventHash };
 
 /** Construye el siguiente eslabón a partir del último (o del génesis si es el primero). */
 export function buildAuditEvent(orgId: string, previous: AuditTip | null, input: AuditEntryInput): AuditEvent {
@@ -61,15 +55,6 @@ export function buildAuditEvent(orgId: string, previous: AuditTip | null, input:
  * secuencia donde la cadena se rompe (evento alterado, hueco o enlace que no coincide).
  */
 export function verifyAuditChain(orgId: string, events: readonly AuditEvent[]): AuditVerifyResponse {
-  let expectedPrevHash: string = ORGANIZATION_LIMITS.AUDIT_GENESIS_HASH;
-  let expectedSeq = 1;
-  for (const event of events) {
-    const { hash, ...unsigned } = event;
-    if (event.seq !== expectedSeq || event.prevHash !== expectedPrevHash || auditEventHash(orgId, unsigned) !== hash) {
-      return { ok: false, checked: expectedSeq - 1, brokenAtSeq: expectedSeq };
-    }
-    expectedPrevHash = hash;
-    expectedSeq += 1;
-  }
-  return { ok: true, checked: events.length, brokenAtSeq: null };
+  const { ok, checked, brokenAtSeq } = verifyChainWithAnchors(orgId, events);
+  return { ok, checked, brokenAtSeq };
 }

@@ -117,6 +117,7 @@ model Organization {
   members             OrgMember[]
   invites             OrgInvite[]
   auditEvents         AuditEvent[]
+  ssoConfig           OrgSsoConfig?
 }
 
 /// Una persona dentro de una organización. Su ancla es el teléfono con el que se unió.
@@ -168,9 +169,11 @@ model AuditEvent {
   org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   seq            Int
   at             DateTime
-  /// operator | member
+  /// operator | member | sso
   actorType      String       @db.VarChar(16)
   actorMemberId  String?      @db.Uuid
+  /// Referencia seudónima de quien entró por SSO (Fase 7c): 128 bits en hexadecimal.
+  actorRef       String?      @db.Char(32)
   action         String       @db.VarChar(32)
   targetMemberId String?      @db.Uuid
   targetDeviceId String?      @db.Uuid
@@ -179,4 +182,38 @@ model AuditEvent {
   hash           String       @db.Char(64)
 
   @@unique([orgId, seq])
+}
+
+/// Enlace SSO de una organización con su proveedor de identidad (Fase 7c). Lo fija el operador.
+model OrgSsoConfig {
+  orgId       String       @id @db.Uuid
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  issuer      String       @db.VarChar(512)
+  clientId    String       @db.VarChar(255)
+  groupsClaim String       @db.VarChar(64)
+  /// Concesiones (correo o grupo → rol de consola), validadas con Zod al leer.
+  grants      Json
+  updatedAt   DateTime
+
+  @@index([issuer])
+}
+
+/// Sesión de la consola canjeada por un ID token (Fase 7c). Solo se guarda el SHA-256 del token.
+model ConsoleSession {
+  tokenHash   String    @id @db.Char(64)
+  /// SHA-256 del ID token canjeado: el mismo ID token no se canjea dos veces.
+  idTokenHash String    @unique @db.Char(64)
+  issuer      String    @db.VarChar(512)
+  clientId    String    @db.VarChar(255)
+  subject     String    @db.VarChar(255)
+  ref         String    @db.Char(32)
+  /// Solo si el proveedor lo marcó como verificado.
+  email       String?   @db.VarChar(254)
+  /// Grupos por nombre de claim, validados con Zod al leer.
+  groups      Json
+  createdAt   DateTime
+  expiresAt   DateTime
+  revokedAt   DateTime?
+
+  @@index([expiresAt])
 }

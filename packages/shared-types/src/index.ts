@@ -12,6 +12,7 @@ export * from './core/plans.js';
 export * from './core/service-catalog.js';
 export * from './core/trusted-device.js';
 export * from './core/vault-v2.js';
+export * from './protocol/console.js';
 export * from './protocol/device-trust.js';
 export * from './protocol/mailbox.js';
 export * from './protocol/messages.js';

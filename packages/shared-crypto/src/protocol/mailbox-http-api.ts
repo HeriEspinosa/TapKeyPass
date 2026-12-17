@@ -12,9 +12,12 @@
  *
  * Fase 7b: API de organizaciones (`/v1/org/...`) con los códigos `ORG_INVITE_INVALID`,
  * `ORG_PERMISSION_DENIED` y `ORG_ALREADY_MEMBER`.
+ *
+ * Fase 7c: lectura paginada de la auditoría (`GET /v1/org/audit`) para el testigo del teléfono.
  */
 
 import {
+  AuditListResponseSchema,
   AuthenticateResponseSchema,
   OrgInviteCreatedSchema,
   OrgInviteListResponseSchema,
@@ -28,6 +31,7 @@ import {
   PrekeyLookupResponseSchema,
   RecoveryBackupSchema,
   RelayPolicyDocumentSchema,
+  type AuditEvent,
   type OrgAttachRequest,
   type OrgEnrollRequest,
   type OrgInvite,
@@ -113,6 +117,8 @@ export interface OrganizationApi {
   listMembers: (origin: string, token: string) => Promise<OrgMember[]>;
   setMemberRole: (origin: string, token: string, memberId: string, role: OrgRole) => Promise<OrgMember>;
   removeMember: (origin: string, token: string, memberId: string) => Promise<void>;
+  /** Página de la cadena de auditoría (`seq > afterSeq`); solo dueños y administradores. */
+  auditLog: (origin: string, token: string, afterSeq: number) => Promise<{ events: AuditEvent[]; nextAfterSeq: number | null }>;
 }
 
 export class FetchMailboxApi implements MailboxApi, RelayPolicyApi, OrganizationApi {
@@ -222,6 +228,11 @@ export class FetchMailboxApi implements MailboxApi, RelayPolicyApi, Organization
 
   public async removeMember(origin: string, token: string, memberId: string): Promise<void> {
     await this.call(origin, 'DELETE', `/v1/org/members/${SAFE_ID.parse(memberId)}`, AnyOkSchema, { token });
+  }
+
+  public auditLog(origin: string, token: string, afterSeq: number): Promise<{ events: AuditEvent[]; nextAfterSeq: number | null }> {
+    const cursor = z.number().int().min(0).parse(afterSeq);
+    return this.call(origin, 'GET', `/v1/org/audit?afterSeq=${cursor}`, AuditListResponseSchema, { token });
   }
 
   private async call<T>(

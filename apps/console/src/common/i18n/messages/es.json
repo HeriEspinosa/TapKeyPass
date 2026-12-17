@@ -1,0 +1,188 @@
+{
+  "Meta": {
+    "title": "Consola de TapKeyPass",
+    "titleTemplate": "%s · Consola de TapKeyPass",
+    "description": "Administración de organizaciones TapKeyPass: miembros, invitaciones y auditoría verificable."
+  },
+  "Common": {
+    "skipToContent": "Saltar al contenido",
+    "product": "TapKeyPass",
+    "consoleName": "Consola",
+    "signOut": "Cerrar sesión",
+    "signedInAs": "Sesión de {who}",
+    "pseudonym": "referencia {ref}",
+    "sessionEnds": "La sesión caduca a las {time}.",
+    "languageSwitcher": "Cambiar idioma",
+    "otherLanguageName": "English",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "consoleRoles": {
+      "admin": "Administración",
+      "auditor": "Auditoría (solo lectura)"
+    },
+    "orgRoles": {
+      "owner": "Dueño",
+      "admin": "Administrador",
+      "member": "Miembro",
+      "viewer": "Lector"
+    },
+    "plans": {
+      "free": "Gratis",
+      "plus": "Plus",
+      "teams": "Equipos",
+      "enterprise": "Empresa"
+    },
+    "readOnlyNotice": "Tu acceso es de solo lectura: puedes consultar, pero no cambiar nada."
+  },
+  "Login": {
+    "title": "Entra a la consola",
+    "lead": "Administra los miembros, las invitaciones y la auditoría de tu organización con la cuenta de tu empresa.",
+    "button": "Entrar con la cuenta de mi organización",
+    "howItWorks": "Te llevaremos al inicio de sesión de tu organización. La consola nunca ve tu contraseña ni las contraseñas de nadie: solo administra quién pertenece a la organización.",
+    "signedOut": "Cerraste la sesión.",
+    "errors": {
+      "denied": "Esa cuenta no tiene acceso a la consola de ninguna organización. Pide a quien opera el relay que la añada.",
+      "failed": "No se pudo completar el inicio de sesión. Vuelve a intentarlo.",
+      "expired": "Tu sesión caducó o se cerró. Vuelve a entrar.",
+      "unavailable": "El proveedor de identidad o el relay no responden ahora. Inténtalo en unos minutos."
+    }
+  },
+  "Orgs": {
+    "title": "Tus organizaciones",
+    "lead": "Elige la organización que quieres administrar.",
+    "empty": "Tu cuenta ya no tiene acceso a ninguna organización.",
+    "open": "Abrir {name}",
+    "plan": "Plan {plan}"
+  },
+  "Nav": {
+    "label": "Secciones de la organización",
+    "members": "Miembros",
+    "invites": "Invitaciones",
+    "audit": "Auditoría",
+    "allOrgs": "Todas las organizaciones"
+  },
+  "Members": {
+    "title": "Miembros",
+    "lead": "Personas de la organización y los dispositivos que usan. Quitar a alguien da de baja todos sus dispositivos en el relay.",
+    "empty": "Todavía no hay miembros. Crea una invitación y compártela con la persona.",
+    "caption": "Miembros de la organización",
+    "columns": {
+      "name": "Persona",
+      "role": "Rol",
+      "devices": "Dispositivos",
+      "joined": "Se unió",
+      "actions": "Acciones"
+    },
+    "devicesCount": "{count, plural, =0 {Sin dispositivos} one {# dispositivo} other {# dispositivos}}",
+    "platforms": {
+      "mobile": "teléfono",
+      "browser_extension": "navegador"
+    },
+    "roleFor": "Rol de {name}",
+    "remove": "Quitar",
+    "removeLabel": "Quitar a {name}",
+    "removeTitle": "¿Quitar a {name}?",
+    "removeBody": "Se darán de baja todos sus dispositivos en el relay y dejará de usar el plan de la organización. Lo que ya tenga en su teléfono no se borra; si comparte espacios, sácalo también de ellos para que cambien sus claves.",
+    "removeConfirm": "Sí, quitar",
+    "roleUpdated": "Rol actualizado.",
+    "removed": "Persona quitada de la organización.",
+    "notManageable": "Sin acciones para tu rol"
+  },
+  "Invites": {
+    "title": "Invitaciones",
+    "lead": "Cada código sirve una sola vez y caduca. La persona lo escribe en su teléfono, en «Organización».",
+    "createTitle": "Nueva invitación",
+    "roleLabel": "Rol",
+    "ttlLabel": "Validez (horas)",
+    "ttlHelp": "Entre 1 y 720 horas.",
+    "create": "Crear invitación",
+    "codeTitle": "Código de invitación",
+    "codeBody": "Compártelo solo con la persona invitada. Por seguridad no volverá a mostrarse: el relay solo guarda su huella.",
+    "codeExpires": "Caduca el {date}.",
+    "copy": "Copiar código",
+    "copied": "Código copiado.",
+    "listTitle": "Invitaciones vigentes",
+    "caption": "Invitaciones sin usar",
+    "empty": "No hay invitaciones vigentes.",
+    "columns": {
+      "role": "Rol",
+      "created": "Creada",
+      "expires": "Caduca",
+      "actions": "Acciones"
+    },
+    "revoke": "Anular",
+    "revokeLabel": "Anular la invitación de rol {role} que caduca el {date}",
+    "revoked": "Invitación anulada."
+  },
+  "Audit": {
+    "title": "Auditoría",
+    "lead": "Cada cambio queda encadenado con el anterior mediante SHA-256: alterar, borrar o reordenar un evento rompe la cadena. Solo metadatos, sin direcciones IP ni contenido.",
+    "verifyTitle": "Verificación independiente",
+    "verifyBody": "Esta consola descargó la cadena completa y la recalculó por su cuenta, sin fiarse de lo que el relay diga de sí mismo.",
+    "status": {
+      "intact": "Cadena íntegra: {count, plural, =0 {aún no hay eventos} one {# evento comprobado} other {# eventos comprobados}}.",
+      "broken": "Cadena rota en el evento n.º {seq}: alguien alteró, borró o reordenó eventos.",
+      "checkpoint_mismatch": "La cadena no coincide con tu punto de control en el evento n.º {seq}: se reescribió o se recortó la historia."
+    },
+    "checkpointTitle": "Puntos de control",
+    "checkpointBody": "Un punto de control guarda el último eslabón de la cadena fuera del relay. Descárgalo de vez en cuando y guárdalo donde el relay no llegue; más adelante, súbelo aquí para comprobar que la historia anterior sigue intacta.",
+    "download": "Descargar punto de control",
+    "downloadUnavailable": "No se puede descargar un punto de control mientras la cadena no esté íntegra.",
+    "checkLabel": "Archivo de punto de control",
+    "checkButton": "Comprobar punto de control",
+    "checkResult": {
+      "intact": "Coincide: la historia hasta el evento n.º {seq} no cambió.",
+      "invalid": "El archivo no es un punto de control de TapKeyPass.",
+      "other_org": "Ese punto de control es de otra organización.",
+      "noFile": "Elige primero un archivo."
+    },
+    "tableTitle": "Eventos",
+    "caption": "Eventos de auditoría, del más reciente al más antiguo",
+    "showingLatest": "Se muestran los {shown} más recientes de {total}.",
+    "empty": "Todavía no hay eventos.",
+    "columns": {
+      "seq": "N.º",
+      "at": "Fecha",
+      "actor": "Quién",
+      "action": "Qué",
+      "detail": "Detalle"
+    },
+    "actor": {
+      "operator": "Operador del relay",
+      "member": "Miembro {id}",
+      "sso": "Consola {ref}"
+    },
+    "actions": {
+      "org_created": "Organización creada",
+      "org_updated": "Organización modificada",
+      "invite_created": "Invitación creada",
+      "invite_revoked": "Invitación anulada",
+      "member_enrolled": "Persona unida",
+      "device_attached": "Dispositivo sumado",
+      "role_changed": "Rol cambiado",
+      "member_removed": "Persona quitada",
+      "member_left": "Persona salió",
+      "device_approved": "Dispositivo aprobado",
+      "device_revoked": "Dispositivo dado de baja",
+      "sso_configured": "Inicio de sesión único configurado",
+      "sso_removed": "Inicio de sesión único retirado",
+      "console_signed_in": "Entrada a la consola"
+    }
+  },
+  "Errors": {
+    "permissionDenied": "Tu rol no permite hacer eso.",
+    "accessDenied": "Tu cuenta ya no tiene acceso a esta organización.",
+    "sessionExpired": "Tu sesión caducó. Vuelve a entrar.",
+    "invalidRequest": "Revisa los datos e inténtalo de nuevo.",
+    "relayUnavailable": "El relay no responde ahora. Inténtalo en unos minutos.",
+    "policyDenied": "La política del relay no permite administrar desde esta red.",
+    "unexpected": "Algo salió mal. Inténtalo de nuevo.",
+    "pageTitle": "No se pudo cargar esta página",
+    "retry": "Reintentar"
+  },
+  "NotFound": {
+    "title": "No encontramos esa página",
+    "body": "Puede que la organización no exista o que tu cuenta no tenga acceso a ella.",
+    "home": "Volver al inicio"
+  }
+}

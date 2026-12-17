@@ -491,6 +491,9 @@ const resources = {
         removeConfirm: 'Quitar',
         you: 'Tú',
         loadFailed: 'No se pudo cargar la organización.',
+        auditIntact: 'Auditoría comprobada por este teléfono hasta el evento n.º {{seq}}.',
+        auditTampered:
+          'La auditoría cambió hacia atrás en el evento n.º {{seq}}: el relay reescribió o borró algo que este teléfono ya había visto. Avisa a quien opera el relay y revisa la consola.',
       },
       notices: {
         org: {
@@ -502,6 +505,7 @@ const resources = {
           inviteCreated: 'Código de invitación creado. Compártelo una sola vez.',
           roleChanged: 'Rol de {{member}} actualizado.',
           memberRemoved: '{{member}} ya no pertenece a la organización.',
+          auditTampered: 'Alerta: la auditoría de tu organización cambió hacia atrás (evento n.º {{seq}}).',
         },
         relay: {
           connecting: 'Conectando al servidor relay cifrado...',
@@ -1142,6 +1146,9 @@ const resources = {
         removeConfirm: 'Remove',
         you: 'You',
         loadFailed: 'Could not load the organization.',
+        auditIntact: 'Audit log checked by this phone up to event #{{seq}}.',
+        auditTampered:
+          'The audit log changed backwards at event #{{seq}}: the relay rewrote or deleted something this phone had already seen. Tell whoever runs the relay and check the console.',
       },
       notices: {
         org: {
@@ -1153,6 +1160,7 @@ const resources = {
           inviteCreated: 'Invitation code created. Share it only once.',
           roleChanged: 'Role of {{member}} updated.',
           memberRemoved: '{{member}} no longer belongs to the organization.',
+          auditTampered: 'Alert: your organization audit log changed backwards (event #{{seq}}).',
         },
         relay: {
           connecting: 'Connecting to the encrypted relay server...',

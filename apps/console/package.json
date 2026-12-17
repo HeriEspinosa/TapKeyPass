@@ -1,0 +1,41 @@
+{
+  "name": "@tapkeypass/console",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "author": "Ing. Heri Espinosa",
+  "description": "Consola de administración de organizaciones TapKeyPass (Next.js con servidor + SSO OIDC + MUI): miembros, invitaciones y auditoría verificada de forma independiente, en español e inglés.",
+  "scripts": {
+    "dev": "next dev -p 3200",
+    "build": "next build",
+    "start": "next start -p 3200",
+    "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@emotion/cache": "11.14.0",
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/space-grotesk": "5.3.1",
+    "@mui/material": "9.6.0",
+    "@mui/material-nextjs": "9.6.0",
+    "@tapkeypass/design-tokens": "workspace:*",
+    "@tapkeypass/shared-crypto": "workspace:*",
+    "@tapkeypass/shared-types": "workspace:*",
+    "lucide-react": "1.89.0",
+    "next": "16.5.1",
+    "next-intl": "4.17.2",
+    "oauth4webapi": "3.8.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5"
+  }
+}

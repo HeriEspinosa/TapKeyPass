@@ -7,6 +7,10 @@
  *   organización y es el único que crea organizaciones o cambia su plan (es comercial).
  * - `device`: un dispositivo autenticado. Actúa con el rol de su miembro en SU organización;
  *   nunca puede tocar otra (sin IDOR: todo se filtra por la organización del actor).
+ * - `console` (Fase 7c): una persona que entró a la consola por SSO. Su acceso lo calcula
+ *   `ConsoleService` en cada petición. `admin` actúa con los límites de un administrador
+ *   (invita y gestiona miembros y lectores; nunca dueños ni administradores); `auditor` solo
+ *   lee. En la auditoría queda su referencia seudónima, no su correo.
  *
  * Reglas:
  * - Unirse: el teléfono firma la petición con su identidad y gasta un código de un solo uso.
@@ -41,6 +45,7 @@ import {
   type AuditActor,
   type AuditEvent,
   type AuditVerifyResponse,
+  type ConsoleRole,
   type DevicePlatform,
   type OrgAttachRequest,
   type OrgEnrollRequest,
@@ -63,7 +68,11 @@ import type { InviteRecord, MemberRecord, OrganizationRecord, OrganizationReposi
 
 export type OrgActor =
   | { readonly type: 'operator'; readonly orgId: string }
-  | { readonly type: 'device'; readonly deviceId: string };
+  | { readonly type: 'device'; readonly deviceId: string }
+  | { readonly type: 'console'; readonly orgId: string; readonly role: ConsoleRole; readonly ref: string };
+
+/** Lectura (ver miembros, invitaciones y auditoría) o escritura (cualquier cambio). */
+type Access = 'read' | 'write';
 
 export interface OrganizationServiceOptions {
   /** Plan de los dispositivos que no pertenecen a ninguna organización. */
@@ -83,9 +92,11 @@ export interface OrganizationServiceDeps {
 interface ActingContext {
   readonly org: OrganizationRecord;
   readonly actor: AuditActor;
-  /** Rol del miembro que actúa, o `null` si es el operador del relay. */
+  /** Rol con el que actúa (`admin` para la consola), o `null` si es el operador del relay. */
   readonly role: OrgRole | null;
   readonly memberId: string | null;
+  /** Auditor de la consola: puede leer, nunca cambiar nada. */
+  readonly readOnly: boolean;
 }
 
 /** Miembro activo al que pertenece un dispositivo activo. */
@@ -170,12 +181,27 @@ export class OrganizationService implements PlanResolverPort {
     return updated;
   }
 
+  /** Organización por identificador (para el enlace SSO de la consola), o `null`. */
+  public findOrganization(orgId: string): Promise<Organization | null> {
+    return this.repos.organizations.findById(orgId);
+  }
+
+  /** Deja constancia en la cadena de una acción de otro caso de uso (SSO y consola, Fase 7c). */
+  public async recordEvent(
+    orgId: string,
+    actor: AuditActor,
+    action: Extract<AuditAction, 'sso_configured' | 'sso_removed' | 'console_signed_in'>,
+    detail: string | null = null,
+  ): Promise<void> {
+    await this.record(orgId, actor, action, { detail });
+  }
+
   // ───────────────────────────── Dueños y administradores ─────────────────────────────
 
   /** Solo el dueño (o el operador) cambia el nombre visible de la organización. */
   public async renameOrganization(actor: OrgActor, name: string): Promise<Organization> {
     const context = await this.resolveActor(actor);
-    if (context.role !== null && context.role !== 'owner') {
+    if (context.readOnly || (context.role !== null && context.role !== 'owner')) {
       throw denied('Solo un dueño puede renombrar la organización.');
     }
     const updated = await this.repos.organizations.update(context.org.orgId, { name });
@@ -187,7 +213,7 @@ export class OrganizationService implements PlanResolverPort {
   }
 
   public async createInvite(actor: OrgActor, request: OrgInviteCreateRequest): Promise<OrgInviteCreated> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'write');
     if (!this.canAssign(context, request.role)) {
       throw denied('Tu rol no puede invitar con ese rol.', 'role');
     }
@@ -209,13 +235,13 @@ export class OrganizationService implements PlanResolverPort {
   }
 
   public async listInvites(actor: OrgActor): Promise<OrgInvite[]> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'read');
     const invites = await this.repos.invites.listActive(context.org.orgId, this.now());
     return invites.map(toInviteView);
   }
 
   public async revokeInvite(actor: OrgActor, inviteId: string): Promise<void> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'write');
     const invite = await this.repos.invites.findById(inviteId);
     if (!invite || invite.orgId !== context.org.orgId || !this.canAssign(context, invite.role)) {
       throw denied('No puedes revocar esa invitación.');
@@ -228,13 +254,13 @@ export class OrganizationService implements PlanResolverPort {
   }
 
   public async listMembers(actor: OrgActor): Promise<OrgMember[]> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'read');
     const members = await this.repos.members.listActive(context.org.orgId);
     return Promise.all(members.map((member) => this.memberView(member)));
   }
 
   public async setMemberRole(actor: OrgActor, memberId: string, role: OrgRole): Promise<OrgMember> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'write');
     const target = await this.requireMemberOf(context, memberId);
     if (!this.canAssign(context, target.role) || !this.canAssign(context, role)) {
       throw denied('Tu rol no puede asignar ese rol a esa persona.', 'role');
@@ -250,7 +276,7 @@ export class OrganizationService implements PlanResolverPort {
 
   /** Quita a un miembro y da de baja todos sus dispositivos en el relay. */
   public async removeMember(actor: OrgActor, memberId: string): Promise<void> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'write');
     const target = await this.requireMemberOf(context, memberId);
     if (context.memberId === memberId) {
       throw denied('Para salir de la organización usa «Salir».', 'self');
@@ -269,14 +295,14 @@ export class OrganizationService implements PlanResolverPort {
   }
 
   public async auditLog(actor: OrgActor, afterSeq: number, limit: number): Promise<{ events: AuditEvent[]; nextAfterSeq: number | null }> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'read');
     const events = await this.repos.audit.list(context.org.orgId, afterSeq, limit);
     const last = events.at(-1);
     return { events, nextAfterSeq: events.length === limit && last ? last.seq : null };
   }
 
   public async verifyAudit(actor: OrgActor): Promise<AuditVerifyResponse> {
-    const context = await this.resolveManager(actor);
+    const context = await this.resolveManager(actor, 'read');
     const events: AuditEvent[] = [];
     let afterSeq = 0;
     for (;;) {
@@ -438,7 +464,14 @@ export class OrganizationService implements PlanResolverPort {
       if (!org) {
         throw new TapKeyPassError('VALIDATION_ERROR', 'La organización no existe.');
       }
-      return { org, actor: { type: 'operator' }, role: null, memberId: null };
+      return { org, actor: { type: 'operator' }, role: null, memberId: null, readOnly: false };
+    }
+    if (actor.type === 'console') {
+      const org = await this.repos.organizations.findById(actor.orgId);
+      if (!org) {
+        throw denied('No tienes acceso a esa organización.');
+      }
+      return { org, actor: { type: 'sso', ref: actor.ref }, role: 'admin', memberId: null, readOnly: actor.role === 'auditor' };
     }
     const membership = await this.membershipOfDevice(actor.deviceId);
     if (!membership) {
@@ -449,13 +482,17 @@ export class OrganizationService implements PlanResolverPort {
       actor: { type: 'member', memberId: membership.member.memberId },
       role: membership.member.role,
       memberId: membership.member.memberId,
+      readOnly: false,
     };
   }
 
-  private async resolveManager(actor: OrgActor): Promise<ActingContext> {
+  private async resolveManager(actor: OrgActor, access: Access): Promise<ActingContext> {
     const context = await this.resolveActor(actor);
     if (context.role !== null && !isOrgManager(context.role)) {
       throw denied('Solo dueños y administradores pueden hacerlo.', 'role');
+    }
+    if (access === 'write' && context.readOnly) {
+      throw denied('Tu acceso a la consola es de solo lectura.', 'read_only');
     }
     return context;
   }

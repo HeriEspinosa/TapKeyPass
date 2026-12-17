@@ -248,14 +248,28 @@ export const AUDIT_ACTIONS = [
   'member_left',
   'device_approved',
   'device_revoked',
+  // Fase 7c: inicio de sesión único (SSO) y consola de administración.
+  'sso_configured',
+  'sso_removed',
+  'console_signed_in',
 ] as const;
 export const AuditActionSchema = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditActionSchema>;
 
-/** Quién hizo la acción: el operador del relay (token de administración) o un miembro. */
+/**
+ * Referencia seudónima de una persona que entra por SSO: 128 bits del SHA-256 de su emisor y
+ * su identificador en el proveedor. Distingue a una persona de otra sin guardar su correo.
+ */
+export const SsoRefSchema = z.string().regex(/^[0-9a-f]{32}$/);
+
+/**
+ * Quién hizo la acción: el operador del relay (token de administración), un miembro (desde su
+ * teléfono) o una persona de la consola que entró por SSO (Fase 7c, con su referencia seudónima).
+ */
 export const AuditActorSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('operator') }),
   z.object({ type: z.literal('member'), memberId: UUID }),
+  z.object({ type: z.literal('sso'), ref: SsoRefSchema }),
 ]);
 export type AuditActor = z.infer<typeof AuditActorSchema>;
 
@@ -290,8 +304,37 @@ export const AuditVerifyResponseSchema = z.object({
 export type AuditVerifyResponse = z.infer<typeof AuditVerifyResponseSchema>;
 
 /**
+ * Punto de control de la cadena (anclaje externo, Fase 7c): «hasta el evento `seq`, el último
+ * hash era `hash`». Se guarda FUERA del relay (archivo descargado desde la consola o testigo en el
+ * teléfono). Si el relay reescribe la historia anterior, ese hash deja de coincidir; si borra los
+ * últimos eventos, la cadena se queda más corta que el punto de control. `seq = 0` es el génesis.
+ */
+export const AuditCheckpointSchema = z.object({
+  format: z.literal('tapkeypass-audit-checkpoint'),
+  v: z.literal(1),
+  orgId: UUID,
+  seq: z.number().int().min(0),
+  hash: HEX_SHA256,
+  savedAt: TIMESTAMP,
+});
+export type AuditCheckpoint = z.infer<typeof AuditCheckpointSchema>;
+
+/** Identificador del actor dentro del texto canónico (vacío para el operador). */
+function auditActorId(actor: AuditActor): string {
+  switch (actor.type) {
+    case 'member':
+      return actor.memberId;
+    case 'sso':
+      return actor.ref;
+    case 'operator':
+      return '';
+  }
+}
+
+/**
  * Texto canónico de un evento para su hash. Incluye el hash anterior: cambiar, quitar o
- * reordenar un evento rompe la cadena desde ese punto.
+ * reordenar un evento rompe la cadena desde ese punto. El actor `sso` (Fase 7c) ocupa el mismo
+ * hueco que el identificador del miembro, así los eventos anteriores conservan su hash.
  */
 export function auditEventHashInput(orgId: string, event: Omit<AuditEvent, 'hash'>): string {
   return [
@@ -301,7 +344,7 @@ export function auditEventHashInput(orgId: string, event: Omit<AuditEvent, 'hash
     event.seq,
     event.at,
     event.actor.type,
-    event.actor.type === 'member' ? event.actor.memberId : '',
+    auditActorId(event.actor),
     event.action,
     event.targetMemberId ?? '',
     event.targetDeviceId ?? '',

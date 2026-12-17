@@ -8,6 +8,8 @@
  * 2. Con organización: muestra el nombre, el plan, el rol y cuántos dispositivos tiene a su
  *    nombre. «Sumar mis dispositivos» entrega la atestación al navegador conectado y a los
  *    teléfonos vinculados; dueños y administradores abren la pantalla de administración.
+ * 3. Testigo de auditoría (Fase 7c, dueños y administradores): hasta qué evento comprobó este
+ *    teléfono la cadena, o una alerta visible si el relay reescribió algo ya visto.
  *
  * Errores: el texto lo traduce `useNoticeText` desde el código del relay (por ejemplo,
  * `ORG_INVITE_INVALID`), sin mostrar detalles internos.
@@ -35,6 +37,7 @@ export const OrganizationCard: React.FC = () => {
   const joinOrganization = useMobileAppStore((s) => s.joinOrganization);
   const shareOrganizationWithMyDevices = useMobileAppStore((s) => s.shareOrganizationWithMyDevices);
   const leaveOrganization = useMobileAppStore((s) => s.leaveOrganization);
+  const auditWitness = useMobileAppStore((s) => s.auditWitness);
   const [code, setCode] = useState<string>('');
   const [label, setLabel] = useState<string>('');
   const [working, setWorking] = useState<boolean>(false);
@@ -129,6 +132,16 @@ export const OrganizationCard: React.FC = () => {
       </View>
       <Text style={styles.body}>{t('organization.devices', { count: activeDevices })}</Text>
       <Text style={styles.body}>{t('organization.shareHint')}</Text>
+      {auditWitness ? (
+        <Text
+          style={auditWitness.state === 'tampered' ? styles.alert : styles.witness}
+          accessibilityRole={auditWitness.state === 'tampered' ? 'alert' : 'text'}
+        >
+          {auditWitness.state === 'tampered'
+            ? t('organization.auditTampered', { seq: auditWitness.seq })
+            : t('organization.auditIntact', { seq: auditWitness.seq })}
+        </Text>
+      ) : null}
       <PrimaryButton label={t('organization.shareDevices')} disabled={working} onPress={handleShare} />
       {canAdminister(organization) ? (
         <PrimaryButton label={t('organization.manage')} variant="secondary" onPress={() => router.push('/organization')} />
@@ -163,6 +176,21 @@ const createStyles = (theme: MobileTheme) =>
       fontFamily: theme.fonts.bold,
       color: theme.colors.muted,
       fontSize: 12,
+    },
+    witness: {
+      fontFamily: theme.fonts.regular,
+      color: theme.colors.successInk,
+      fontSize: 13,
+      lineHeight: 19,
+    },
+    alert: {
+      fontFamily: theme.fonts.bold,
+      color: theme.colors.dangerInk,
+      backgroundColor: theme.colors.dangerSoft,
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.md,
+      fontSize: 13,
+      lineHeight: 19,
     },
     value: {
       fontFamily: theme.fonts.semibold,

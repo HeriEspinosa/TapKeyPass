@@ -36,6 +36,8 @@
 
 **Organizaciones (Fase 7b):** una empresa o agencia crea su organización en el relay, con su plan. Cada persona se une desde su teléfono con un código de invitación de un solo uso, que además aprueba el dispositivo. Después, el teléfono suma a la persona sus navegadores (por el canal en vivo cifrado) y sus teléfonos vinculados (por sobre sellado) con una atestación firmada que el otro dispositivo acepta con su propia firma. Hay cuatro roles (dueño, administrador, miembro y lector), el plan Gratis limita a 1 navegador + 1 teléfono por persona, y cada cambio queda en un registro de auditoría encadenado con SHA-256. El relay sigue sin ver contraseñas ni contenido: solo agrupa dispositivos por persona.
 
+**Consola de administración con SSO (Fase 7c):** `apps/console` es una aplicación web aparte (no es el sitio público) donde las personas de la empresa entran con su cuenta corporativa (OIDC: Microsoft Entra ID, Google Workspace, Okta, Keycloak…) para gestionar miembros e invitaciones y revisar la auditoría. El operador decide por organización qué correos verificados o grupos entran y con qué rol (`admin` o `auditor` de solo lectura). La consola nunca guarda el token del operador: entrega el ID token al relay, que lo verifica y lo canjea por una sesión propia de una hora. Además, la auditoría ya no depende de lo que el relay diga de sí mismo: la consola la recalcula por su cuenta, permite descargar **puntos de control** y comprobarlos después, y el teléfono de dueños y administradores actúa como **testigo** que avisa si el relay reescribe o borra algo ya visto.
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -51,7 +53,8 @@ Tap_key_pass/
 │   │   └── prisma/        # Esquema y migraciones del buzón cifrado (PostgreSQL 17, Prisma 7)
 │   ├── extension/         # Extensión Chrome/Edge/Brave Manifest V3 (Vite 8 + React 19 + Tailwind 4 + SW resiliente + Content Script)
 │   ├── mobile/            # App Móvil React Native Expo SDK 58 (Expo Router, FlashList, Biometría, SecureStore, QR Camera, .tkpv)
-│   └── web/               # Sitio público Next.js 16 (App Router, next-intl es/en, Serwist PWA, Tailwind 4, SSG)
+│   ├── web/               # Sitio público Next.js 16 (App Router, next-intl es/en, Serwist PWA, Tailwind 4, SSG)
+│   └── console/           # Consola de administración Next.js 16 con servidor (SSO OIDC, MUI 9, CSP con nonce)
 ├── design-app/            # Referencia de diseño: BRAND.md y logos SVG fuente (design-app/logo/)
 ├── tools/brand/           # Generador de iconos PNG (extensión, app y PWA) a partir de los SVG de la marca
 ├── docs/
@@ -132,6 +135,15 @@ pnpm --filter @tapkeypass/web start            # Sirve el build en http://localh
 ```
 
 Las variables `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` y `NEXT_PUBLIC_SOURCE_URL` están documentadas en `.env.example`; para el sitio se copian a `apps/web/.env.local`. Si las opcionales quedan vacías, el sitio oculta los enlaces de contacto y de código fuente.
+
+### Paso 7: Abrir la consola de administración (opcional, organizaciones con SSO)
+
+```powershell
+Copy-Item apps/console/.env.example apps/console/.env.local   # Rellena el relay y tu proveedor OIDC
+pnpm dev:console                                              # http://localhost:3200
+```
+
+Registra en tu proveedor de identidad la URL de retorno `<CONSOLE_PUBLIC_URL>/api/auth/callback` y enlaza la organización con `PUT /v1/admin/orgs/<orgId>/sso` (paso a paso en `docs/USER_MANUAL.md`, sección 9-quindecies).
 
 ---
 
@@ -218,6 +230,9 @@ npx eas build --profile production --platform all
 - [x] **El teléfono solo endurece:** la política del relay puede acortar el bloqueo automático, nunca alargarlo; un relay malicioso no puede relajar la seguridad del teléfono.
 - [x] **Organizaciones sin apropiación de dispositivos:** unirse exige un código de un solo uso (el relay solo guarda su SHA-256) y la firma del teléfono. Sumar un navegador exige la atestación firmada por el teléfono del miembro **y** la firma del propio navegador. Ningún rol gestiona a otra organización (sin IDOR) y nadie puede dejarla sin dueño.
 - [x] **Auditoría que delata alteraciones:** cada evento guarda el hash del anterior; alterar, borrar o reordenar uno rompe la cadena y `/audit/verify` señala dónde. Solo metadatos, sin contenido ni IPs.
+- [x] **Consola con SSO sin secretos del operador:** el relay verifica el ID token (firma con las claves del proveedor, emisor, audiencia y menos de 5 minutos de antigüedad), no acepta el mismo token dos veces y recalcula el acceso en cada petición: quitar una concesión corta el acceso al momento. La consola solo guarda en una cookie `HttpOnly` el token opaco de su sesión.
+- [x] **CSP estricta con nonce en la consola:** cada respuesta trae un nonce nuevo; solo se ejecutan los scripts y estilos que lo llevan (incluidos los de MUI). La e2e comprueba que el navegador no bloquea nada y que un cierre de sesión enviado desde otro sitio se rechaza.
+- [x] **Auditoría anclada fuera del relay:** la consola recalcula la cadena por su cuenta, entrega puntos de control descargables y los comprueba; el teléfono de dueños y administradores guarda el último eslabón y avisa si el relay reescribe o recorta una historia ya vista.
 - [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.
 
 ---

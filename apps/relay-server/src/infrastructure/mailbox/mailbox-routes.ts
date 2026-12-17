@@ -43,6 +43,10 @@ const STATUS_BY_CODE: Partial<Record<TapKeyPassErrorCode, number>> = {
   ORG_INVITE_INVALID: 404,
   ORG_PERMISSION_DENIED: 403,
   ORG_ALREADY_MEMBER: 409,
+  SSO_TOKEN_INVALID: 401,
+  SSO_PROVIDER_UNAVAILABLE: 503,
+  CONSOLE_SESSION_INVALID: 401,
+  CONSOLE_ACCESS_DENIED: 403,
 };
 
 const DeviceIdParamsSchema = z.object({ deviceId: z.string().uuid() });

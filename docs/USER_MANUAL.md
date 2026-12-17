@@ -441,10 +441,50 @@ Un administrador gestiona a miembros y lectores; solo un dueño gestiona adminis
 
 ### Paso 5: Revisar la auditoría
 
-El operador puede leer la auditoría y verificarla con su token de administración (los dueños y administradores tienen las mismas consultas en `/v1/org/audit` con el token de su dispositivo; la consola de la Fase 7c las mostrará en pantalla):
+El operador puede leer la auditoría y verificarla con su token de administración (los dueños y administradores tienen las mismas consultas en `/v1/org/audit` con el token de su dispositivo, y la consola web las muestra en pantalla; ver la sección 9-quindecies):
 
 - `curl -H "Authorization: Bearer <token>" "https://<tu-relay>/v1/admin/orgs/<orgId>/audit"`
 - `curl -H "Authorization: Bearer <token>" "https://<tu-relay>/v1/admin/orgs/<orgId>/audit/verify"`. Si responde `"ok": true`, ningún evento fue alterado, borrado ni reordenado.
+
+Si eres dueño o administrador, tu teléfono es además **testigo** de la auditoría: cada vez que abres la app comprueba que la historia que ya vio sigue igual. En la tarjeta **Organización** verás «Auditoría comprobada por este teléfono hasta el evento n.º …». Si el relay reescribiera o borrara algo que tu teléfono ya había visto, aparecerá una alerta en rojo: avisa a quien opera el relay y revisa la consola.
+
+## 9-quindecies. La Consola de Administración con el Inicio de Sesión de tu Empresa
+
+La consola es una página web donde las personas de tu empresa administran la organización con su cuenta corporativa (Microsoft Entra ID, Google Workspace, Okta, Keycloak o cualquier proveedor OpenID Connect). La consola nunca ve contraseñas: solo gestiona quién pertenece a la organización.
+
+### Paso 1: Registrar la consola en tu proveedor de identidad (una vez)
+
+1. En tu proveedor, crea una aplicación web de tipo OpenID Connect.
+2. Como URL de retorno, escribe la dirección de la consola seguida de `/api/auth/callback`. Por ejemplo, `https://consola.tuempresa.com/api/auth/callback`.
+3. Anota el **emisor** (issuer) y el **client_id**. El secreto es opcional: sin él, la consola usa solo PKCE.
+4. Si vas a dar acceso por grupos, haz que el proveedor incluya los grupos en el ID token (en muchos proveedores es el alcance `groups`).
+
+### Paso 2: Arrancar la consola
+
+1. Copia `apps/console/.env.example` a `apps/console/.env.local`.
+2. Rellena `CONSOLE_PUBLIC_URL`, `CONSOLE_RELAY_URL`, `CONSOLE_OIDC_ISSUER` y `CONSOLE_OIDC_CLIENT_ID` (y `CONSOLE_OIDC_SCOPES` si necesitas los grupos).
+3. Ejecuta `pnpm --filter @tapkeypass/console build` y después `pnpm --filter @tapkeypass/console start`. En producción, sírvela detrás de HTTPS.
+
+### Paso 3: Decidir quién entra (el operador del relay)
+
+Enlaza la organización con tu proveedor y elige quién entra y con qué rol. `admin` gestiona invitaciones, miembros y lectores; `auditor` solo mira:
+
+`curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"issuer":"https://login.tuempresa.com","clientId":"tapkeypass-console","grants":[{"kind":"email","value":"ana@tuempresa.com","role":"admin"},{"kind":"group","value":"Auditoría TI","role":"auditor"}]}' "https://<tu-relay>/v1/admin/orgs/<orgId>/sso"`
+
+Si tu proveedor llama a los grupos de otra forma, añade `"groupsClaim":"roles"` (o el nombre que use). Un correo solo cuenta si el proveedor lo marca como verificado. Para ver la configuración usa `GET` en la misma dirección, y para retirarla, `DELETE`. Los cambios se aplican al momento, también a quien ya tenga la sesión abierta.
+
+### Paso 4: Entrar y administrar
+
+1. Abre la consola y toca **Entrar con la cuenta de mi organización**. Inicia sesión en tu proveedor como siempre.
+2. **Miembros:** cambia el rol de una persona con su selector o quítala con **Quitar** (pide confirmación). Al quitarla, todos sus dispositivos se dan de baja en el relay.
+3. **Invitaciones:** elige rol y validez, y toca **Crear invitación**. El código aparece una sola vez: cópialo y compártelo por un canal de confianza. **Anular** invalida una invitación sin usar.
+4. **Cerrar sesión** está arriba a la derecha. La sesión caduca sola a la hora.
+
+### Paso 5: Comprobar la auditoría y guardar puntos de control
+
+1. Abre **Auditoría**. El recuadro **Verificación independiente** dice si la cadena está íntegra: la consola la recalcula por su cuenta, sin fiarse del relay.
+2. Toca **Descargar punto de control** y guarda el archivo en un lugar al que el relay no llegue (por ejemplo, el gestor documental de tu empresa). Hazlo de vez en cuando; por ejemplo, cada mes.
+3. Más adelante, en **Archivo de punto de control**, elige ese archivo y toca **Comprobar punto de control**. «Coincide» significa que la historia hasta ese evento no cambió. Si no coincide, alguien reescribió o borró eventos: avisa a quien opera el relay.
 
 ## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
@@ -493,6 +533,11 @@ El operador puede leer la auditoría y verificarla con su token de administraci�
 | «Este dispositivo ya pertenece a una organización» | Este teléfono o navegador ya está unido a una organización en este relay. | Sal primero de la organización actual desde el teléfono. |
 | El navegador no se suma a la organización | El navegador usa otro relay, no está conectado al teléfono o alcanzaste el límite de dispositivos de tu plan. | Conecta el navegador al teléfono en el mismo relay y toca **Sumar mis dispositivos**. Si el plan es Gratis, cabe un solo navegador. |
 | No puedo salir de la organización | Eres su único dueño. | Nombra a otra persona como dueña desde **Administrar** y vuelve a intentarlo. |
+| Consola: «Esa cuenta no tiene acceso a la consola de ninguna organización» | Tu correo no está verificado en el proveedor, o ni tu correo ni tus grupos figuran en las concesiones. | Pide al operador que te añada (Paso 3 de la sección 9-quindecies). Con Entra ID, usa concesiones por grupo. |
+| Consola: «El proveedor de identidad o el relay no responden ahora» | La consola no alcanza el emisor OIDC o el relay, o el emisor configurado en el relay no coincide con el de la consola. | Revisa `CONSOLE_OIDC_ISSUER`, `CONSOLE_RELAY_URL` y el `issuer` de `/v1/admin/orgs/<orgId>/sso`: deben ser exactamente iguales. |
+| Consola: «No se pudo completar el inicio de sesión» | La URL de retorno no coincide con la registrada, o pasaron más de 10 minutos en el proveedor. | Registra `<CONSOLE_PUBLIC_URL>/api/auth/callback` tal cual y vuelve a intentarlo. |
+| Consola: no aparece el formulario de invitación | Tu rol de consola es `auditor` (solo lectura). | Pide al operador una concesión con rol `admin`. |
+| Consola o teléfono: «La cadena no coincide con tu punto de control» o alerta roja de auditoría | El relay reescribió o recortó la historia de la auditoría. | Conserva el archivo o el teléfono como prueba, avisa a quien opera el relay y revisa sus accesos a la base de datos. |
 
 ---
 

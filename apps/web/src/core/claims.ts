@@ -105,6 +105,11 @@ export const CLAIMS: readonly Claim[] = [
       'apps/relay-server/src/core/organization/audit-chain.ts',
       'apps/relay-server/src/tests/organizations.test.ts',
       'apps/relay-server/src/tests/support/organization-suite.ts',
+      // Fase 7c: la misma verificación fuera del relay (consola y testigo del teléfono).
+      'packages/shared-crypto/src/protocol/audit-chain.ts',
+      'packages/shared-crypto/src/tests/audit-chain.test.ts',
+      'apps/console/src/core/audit-report.ts',
+      'apps/mobile/src/core/audit-witness.ts',
     ],
   },
 ];

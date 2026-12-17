@@ -74,7 +74,8 @@ import {
 } from '../core/passkey-requests.js';
 import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
-import { needsAttestation } from '../core/organization.js';
+import { parseStoredCheckpoint, witnessAudit, type AuditWitnessStatus } from '../core/audit-witness.js';
+import { canAdminister, needsAttestation } from '../core/organization.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
 import { RecoveryService } from '../core/recovery-service.js';
 import { shouldFetchRelayPolicy } from '../core/relay-policy.js';
@@ -142,6 +143,11 @@ const organizationClient = new OrganizationClient({
 });
 /** Marca local (no secreta): este teléfono pertenece a una organización del relay de la app. */
 const ORG_MEMBER_ALIAS = 'tapkeypass_org_member_v1';
+/**
+ * Último punto de control de la auditoría que comprobó este teléfono (Fase 7c). No es secreto, pero
+ * vive en el almacén seguro para que otra app no pueda cambiarlo y borrar así la prueba.
+ */
+const ORG_AUDIT_WITNESS_ALIAS = 'tapkeypass_org_audit_witness_v1';
 const recoveryService = new RecoveryService({
   api: mailboxApi,
   secrets: secretStore,
@@ -297,6 +303,8 @@ interface MobileAppStore {
   /** Miembros e invitaciones vigentes (solo dueños y administradores). */
   orgMembers: OrgMember[];
   orgInvites: OrgInvite[];
+  /** Resultado del testigo de auditoría (solo dueños y administradores; `null` si no aplica). */
+  auditWitness: AuditWitnessStatus | null;
   unlockVault: () => Promise<void>;
   lockVault: () => void;
   setActiveWorkspace: (workspaceId: string | null) => void;
@@ -342,6 +350,8 @@ interface MobileAppStore {
   shareOrganizationWithMyDevices: () => Promise<void>;
   leaveOrganization: () => Promise<void>;
   loadOrganizationAdmin: () => Promise<void>;
+  /** Comprueba que la auditoría sigue pasando por el último punto de control que vio este teléfono. */
+  witnessOrganizationAudit: () => Promise<void>;
   createOrgInvite: (role: OrgRole) => Promise<OrgInviteCreated>;
   revokeOrgInvite: (inviteId: string) => Promise<void>;
   setOrgMemberRole: (memberId: string, role: OrgRole) => Promise<void>;
@@ -585,6 +595,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   organization: null,
   orgMembers: [],
   orgInvites: [],
+  auditWitness: null,
   syncOverview: null,
 
   unlockVault: async () => {
@@ -1232,6 +1243,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       const membership = await organizationClient.membership(defaultRelayOrigin());
       if (membership) {
         set({ organization: membership });
+        void get().witnessOrganizationAudit();
         return;
       }
     } catch (err: unknown) {
@@ -1241,11 +1253,13 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       }
     }
     await secretStore.deleteSecret(ORG_MEMBER_ALIAS);
+    await secretStore.deleteSecret(ORG_AUDIT_WITNESS_ALIAS);
     const hadOrganization = get().organization !== null;
     set({
       organization: null,
       orgMembers: [],
       orgInvites: [],
+      auditWitness: null,
       ...(hadOrganization ? { statusBanner: createNotice('org.removed') } : {}),
     });
   },
@@ -1283,7 +1297,8 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       throw err;
     }
     await secretStore.deleteSecret(ORG_MEMBER_ALIAS);
-    set({ organization: null, orgMembers: [], orgInvites: [], statusBanner: createNotice('org.left') });
+    await secretStore.deleteSecret(ORG_AUDIT_WITNESS_ALIAS);
+    set({ organization: null, orgMembers: [], orgInvites: [], auditWitness: null, statusBanner: createNotice('org.left') });
   },
 
   loadOrganizationAdmin: async () => {
@@ -1293,6 +1308,32 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       organizationClient.listInvites(origin),
     ]);
     set({ orgMembers, orgInvites });
+    void get().witnessOrganizationAudit();
+  },
+
+  witnessOrganizationAudit: async () => {
+    const membership = get().organization;
+    if (!membership || !canAdminister(membership)) {
+      set({ auditWitness: null });
+      return;
+    }
+    const origin = defaultRelayOrigin();
+    try {
+      const status = await witnessAudit(membership.organization.orgId, {
+        load: async () => parseStoredCheckpoint(await secretStore.getSecret(ORG_AUDIT_WITNESS_ALIAS)),
+        save: (checkpoint) => secretStore.saveSecret(ORG_AUDIT_WITNESS_ALIAS, JSON.stringify(checkpoint)),
+        fetchPage: (afterSeq) => organizationClient.auditPage(origin, afterSeq),
+        now: () => Date.now(),
+      });
+      // El aviso se muestra la primera vez que se detecta; la tarjeta lo mantiene visible después.
+      const firstDetection = status.state === 'tampered' && get().auditWitness?.state !== 'tampered';
+      set({
+        auditWitness: status,
+        ...(firstDetection ? { statusBanner: createNotice('org.auditTampered', { seq: status.seq }) } : {}),
+      });
+    } catch {
+      // Sin red o sin permiso en este momento: se conserva el último resultado conocido.
+    }
   },
 
   createOrgInvite: async (role) => {

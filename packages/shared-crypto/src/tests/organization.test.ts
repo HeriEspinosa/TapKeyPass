@@ -138,6 +138,7 @@ describe('OrganizationClient', () => {
       listMembers: unused,
       setMemberRole: unused,
       removeMember: unused,
+      auditLog: unused,
     };
     const client = new OrganizationClient({
       api,

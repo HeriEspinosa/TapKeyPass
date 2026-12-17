@@ -1,0 +1,110 @@
+/**
+ * Tema de la consola TapKeyPass — marca Dirección B · «Llave».
+ * Autor: Ing. Heri Espinosa
+ *
+ * Igual que en la web, los valores llegan como variables `--tkp-*` desde
+ * @tapkeypass/design-tokens. Reparto de papeles (regla del proyecto):
+ * - Tailwind: estructura, espaciado, tipografía y piezas sencillas.
+ * - MUI: tablas, diálogos, selectores, avisos y formularios (tema en `mui-theme.ts`, con los
+ *   mismos tokens). Sus estilos van en la capa `mui`, declarada antes que las utilidades de
+ *   Tailwind para que una utilidad siempre pueda ajustar a un componente.
+ * Modo claro u oscuro según `prefers-color-scheme`. Cero estilos inline.
+ */
+@layer theme, base, mui, components, utilities;
+@import "tailwindcss";
+@import "@tapkeypass/design-tokens/tokens.css";
+
+@theme inline {
+  --color-surface: var(--tkp-color-surface);
+  --color-panel: var(--tkp-color-panel);
+  --color-panel-elevated: var(--tkp-color-panel-elevated);
+  --color-line: var(--tkp-color-border);
+  --color-ink: var(--tkp-color-ink);
+  --color-muted: var(--tkp-color-muted);
+  --color-brand: var(--tkp-color-brand);
+  --color-brand-hover: var(--tkp-color-brand-hover);
+  --color-on-brand: var(--tkp-color-on-brand);
+  --color-brand-soft: var(--tkp-color-brand-soft);
+  --color-brand-ink: var(--tkp-color-brand-ink);
+  --color-signal: var(--tkp-color-signal);
+  --color-info: var(--tkp-color-info);
+  --color-info-soft: var(--tkp-color-info-soft);
+  --color-info-ink: var(--tkp-color-info-ink);
+  --color-success: var(--tkp-color-success);
+  --color-success-soft: var(--tkp-color-success-soft);
+  --color-success-ink: var(--tkp-color-success-ink);
+  --color-warning: var(--tkp-color-warning);
+  --color-warning-soft: var(--tkp-color-warning-soft);
+  --color-warning-ink: var(--tkp-color-warning-ink);
+  --color-danger: var(--tkp-color-danger);
+  --color-danger-soft: var(--tkp-color-danger-soft);
+  --color-danger-ink: var(--tkp-color-danger-ink);
+  --color-focus: var(--tkp-color-focus);
+  /* Pino y blanco fijos en ambos modos: fondos de muestra de los logotipos (página de Prensa). */
+  --color-qr-ink: var(--tkp-color-qr-ink);
+  --color-qr-paper: var(--tkp-color-qr-paper);
+
+  --font-display: var(--tkp-font-display);
+  --font-sans: var(--tkp-font-body);
+  --font-mono: var(--tkp-font-mono);
+
+  --radius-sm: var(--tkp-radius-sm);
+  --radius-md: var(--tkp-radius-md);
+  --radius-lg: var(--tkp-radius-lg);
+  --radius-xl: var(--tkp-radius-xl);
+}
+
+@layer base {
+  html {
+    background-color: var(--tkp-color-surface);
+    color: var(--tkp-color-ink);
+    font-family: var(--tkp-font-body);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+  }
+
+  /* Foco siempre visible con el color de foco de la marca (3 px, contraste AA no textual). */
+  :where(a, button, summary, input, select, [tabindex]):focus-visible {
+    outline: 3px solid var(--tkp-color-focus);
+    outline-offset: 3px;
+    border-radius: var(--tkp-radius-sm);
+  }
+
+  ::selection {
+    background-color: var(--tkp-color-brand-soft);
+    color: var(--tkp-color-ink);
+  }
+
+  /*
+   * Movimiento reducido: las transiciones de MUI (diálogos, menús) no lo respetan por sí solas;
+   * aquí se vuelven instantáneas si el sistema lo pide (como en el sitio público).
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Contenedor de trabajo de la consola (más ancho que el de lectura de la web: hay tablas). */
+  .tkp-container {
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+
+  @media (min-width: 640px) {
+    .tkp-container {
+      padding-inline: 2rem;
+    }
+  }
+}

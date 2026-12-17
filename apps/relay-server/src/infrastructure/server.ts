@@ -17,6 +17,10 @@
  *
  * Fase 7b: organizaciones (`/v1/org/...` y `/v1/admin/orgs/...`). El plan y el rol de cada
  * dispositivo los resuelve `OrganizationService`; sin organización se aplica `RELAY_DEFAULT_PLAN`.
+ *
+ * Fase 7c: consola de administración con SSO (`/v1/console/...`) y enlace SSO por organización
+ * (`/v1/admin/orgs/:orgId/sso`). Los ID tokens se verifican con `jose`; las sesiones caducadas se
+ * purgan junto con el buzón.
  */
 
 import fastifyHelmet from '@fastify/helmet';
@@ -33,11 +37,17 @@ import { randomBytes as nodeRandomBytes, randomUUID } from 'node:crypto';
 import type { RawData, WebSocket } from 'ws';
 import { accessHoursFromConfig, isOriginAllowed, type RelayConfig } from '../common/config.js';
 import { DeviceAdminService } from '../core/admin/device-admin-service.js';
+import { ConsoleService } from '../core/console/console-service.js';
+import type { ConsoleRepositories, IdTokenVerifierPort } from '../core/console/ports.js';
 import { MailboxService } from '../core/mailbox/mailbox-service.js';
 import { OrganizationService } from '../core/organization/organization-service.js';
 import type { OrganizationRepositories } from '../core/organization/ports.js';
 import { PolicyGate } from '../core/policy/policy-gate.js';
 import { registerAdminRoutes } from './admin/admin-routes.js';
+import { registerConsoleRoutes } from './console/console-routes.js';
+import { JoseIdTokenVerifier } from './console/jose-id-token-verifier.js';
+import { createMemoryConsoleRepositories } from './console/memory-repositories.js';
+import { createPrismaConsoleRepositories } from './console/prisma-repositories.js';
 import type { MailboxRepositories, PushNotifierPort } from '../core/mailbox/ports.js';
 import { RelaySessionHub, type PeerSocketPort } from '../core/session-hub.js';
 import { registerMailboxRoutes } from './mailbox/mailbox-routes.js';
@@ -54,6 +64,7 @@ export interface RelayServerHandle {
   readonly hub: RelaySessionHub;
   readonly mailbox: MailboxService;
   readonly organizations: OrganizationService;
+  readonly console: ConsoleService;
   readonly gate: PolicyGate;
   readonly closeGracefully: () => Promise<void>;
 }
@@ -65,6 +76,10 @@ export interface RelayServerOverrides {
   readonly now?: () => number;
   /** Repositorios de organizaciones (por defecto, PostgreSQL si hay base de datos o memoria). */
   readonly organizationRepositories?: OrganizationRepositories;
+  /** Repositorios de la consola con SSO (por defecto, PostgreSQL si hay base de datos o memoria). */
+  readonly consoleRepositories?: ConsoleRepositories;
+  /** Verificador de ID tokens (por defecto, `jose` contra el proveedor configurado). */
+  readonly idTokenVerifier?: IdTokenVerifierPort;
 }
 
 function rawDataToString(data: RawData): string {
@@ -120,6 +135,7 @@ export async function createRelayServer(
           '*.envelope',
           '*.backup',
           '*.token',
+          '*.idToken',
         ],
         censor: '[REDACTED]',
       },
@@ -203,6 +219,14 @@ export async function createRelayServer(
     runtime,
     options: { defaultPlan: config.defaultPlan, deviceApproval: config.policyDeviceApproval },
   });
+  // ─────────────────────────── Consola con SSO (Fase 7c) ───────────────────────────
+  const consoleService = new ConsoleService({
+    repositories:
+      overrides.consoleRepositories ?? (prisma ? createPrismaConsoleRepositories(prisma) : createMemoryConsoleRepositories()),
+    organizations,
+    verifier: overrides.idTokenVerifier ?? new JoseIdTokenVerifier(),
+    runtime,
+  });
   const mailbox = new MailboxService({
     repositories,
     runtime,
@@ -223,10 +247,12 @@ export async function createRelayServer(
   await app.register(async (scope) => {
     await registerMailboxRoutes(scope, { service: mailbox, allowedOrigins: config.allowedOrigins, gate, now });
     await registerOrganizationRoutes(scope, { organizations, mailbox, gate, now });
+    await registerConsoleRoutes(scope, { console: consoleService, organizations, gate, now });
     if (adminTokenSha256) {
       await registerAdminRoutes(scope, {
         admin: new DeviceAdminService({ repositories, now }),
         organizations,
+        console: consoleService,
         gate,
         now,
         adminTokenSha256,
@@ -235,6 +261,9 @@ export async function createRelayServer(
   });
 
   const purgeInterval = setInterval(() => {
+    consoleService.purgeExpired().catch((error: unknown) => {
+      app.log.warn({ err: error instanceof Error ? error.message : 'error' }, 'Fallo al purgar sesiones de consola');
+    });
     mailbox
       .purgeExpired()
       .then((purged) => {
@@ -352,5 +381,5 @@ export async function createRelayServer(
     await prisma?.$disconnect();
   };
 
-  return { app, hub, mailbox, organizations, gate, closeGracefully };
+  return { app, hub, mailbox, organizations, console: consoleService, gate, closeGracefully };
 }

@@ -1,0 +1,188 @@
+{
+  "Meta": {
+    "title": "TapKeyPass Console",
+    "titleTemplate": "%s · TapKeyPass Console",
+    "description": "TapKeyPass organization administration: members, invitations and a verifiable audit log."
+  },
+  "Common": {
+    "skipToContent": "Skip to content",
+    "product": "TapKeyPass",
+    "consoleName": "Console",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {who}",
+    "pseudonym": "reference {ref}",
+    "sessionEnds": "Your session expires at {time}.",
+    "languageSwitcher": "Change language",
+    "otherLanguageName": "Español",
+    "close": "Close",
+    "cancel": "Cancel",
+    "consoleRoles": {
+      "admin": "Administration",
+      "auditor": "Audit (read only)"
+    },
+    "orgRoles": {
+      "owner": "Owner",
+      "admin": "Administrator",
+      "member": "Member",
+      "viewer": "Viewer"
+    },
+    "plans": {
+      "free": "Free",
+      "plus": "Plus",
+      "teams": "Teams",
+      "enterprise": "Enterprise"
+    },
+    "readOnlyNotice": "Your access is read only: you can look, but not change anything."
+  },
+  "Login": {
+    "title": "Sign in to the console",
+    "lead": "Manage your organization's members, invitations and audit log with your company account.",
+    "button": "Sign in with my organization account",
+    "howItWorks": "We'll take you to your organization's sign-in page. The console never sees your password or anyone else's passwords: it only manages who belongs to the organization.",
+    "signedOut": "You signed out.",
+    "errors": {
+      "denied": "That account has no console access to any organization. Ask whoever runs the relay to add it.",
+      "failed": "Sign-in couldn't be completed. Please try again.",
+      "expired": "Your session expired or was closed. Please sign in again.",
+      "unavailable": "The identity provider or the relay isn't responding right now. Try again in a few minutes."
+    }
+  },
+  "Orgs": {
+    "title": "Your organizations",
+    "lead": "Choose the organization you want to manage.",
+    "empty": "Your account no longer has access to any organization.",
+    "open": "Open {name}",
+    "plan": "{plan} plan"
+  },
+  "Nav": {
+    "label": "Organization sections",
+    "members": "Members",
+    "invites": "Invitations",
+    "audit": "Audit log",
+    "allOrgs": "All organizations"
+  },
+  "Members": {
+    "title": "Members",
+    "lead": "People in the organization and the devices they use. Removing someone revokes all their devices on the relay.",
+    "empty": "No members yet. Create an invitation and share it with the person.",
+    "caption": "Organization members",
+    "columns": {
+      "name": "Person",
+      "role": "Role",
+      "devices": "Devices",
+      "joined": "Joined",
+      "actions": "Actions"
+    },
+    "devicesCount": "{count, plural, =0 {No devices} one {# device} other {# devices}}",
+    "platforms": {
+      "mobile": "phone",
+      "browser_extension": "browser"
+    },
+    "roleFor": "Role of {name}",
+    "remove": "Remove",
+    "removeLabel": "Remove {name}",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "All their devices will be revoked on the relay and they will stop using the organization's plan. What is already on their phone is not erased; if they share spaces, remove them from those too so their keys rotate.",
+    "removeConfirm": "Yes, remove",
+    "roleUpdated": "Role updated.",
+    "removed": "Person removed from the organization.",
+    "notManageable": "No actions for your role"
+  },
+  "Invites": {
+    "title": "Invitations",
+    "lead": "Each code works once and expires. The person types it on their phone, under “Organization”.",
+    "createTitle": "New invitation",
+    "roleLabel": "Role",
+    "ttlLabel": "Valid for (hours)",
+    "ttlHelp": "Between 1 and 720 hours.",
+    "create": "Create invitation",
+    "codeTitle": "Invitation code",
+    "codeBody": "Share it only with the invited person. For security it won't be shown again: the relay only keeps its fingerprint.",
+    "codeExpires": "Expires on {date}.",
+    "copy": "Copy code",
+    "copied": "Code copied.",
+    "listTitle": "Active invitations",
+    "caption": "Unused invitations",
+    "empty": "There are no active invitations.",
+    "columns": {
+      "role": "Role",
+      "created": "Created",
+      "expires": "Expires",
+      "actions": "Actions"
+    },
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke the {role} invitation expiring on {date}",
+    "revoked": "Invitation revoked."
+  },
+  "Audit": {
+    "title": "Audit log",
+    "lead": "Every change is chained to the previous one with SHA-256: altering, deleting or reordering an event breaks the chain. Metadata only, no IP addresses or content.",
+    "verifyTitle": "Independent verification",
+    "verifyBody": "This console downloaded the full chain and recomputed it on its own, without trusting what the relay says about itself.",
+    "status": {
+      "intact": "Chain intact: {count, plural, =0 {no events yet} one {# event checked} other {# events checked}}.",
+      "broken": "Chain broken at event #{seq}: someone altered, deleted or reordered events.",
+      "checkpoint_mismatch": "The chain doesn't match your checkpoint at event #{seq}: history was rewritten or truncated."
+    },
+    "checkpointTitle": "Checkpoints",
+    "checkpointBody": "A checkpoint stores the chain's latest link outside the relay. Download one now and then and keep it somewhere the relay can't reach; later, upload it here to check that earlier history is still intact.",
+    "download": "Download checkpoint",
+    "downloadUnavailable": "A checkpoint can't be downloaded while the chain isn't intact.",
+    "checkLabel": "Checkpoint file",
+    "checkButton": "Check checkpoint",
+    "checkResult": {
+      "intact": "It matches: history up to event #{seq} hasn't changed.",
+      "invalid": "That file isn't a TapKeyPass checkpoint.",
+      "other_org": "That checkpoint belongs to another organization.",
+      "noFile": "Choose a file first."
+    },
+    "tableTitle": "Events",
+    "caption": "Audit events, newest first",
+    "showingLatest": "Showing the {shown} most recent of {total}.",
+    "empty": "No events yet.",
+    "columns": {
+      "seq": "#",
+      "at": "Date",
+      "actor": "Who",
+      "action": "What",
+      "detail": "Detail"
+    },
+    "actor": {
+      "operator": "Relay operator",
+      "member": "Member {id}",
+      "sso": "Console {ref}"
+    },
+    "actions": {
+      "org_created": "Organization created",
+      "org_updated": "Organization updated",
+      "invite_created": "Invitation created",
+      "invite_revoked": "Invitation revoked",
+      "member_enrolled": "Person joined",
+      "device_attached": "Device added",
+      "role_changed": "Role changed",
+      "member_removed": "Person removed",
+      "member_left": "Person left",
+      "device_approved": "Device approved",
+      "device_revoked": "Device revoked",
+      "sso_configured": "Single sign-on configured",
+      "sso_removed": "Single sign-on removed",
+      "console_signed_in": "Console sign-in"
+    }
+  },
+  "Errors": {
+    "permissionDenied": "Your role doesn't allow that.",
+    "accessDenied": "Your account no longer has access to this organization.",
+    "sessionExpired": "Your session expired. Please sign in again.",
+    "invalidRequest": "Check the details and try again.",
+    "relayUnavailable": "The relay isn't responding right now. Try again in a few minutes.",
+    "policyDenied": "The relay's policy doesn't allow administration from this network.",
+    "unexpected": "Something went wrong. Please try again.",
+    "pageTitle": "This page couldn't be loaded",
+    "retry": "Try again"
+  },
+  "NotFound": {
+    "title": "We couldn't find that page",
+    "body": "The organization may not exist, or your account may not have access to it.",
+    "home": "Back to start"
+  }
+}

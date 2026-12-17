@@ -589,9 +589,76 @@ Cada evento guarda `seq`, quién (operador o miembro), qué, sobre qué miembro 
 
 ### 4-octies.5. Límites conocidos (Fase 7b)
 
-- La cadena **detecta** la manipulación, pero no la impide: alguien con acceso a la base de datos podría reescribirla entera. Para impedirlo, el último hash debe guardarse fuera del relay. La consola de la Fase 7c podrá hacerlo.
+- La cadena **detecta** la manipulación, pero no la impide: alguien con acceso a la base de datos podría reescribirla entera. Desde la Fase 7c, los puntos de control guardados fuera del relay delatan también esa reescritura (sección 4-nonies.4).
 - Quitar a una persona da de baja sus dispositivos en el relay, pero no borra lo que ya tiene en su teléfono. Si compartía espacios, hay que sacarla también de ellos para que sus claves cambien.
 - Los eventos de uso firmados por el teléfono (por ejemplo, «se envió una cuenta del espacio X») no existen: se decidió auditar solo en el servidor.
+
+## 4-nonies. Consola de Administración con SSO y Anclaje de la Auditoría (Fase 7c)
+
+La consola (`apps/console`) es una aplicación Next.js 16 **con servidor**, separada del sitio público: el sitio es estático, no usa cookies y guarda páginas sin conexión; la consola tiene sesión, renderiza cada petición y no se guarda en ningún caché. Sigue el patrón «backend para el frontend»: el navegador solo habla con el servidor de la consola, y este con el relay.
+
+### 4-nonies.1. Piezas
+
+| Pieza | Ubicación | Qué hace |
+| :--- | :--- | :--- |
+| Contratos | `packages/shared-types/src/protocol/console.ts` | Roles de consola, concesiones SSO, configuración por organización, sesión y reglas de URL del emisor. |
+| Cadena compartida | `packages/shared-crypto/src/protocol/audit-chain.ts` | Verificación completa con puntos de control y verificación incremental de testigo. La usan relay, consola y teléfono. |
+| Casos de uso | `apps/relay-server/src/core/console/console-service.ts` | Enlace SSO (operador), canje de ID token, sesión, cierre y actor de consola por organización. |
+| Verificador OIDC | `apps/relay-server/src/infrastructure/console/jose-id-token-verifier.ts` | Descubrimiento acotado al emisor configurado y verificación con `jose`. |
+| Repositorios | `apps/relay-server/src/infrastructure/console/` | PostgreSQL (Prisma) y memoria, con la misma batería de pruebas. |
+| Rutas | `/v1/console/...` (consola) y `/v1/admin/orgs/:orgId/sso` (operador) | Mismos casos de uso de organizaciones con un tercer tipo de actor: `console`. |
+| Consola | `apps/console` | OIDC con PKCE (`oauth4webapi`), cookies, acciones de servidor con Zod, MUI con tema de la marca, CSP con nonce. |
+| Testigo | `apps/mobile/src/core/audit-witness.ts` | El teléfono de dueños y administradores guarda el último eslabón visto y comprueba lo nuevo. |
+
+### 4-nonies.2. Entrar a la consola
+
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant C as Servidor de la consola
+    participant I as Proveedor de identidad (OIDC)
+    participant R as Relay
+    N->>C: GET /api/auth/login
+    C->>I: descubrimiento (.well-known)
+    C-->>N: 302 al proveedor (state, nonce, reto PKCE) + cookie HttpOnly de transacción
+    N->>I: inicia sesión con su cuenta de empresa
+    I-->>N: 302 a /api/auth/callback?code&state
+    N->>C: GET /api/auth/callback
+    C->>I: canje del código con el verificador PKCE
+    I-->>C: ID token (firmado)
+    C->>R: POST /v1/console/session {idToken}
+    R->>I: claves públicas (JWKS) del emisor configurado
+    R-->>C: sesión propia (token opaco, 1 h) + organizaciones y roles
+    C-->>N: cookie HttpOnly con el token de sesión
+```
+
+- El relay **vuelve a verificar** el ID token (firma, emisor, audiencia, caducidad y menos de 5 minutos de antigüedad) y guarda su SHA-256: el mismo ID token no se canjea dos veces, ni siquiera después de cerrar sesión.
+- El relay solo consulta emisores que el operador configuró: un ID token de otro emisor se rechaza sin contactar a nadie.
+- Un correo solo cuenta si el proveedor lo marca como verificado. Los grupos se leen de la claim que elija cada organización (`groups` por defecto).
+
+### 4-nonies.3. Roles de consola
+
+| Acción | `admin` | `auditor` |
+| :--- | :---: | :---: |
+| Ver miembros, invitaciones y auditoría | Sí | Sí |
+| Crear y anular invitaciones | Miembro o lector | — |
+| Cambiar roles y quitar | Miembros y lectores | — |
+| Gestionar dueños o administradores, renombrar | — | — |
+
+El acceso se **recalcula en cada petición** con la configuración vigente. En la auditoría queda la referencia seudónima de la persona (128 bits de SHA-256 de emisor y sujeto), nunca su correo.
+
+### 4-nonies.4. Anclaje externo de la auditoría
+
+1. **Verificación independiente (consola).** En cada carga de «Auditoría», el servidor de la consola descarga la cadena completa y la recalcula con el algoritmo compartido. No usa el `/verify` del relay.
+2. **Puntos de control (consola).** Con la cadena íntegra, «Descargar punto de control» entrega un JSON con el último eslabón (`seq` y `hash`). Más adelante, «Comprobar punto de control» verifica que la cadena actual sigue pasando por él. Si el relay reescribió la historia anterior (aunque recalculara todos los hashes) o borró los últimos eventos, no coincide.
+3. **Testigo (teléfono).** El teléfono de dueños y administradores guarda en el almacén seguro el último eslabón que comprobó. En cada comprobación pide solo lo nuevo desde ese eslabón (incluido) y verifica que sigue igual y que lo nuevo se enlaza. Si no, conserva el punto de control antiguo como prueba y muestra una alerta.
+
+### 4-nonies.5. Límites conocidos (Fase 7c)
+
+- Un relay malicioso podría mostrar historias distintas a clientes distintos. Los puntos de control lo descubren en cuanto alguien compara el suyo con la cadena que recibe, pero no hay todavía un registro público que compare testigos entre sí.
+- La consola no gestiona organizaciones ni planes: eso sigue siendo del operador (API de administración).
+- Un administrador de consola no puede nombrar dueños ni administradores: esas decisiones se toman desde el teléfono de un dueño.
+- La consola no es una PWA, a propósito (ADR-025).
 
 ---
 

@@ -14,6 +14,7 @@
  */
 
 import type {
+  AuditEvent,
   OrgAttestation,
   OrgInvite,
   OrgInviteCreated,
@@ -122,5 +123,10 @@ export class OrganizationClient {
 
   public async removeMember(origin: string, memberId: string): Promise<void> {
     await this.deps.api.removeMember(origin, await this.deps.mailbox.accessToken(origin), memberId);
+  }
+
+  /** Una página de la auditoría de la organización (Fase 7c, testigo del teléfono). */
+  public async auditPage(origin: string, afterSeq: number): Promise<{ events: AuditEvent[]; nextAfterSeq: number | null }> {
+    return this.deps.api.auditLog(origin, await this.deps.mailbox.accessToken(origin), afterSeq);
   }
 }

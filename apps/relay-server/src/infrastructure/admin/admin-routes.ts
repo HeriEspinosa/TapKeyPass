@@ -19,7 +19,11 @@
  *   - `GET /v1/admin/orgs/:orgId/members`, `PUT .../members/:memberId/role`, `DELETE .../members/:memberId`
  *   - `GET /v1/admin/orgs/:orgId/audit?afterSeq=&limit=`, `GET /v1/admin/orgs/:orgId/audit/verify`
  *
- * La consola web con SSO de la Fase 7c usará esta misma API.
+ * Inicio de sesión único de la consola (Fase 7c):
+ *   - `PUT|GET|DELETE /v1/admin/orgs/:orgId/sso`: enlaza la organización con su proveedor de
+ *     identidad (emisor, client_id, claim de grupos y concesiones de rol).
+ * La consola web (`apps/console`) no usa esta API: tiene la suya (`/v1/console/...`), con el
+ * acceso de cada persona calculado a partir de su ID token.
  */
 
 import { constantTimeEqual, hashSha256, utf8ToBytes } from '@tapkeypass/shared-crypto';
@@ -28,6 +32,7 @@ import {
   AuditListQuerySchema,
   OrgInviteCreateRequestSchema,
   OrgRoleUpdateRequestSchema,
+  OrgSsoConfigSchema,
   OrganizationCreateRequestSchema,
   OrganizationUpdateRequestSchema,
   TapKeyPassError,
@@ -35,6 +40,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { DeviceAdminService } from '../../core/admin/device-admin-service.js';
+import type { ConsoleService } from '../../core/console/console-service.js';
 import type { OrgActor, OrganizationService } from '../../core/organization/organization-service.js';
 import type { PolicyGate } from '../../core/policy/policy-gate.js';
 import { bearerToken, parseOrReject } from '../http/request-helpers.js';
@@ -47,6 +53,7 @@ const OrgMemberParamsSchema = OrgParamsSchema.extend({ memberId: z.string().uuid
 export interface AdminRoutesOptions {
   readonly admin: DeviceAdminService;
   readonly organizations: OrganizationService;
+  readonly console: ConsoleService;
   readonly gate: PolicyGate;
   readonly now: () => number;
   /** SHA-256 hexadecimal del token de administración. */
@@ -71,7 +78,7 @@ export async function registerAdminRoutes(app: FastifyInstance, options: AdminRo
   };
 
   /** Operador actuando sobre la organización de la ruta. */
-  const operatorOn = (request: FastifyRequest): OrgActor => {
+  const operatorOn = (request: FastifyRequest): Extract<OrgActor, { type: 'operator' }> => {
     requireAdmin(request);
     return { type: 'operator', orgId: parseOrReject(OrgParamsSchema, request.params).orgId };
   };
@@ -157,4 +164,18 @@ export async function registerAdminRoutes(app: FastifyInstance, options: AdminRo
   });
 
   app.get('/v1/admin/orgs/:orgId/audit/verify', async (request) => organizations.verifyAudit(operatorOn(request)));
+
+  // ───────────────────────────── SSO de la consola (Fase 7c) ─────────────────────────────
+
+  app.put('/v1/admin/orgs/:orgId/sso', async (request) => {
+    const { orgId } = operatorOn(request);
+    return { sso: await options.console.configureSso(orgId, parseOrReject(OrgSsoConfigSchema, request.body)) };
+  });
+
+  app.get('/v1/admin/orgs/:orgId/sso', async (request) => ({ sso: await options.console.getSso(operatorOn(request).orgId) }));
+
+  app.delete('/v1/admin/orgs/:orgId/sso', async (request) => {
+    await options.console.removeSso(operatorOn(request).orgId);
+    return { ok: true };
+  });
 }

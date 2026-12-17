@@ -463,7 +463,7 @@
         },
         "auditChain": {
           "title": "Auditoría que delata cambios",
-          "body": "Cada evento de una organización guarda el hash del anterior: alterar, borrar o reordenar uno rompe la cadena y la verificación lo señala."
+          "body": "Cada evento de una organización guarda el hash del anterior: alterar, borrar o reordenar uno rompe la cadena. La consola y el teléfono de los administradores la recalculan por su cuenta y la comparan con puntos de control guardados fuera del relay, así una historia reescrita también se nota."
         }
       }
     },
@@ -586,7 +586,7 @@
       },
       "audit": {
         "title": "Registro de auditoría",
-        "body": "Quién invitó, se unió, cambió de rol o fue quitado, y cuándo. Solo metadatos, sin contenido ni IPs, en una cadena de hashes que delata cualquier alteración."
+        "body": "Quién invitó, se unió, cambió de rol o fue quitado, y cuándo. Solo metadatos, sin contenido ni IPs, en una cadena de hashes que delata cualquier alteración. Se consulta desde la consola web con el inicio de sesión único (OIDC) de tu empresa."
       }
     },
     "selfHost": {

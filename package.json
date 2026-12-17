@@ -22,6 +22,7 @@
     "dev:extension": "pnpm --filter @tapkeypass/extension dev",
     "dev:mobile": "pnpm --filter @tapkeypass/mobile start",
     "dev:web": "pnpm --filter @tapkeypass/web dev",
+    "dev:console": "pnpm --filter @tapkeypass/console dev",
     "audit:security": "pnpm audit --audit-level=high"
   },
   "devDependencies": {

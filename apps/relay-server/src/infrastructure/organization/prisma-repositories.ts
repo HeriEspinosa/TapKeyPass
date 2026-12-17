@@ -12,6 +12,7 @@
 
 import {
   AuditActionSchema,
+  AuditActorSchema,
   OrgRoleSchema,
   PlanIdSchema,
   type AuditActor,
@@ -63,6 +64,7 @@ interface AuditRow {
   at: Date;
   actorType: string;
   actorMemberId: string | null;
+  actorRef: string | null;
   action: string;
   targetMemberId: string | null;
   targetDeviceId: string | null;
@@ -112,6 +114,9 @@ function toActor(row: AuditRow): AuditActor {
   }
   if (row.actorType === 'operator') {
     return { type: 'operator' };
+  }
+  if (row.actorType === 'sso' && row.actorRef) {
+    return parseColumn(AuditActorSchema, { type: 'sso', ref: row.actorRef }, 'AuditEvent.actorRef');
   }
   throw new Error('La columna AuditEvent.actorType contiene datos con un formato inesperado.');
 }
@@ -269,6 +274,7 @@ export function createPrismaOrganizationRepositories(prisma: PrismaClient): Orga
                   at: new Date(event.at),
                   actorType: event.actor.type,
                   actorMemberId: event.actor.type === 'member' ? event.actor.memberId : null,
+                  actorRef: event.actor.type === 'sso' ? event.actor.ref : null,
                   action: event.action,
                   targetMemberId: event.targetMemberId,
                   targetDeviceId: event.targetDeviceId,

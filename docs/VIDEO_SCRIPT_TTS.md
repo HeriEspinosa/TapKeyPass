@@ -292,3 +292,20 @@
 > Y todo queda registrado en una cadena: cada evento guarda la huella del anterior. Si alguien altera o borra uno, la verificación lo señala.
 >
 > Lo más importante: la organización sabe quién es quién, pero sigue sin ver ni una sola contraseña.
+
+## Escena 16 — La Consola de tu Empresa y una Auditoría que No se Puede Reescribir (14:00 – 15:00)
+
+**Acción en pantalla:** Abrir la consola y tocar **Entrar con la cuenta de mi organización**; iniciar sesión en el proveedor de la empresa y caer en **Miembros**. Ir a **Invitaciones**, crear una de miembro y mostrar el código en el diálogo. Ir a **Auditoría**: mostrar «Cadena íntegra», la fila «Entrada a la consola» y **Descargar punto de control**. Subir ese archivo y mostrar «Coincide». Por último, en el teléfono de Ana, mostrar en **Organización** «Auditoría comprobada por este teléfono hasta el evento n.º…».
+
+**Guion para Qwen3-TTS:**
+> Ahora, la consola de tu empresa.
+>
+> Entras con la misma cuenta de siempre, la de tu empresa. La consola nunca ve tu contraseña, ni las de nadie: solo administra quién pertenece a la organización.
+>
+> Quien opera el servidor decide quién entra y con qué rol. Administración, para invitar y gestionar a las personas. Auditoría, solo para mirar. Y si quita a alguien de la lista, su acceso se corta al momento.
+>
+> Crear una invitación lleva un clic. El código aparece una sola vez.
+>
+> Y la auditoría ya no depende de lo que el servidor diga de sí mismo. La consola la recalcula por su cuenta. Descargas un punto de control, lo guardas lejos del servidor y, cuando quieras, compruebas que la historia sigue intacta.
+>
+> El teléfono de cada administrador también vigila: recuerda lo último que vio y avisa si alguien intenta reescribirlo.

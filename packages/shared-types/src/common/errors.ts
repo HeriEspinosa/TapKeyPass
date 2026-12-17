@@ -45,7 +45,11 @@ export type TapKeyPassErrorCode =
   | 'PLAN_FEATURE_UNAVAILABLE'
   | 'ORG_INVITE_INVALID'
   | 'ORG_PERMISSION_DENIED'
-  | 'ORG_ALREADY_MEMBER';
+  | 'ORG_ALREADY_MEMBER'
+  | 'SSO_TOKEN_INVALID'
+  | 'SSO_PROVIDER_UNAVAILABLE'
+  | 'CONSOLE_SESSION_INVALID'
+  | 'CONSOLE_ACCESS_DENIED';
 
 export class TapKeyPassError extends Error {
   public readonly code: TapKeyPassErrorCode;
