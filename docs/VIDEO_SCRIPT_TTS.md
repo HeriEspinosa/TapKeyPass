@@ -18,6 +18,10 @@
   - *XChaCha20-Poly1305*: «Equis Cha Cha veinte, Poli trece cero cinco».
   - *Argon2id*: «Argon dos i de».
   - *Zero-Knowledge*: «Cero conocimiento».
+  - *AGPL*: «A Ge Pe Ele».
+  - *SHA-256*: «Sha doscientos cincuenta y seis».
+  - *Sigstore*: «Sig estor».
+  - *wss*: «doble ve, ese, ese».
   - *DTCG*: «De Te Ce Ge».
   - *ML-DSA-87*: «Eme Ele De Ese A ochenta y siete».
   - *Ed25519*: «E De veinticinco cinco diecinueve».
@@ -309,3 +313,41 @@
 > Y la auditoría ya no depende de lo que el servidor diga de sí mismo. La consola la recalcula por su cuenta. Descargas un punto de control, lo guardas lejos del servidor y, cuando quieras, compruebas que la historia sigue intacta.
 >
 > El teléfono de cada administrador también vigila: recuerda lo último que vio y avisa si alguien intenta reescribirlo.
+
+## Escena 17 — Código Abierto, Precios Claros y Versiones que Puedes Comprobar (15:00 – 16:00)
+
+**Acción en pantalla:** En el sitio, bajar al pie y mostrar el enlace **Código fuente** y la licencia AGPL. Abrir `/.well-known/security.txt`. En el editor, abrir `apps/web/config/pricing.json`, cambiar Plus a `priced` con un enlace de pago de ejemplo, compilar el sitio y mostrar la tarjeta con el botón de pago. En la terminal, ejecutar `pnpm release:extension`, luego `pnpm release:extension --check` y mostrar «Empaquetado reproducible: los SHA-256 coinciden». Por último, abrir `release/sbom/` y uno de sus archivos.
+
+**Guion para Qwen3-TTS:**
+> Para terminar, hablemos de confianza.
+>
+> TapKeyPass es código abierto, bajo la licencia AGPL. Cada aplicación muestra dónde está su código. Y si alguien ofrece una versión modificada, aunque sea como un servicio en internet, tiene que publicar sus cambios.
+>
+> ¿Encontraste un fallo de seguridad? Hay un correo para reportarlo, con respuesta en dos o tres días, y un archivo estándar en el sitio que lo dice.
+>
+> Los precios no están escondidos en el código. Viven en un archivo sencillo: eliges la moneda, el proveedor de pagos y el precio de cada plan. Si un enlace de pago no pertenece a tu proveedor, el sitio ni siquiera se compila.
+>
+> Y cada versión de la extensión se puede comprobar. La compilamos dos veces, desde cero, y la huella tiene que ser idéntica. Tú puedes repetirlo en tu computadora y compararla con la publicada.
+>
+> Además, cada versión trae su lista de materiales: todas las piezas de las que depende, con su licencia.
+>
+> No te pedimos que confíes. Te damos lo necesario para comprobarlo.
+
+---
+
+## Escena 18 — Listo para las Tiendas: Relay Público, Borrar tus Datos, Plus para Ti y Versiones Firmadas (16:00 – 17:15)
+
+**Acción en pantalla:** En la terminal, ejecutar `pnpm build` con `TKP_RELAY_URL` apuntando a un relay `ws://` y mostrar cómo se detiene; repetir con `wss://relay.tapkeypass.dev/ws` y abrir `apps/extension/dist/manifest.json` para mostrar que ya no pide permisos de sitio. En el teléfono, abrir **Sincronía → Tus datos en el relay**, tocar **Borrar mis datos del relay**, confirmar y verificar con la huella; mostrar el aviso «Listo». En el sitio, abrir **Borrar tus datos** desde el pie. En la terminal, crear una organización Plus con `planExpiresAt` y su código de dueño. Por último, en GitHub, abrir la versión `v1.0.0` y ejecutar `gh attestation verify` sobre el ZIP de Chrome.
+
+**Guion para Qwen3-TTS:**
+> Ya casi estamos en las tiendas. Faltaban cuatro detalles, y los resolvimos todos.
+>
+> El primero: la extensión que publicamos habla con un relay público y seguro. Si alguien intenta compilarla contra una dirección local, o sin cifrado, la compilación se detiene. Y la extensión de la tienda no pide permiso para leer ningún sitio al instalarse. Solo los que tú actives, uno por uno.
+>
+> El segundo: tus datos son tuyos. En la app, en Sincronía, hay un botón para borrar todo lo que el relay guarda de tu teléfono. Confirmas con tu huella y en un momento el relay te olvida. Tu bóveda no se toca: sigue cifrada en tu teléfono. Y si perdiste el teléfono, una página del sitio te explica qué hacer.
+>
+> El tercero: ahora puedes comprar Plus para ti solo, aunque uses un relay compartido. Tu compra es como una organización de una sola persona, con fecha de renovación. Si no renuevas, vuelves al plan básico del relay sin perder nada.
+>
+> Y el cuarto: cada versión sale firmada. Al publicar la versión uno punto cero punto cero, el propio sistema de integración continua compila, comprueba que la huella se repite y firma cada paquete. No hay una llave secreta que alguien pueda robar. Tú lo verificas con un solo comando.
+>
+> Hasta el lanzamiento, todo es la versión uno punto cero punto cero.

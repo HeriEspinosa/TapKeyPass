@@ -662,6 +662,143 @@ El acceso se **recalcula en cada petición** con la configuración vigente. En l
 
 ---
 
+## 4-decies. Licencia, Precios Configurables y Publicación Verificable (Fase 8)
+
+La Fase 8 no cambia el protocolo: prepara el producto para salir al público. Suma tres piezas: la licencia AGPL visible en cada aplicación, los precios fuera del código y una cadena de publicación que cualquiera puede comprobar (ADR-026).
+
+### 4-decies.1. Piezas
+
+| Pieza | Ubicación | Qué hace |
+| :--- | :--- | :--- |
+| Datos del proyecto | `packages/shared-types/src/common/project.ts` | `PROJECT`: licencia SPDX, URL del código, correo de seguridad y plazo de respuesta. Una sola fuente para las cinco aplicaciones. |
+| Esquema de precios | `packages/shared-types/src/core/pricing.ts` | `PricingConfigSchema`: moneda, proveedor, modo de cada plan, precios y enlaces de pago con lista de dominios por proveedor. |
+| Configuración de precios | `apps/web/config/pricing.json` | Lo que edita quien opera el sitio. Se valida al compilar; un error detiene el build. |
+| Oferta por plan | `apps/web/src/core/pricing.ts` | `planOffer`: traduce la configuración a lo que muestra cada tarjeta (gratis, por anunciar, contactar o precios con botón de pago). |
+| `security.txt` | `apps/web/src/app/.well-known/security.txt/route.ts` | Contacto de seguridad según RFC 9116, generado en el build con caducidad de 180 días. |
+| Aviso de licencia | Pie del sitio, de la consola, del popup de la extensión y de la pantalla Sincronía | Licencia y enlace al código fuente; el relay lo informa en `/health`. |
+| SBOM | `tools/release/sbom.mjs` + `licenses.mjs` | `pnpm sbom` (integrado, CycloneDX) por aplicación y control de licencias compatibles con la AGPL. |
+| ZIP reproducible | `tools/release/stored-zip.mjs` + `pack-extension.mjs` | ZIP sin compresión con entradas ordenadas y fecha fija, más `SHA256SUMS`. |
+
+### 4-decies.2. Del archivo de precios a la página
+
+```mermaid
+flowchart LR
+    J[apps/web/config/pricing.json] -->|build| Z{PricingConfigSchema}
+    Z -->|inválido| X[El build se detiene]
+    Z -->|válido| O[planOffer por plan]
+    O --> F[Gratis]
+    O --> A[Por anunciar]
+    O --> C[Contactar: correo o /business]
+    O --> P[Precios + botón de pago]
+    P -->|enlace https del proveedor| K[Pago alojado: Stripe, Mercado Pago, Paddle o Lemon Squeezy]
+    K -.->|sin webhooks| R[El operador asigna el plan: organización o relay dedicado]
+```
+
+El sitio sigue siendo estático y sin cookies: el pago ocurre en la página del proveedor, y TapKeyPass no recibe datos de tarjetas.
+
+### 4-decies.3. Publicación verificable
+
+```mermaid
+flowchart TD
+    B1[pnpm build + build:firefox] --> R1[pnpm release:extension]
+    R1 --> S1[SHA256SUMS]
+    S1 --> B2[Recompilar desde cero]
+    B2 --> R2[pnpm release:extension --check]
+    R2 -->|mismos SHA-256| OK[Paquetes + SHA256SUMS + SBOM como artefactos del CI]
+    R2 -->|distintos| FAIL[El CI falla]
+```
+
+Cualquier persona puede repetir el proceso desde la etiqueta de la versión y comparar el SHA-256 con el publicado (manual de usuario, «Verificar una versión»).
+
+### 4-decies.4. Límites conocidos (Fase 8)
+
+- Sin webhooks de pago: asignar el plan después de cobrar es manual.
+- El plan se asigna por organización (`PUT /v1/admin/orgs/:orgId`) o por relay (`RELAY_DEFAULT_PLAN`). El Plus individual llegó en la sección 4-undecies.
+- La reproducibilidad está comprobada con la misma versión de Node y de las dependencias del lockfile; el CI es la referencia.
+- Las tiendas vuelven a firmar el paquete: lo verificable es el ZIP enviado.
+- Aún sin auditoría externa; el alcance sugerido está en [THREAT_MODEL.md](THREAT_MODEL.md).
+
+---
+
+## 4-undecies. Salida a Tiendas: Perfil de Tienda, Borrado de Datos, Plus Individual y Firma en el CI
+
+Lo que faltaba para enviar la versión 1.0.0 a las tiendas. Todo el proyecto sigue en la versión **1.0.0** hasta la salida a producción.
+
+### 4-undecies.1. Perfil de compilación de la extensión
+
+```mermaid
+flowchart LR
+    ENV{¿TKP_RELAY_URL?} -->|no| DEV[Desarrollo: relay ws://127.0.0.1:8787/ws + permisos a localhost para el sandbox y la e2e]
+    ENV -->|sí| CHECK{releaseRelayUrlProblem}
+    CHECK -->|wss:// y dominio público| REL[Tienda: esa URL por defecto y manifiesto SIN host_permissions]
+    CHECK -->|local, sin TLS o inválida| STOP[La compilación se detiene]
+```
+
+| Pieza | Responsabilidad |
+| :--- | :--- |
+| `packages/shared-types/src/common/relay-url.ts` | `releaseRelayUrlProblem`: única regla de «relay de tienda» (`wss://`, sin credenciales, sin `localhost`, `*.local`, loopback ni redes privadas). |
+| `apps/extension/build-profile.ts` | Lee `TKP_RELAY_URL`, entrega las constantes de compilación (`define`) y ajusta el manifiesto al perfil. |
+| `apps/extension/src/common/build-flags.ts` | Único punto del código que lee esas constantes (`DEFAULT_RELAY_URL`, `LOCAL_SANDBOX_ENABLED`). |
+| `apps/mobile/app.config.ts` | Misma regla para `EXPO_PUBLIC_RELAY_URL` en el perfil `production` (copia vigilada por una prueba de paridad, porque el cargador de Expo no puede importar el paquete ESM). |
+| `turbo.json` | Declara `TKP_RELAY_URL` en el `build`: Turborepo filtra las variables que no se declaran. |
+
+Sin permisos de sitio fijos, la extensión sigue hablando con el relay: el WebSocket no los necesita y las llamadas HTTPS usan CORS (`RELAY_ALLOWED_ORIGINS` incluye `chrome-extension://*` y `moz-extension://*`).
+
+### 4-undecies.2. Borrar los datos del teléfono en el relay
+
+```mermaid
+sequenceDiagram
+    participant P as Persona
+    participant T as Teléfono
+    participant R as Relay
+    participant N as Navegadores y teléfonos vinculados
+    P->>T: «Borrar mis datos del relay» + biometría
+    T->>R: borrar respaldo en línea (si existe)
+    T->>N: aviso sellado de revocación y desvinculación
+    loop cada relay que usa el teléfono
+        T->>R: DELETE /v1/devices/me
+        R->>R: forgetDevice: sale de su organización (auditoría: member_left o device_revoked)
+        R->>R: borra sobres y tokens, después el dispositivo y su cuenta anónima
+    end
+    T->>T: olvida organización, testigo de auditoría y token push (solo si todo se borró)
+```
+
+- **Núcleo del teléfono:** `apps/mobile/src/core/relay-erasure.ts` fija el orden y el criterio de éxito; el almacén solo conecta los adaptadores.
+- **Relay:** `MailboxService.eraseSelf` usa el puerto `DeviceMembershipPort` (lo implementa `OrganizationService.forgetDevice`), así el buzón no conoce las organizaciones.
+- **Página web:** `/legal/deletion` (es/en), enlazada desde el pie, para el campo de Google Play.
+
+### 4-undecies.3. Plus individual y caducidad del plan
+
+- **Plus = organización de una persona.** `PLAN_MEMBER_LIMITS` limita Plus a 1 persona: no se crean más invitaciones ni se une nadie más, y no se puede bajar a Plus una organización con varias personas. Se reutiliza el mecanismo auditado de las organizaciones (código de un solo uso y atestaciones de doble firma) para agrupar el teléfono y los navegadores de esa persona.
+- **Caducidad:** `Organization.planExpiresAt` (migración aditiva `20261219000000_plan_expiry`). Plan efectivo = el contratado mientras no caduque; después, `RELAY_DEFAULT_PLAN`. Se aplica al buzón, a los límites de dispositivos y a las invitaciones.
+- **Respaldo en línea con el plan del teléfono:** `PUT /v1/recovery` acepta, opcionalmente, el token del teléfono; con él, el relay aplica el plan de ese teléfono. Solo lo presenta un teléfono que pertenece a una organización.
+
+### 4-undecies.4. Versión de tienda firmada por el CI
+
+```mermaid
+flowchart TD
+    TAG[git push de la etiqueta v1.0.0] --> V[pnpm release:version --tag]
+    V --> B[pnpm build con TKP_RELAY_URL]
+    B --> T[Pruebas + web-ext lint + SBOM]
+    T --> P1[release:extension --release]
+    P1 --> RB[Recompilar desde cero]
+    RB --> P2[release:extension --release --check]
+    P2 --> A[attest-build-provenance: ZIP, SHA256SUMS y SBOM]
+    A --> GH[Versión de GitHub con los archivos]
+```
+
+La firma es una atestación de procedencia de Sigstore emitida con la identidad OIDC del flujo: no hay claves privadas que custodiar, y cualquiera la comprueba con `gh attestation verify <archivo> --repo HeriEspinosa/TapKeyPass`.
+
+### 4-undecies.5. Límites conocidos
+
+- Un teléfono que solo está **pendiente de aprobación** no obtiene token y no puede borrarse solo: lo borra el operador (`/v1/admin/devices/:id/revoke`).
+- La auditoría de una organización conserva que el dispositivo salió (identificadores aleatorios, sin contenido); borrarla rompería su cadena.
+- Si quien borra era la única dueña de una organización de equipo, la organización queda sin dueño hasta que el operador nombre otro.
+- La renovación de Plus es manual (sin webhooks): el operador mueve `planExpiresAt`.
+- Las atestaciones gratuitas de GitHub exigen que el repositorio sea público.
+
+---
+
 ## 5. Flujo Completo de Operación en Tiempo Real
 
 ```mermaid

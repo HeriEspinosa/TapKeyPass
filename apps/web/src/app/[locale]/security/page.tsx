@@ -3,9 +3,10 @@
  * Autor: Ing. Heri Espinosa
  *
  * Secciones: dónde vive cada dato, capas, parámetros (leídos de las constantes del código), qué
- * ve el relay, afirmaciones verificables con evidencia y límites conocidos.
+ * ve el relay, afirmaciones verificables con evidencia, límites conocidos y (Fase 8) cómo
+ * reportar una vulnerabilidad.
  */
-import { CRYPTO_ALGORITHMS, DEVICE_IDENTITY, KEM_SUITES, MAILBOX } from '@tapkeypass/shared-types';
+import { CRYPTO_ALGORITHMS, DEVICE_IDENTITY, KEM_SUITES, MAILBOX, PROJECT } from '@tapkeypass/shared-types';
 import { CircleDot, Eye, Globe, KeyRound, Layers, type LucideIcon, Mail, Minus, PenLine, Smartphone } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -18,6 +19,7 @@ import { PrintButton } from '../../../components/atoms/PrintButton';
 import { ClaimCard } from '../../../components/molecules/ClaimCard';
 import { FeatureTile } from '../../../components/molecules/FeatureTile';
 import { SectionHeading } from '../../../components/molecules/SectionHeading';
+import { ButtonLink } from '../../../components/atoms/ButtonLink';
 import { DataResidencyTable } from '../../../components/organisms/DataResidencyTable';
 
 const LAYERS: readonly { id: 'channel' | 'identity' | 'vault' | 'mailbox' | 'passkeys' | 'phishing'; icon: LucideIcon }[] = [
@@ -159,6 +161,21 @@ export default async function SecurityPage({ params }: PageProps<'/[locale]/secu
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-labelledby="report-title" className="tkp-container pb-20">
+        <SectionHeading
+          id="report-title"
+          title={t('report.title')}
+          lead={t('report.lead', { min: PROJECT.SECURITY_RESPONSE_HOURS.MIN, max: PROJECT.SECURITY_RESPONSE_HOURS.MAX })}
+        />
+        <p className="mt-6 max-w-3xl leading-relaxed text-muted">{t('report.body')}</p>
+        <div className="mt-8 flex flex-wrap gap-4">
+          <ButtonLink href={`mailto:${PROJECT.SECURITY_CONTACT_EMAIL}`}>{t('report.email', { email: PROJECT.SECURITY_CONTACT_EMAIL })}</ButtonLink>
+          <ButtonLink href={`${siteConfig.sourceUrl}/blob/main/SECURITY.md`} variant="secondary">
+            {t('report.policy')}
+          </ButtonLink>
+        </div>
       </section>
     </>
   );

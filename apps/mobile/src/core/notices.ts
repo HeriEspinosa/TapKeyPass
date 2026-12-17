@@ -90,7 +90,10 @@ export type FlowNoticeCode =
   | 'org.inviteCreated'
   | 'org.roleChanged'
   | 'org.memberRemoved'
-  | 'org.auditTampered';
+  | 'org.auditTampered'
+  | 'account.erased'
+  | 'account.erasePartial'
+  | 'account.eraseCancelled';
 
 /** Códigos de error de dominio traducibles (`notices.error.<TapKeyPassErrorCode>`). */
 export type ErrorNoticeCode = `error.${TapKeyPassErrorCode}`;

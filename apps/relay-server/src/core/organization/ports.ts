@@ -11,7 +11,7 @@ import type { AuditEvent, OrgRole, Organization } from '@tapkeypass/shared-types
 
 export type OrganizationRecord = Organization;
 
-export type OrganizationPatch = Partial<Pick<Organization, 'name' | 'plan' | 'maxDevicesPerMember'>>;
+export type OrganizationPatch = Partial<Pick<Organization, 'name' | 'plan' | 'maxDevicesPerMember' | 'planExpiresAt'>>;
 
 export interface MemberRecord {
   readonly memberId: string;
@@ -65,6 +65,8 @@ export interface OrgDeviceRepository {
   attach: (deviceId: string, memberId: string, nowMs: number) => Promise<void>;
   memberOf: (deviceId: string) => Promise<string | null>;
   devicesOf: (memberId: string) => Promise<string[]>;
+  /** Separa un solo dispositivo de su miembro (si pertenecía a alguno). */
+  detach: (deviceId: string) => Promise<void>;
   detachAll: (memberId: string) => Promise<void>;
 }
 

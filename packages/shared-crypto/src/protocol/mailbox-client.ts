@@ -54,7 +54,10 @@ export interface MailboxApi {
   fetchPending: (origin: string, token: string) => Promise<PendingItem[]>;
   acknowledge: (origin: string, token: string, ids: readonly string[]) => Promise<void>;
   setPushToken: (origin: string, token: string, pushToken: string | null) => Promise<void>;
-  putRecovery: (origin: string, locator: RecoveryLocator, backup: RecoveryBackup) => Promise<void>;
+  /** Pide al relay que borre este dispositivo y su cuenta anónima (supresión). */
+  eraseDevice: (origin: string, token: string) => Promise<void>;
+  /** `token` (opcional): el plan que cuenta es el del dispositivo que sube el respaldo. */
+  putRecovery: (origin: string, locator: RecoveryLocator, backup: RecoveryBackup, token?: string) => Promise<void>;
   fetchRecovery: (origin: string, locator: RecoveryLocator) => Promise<RecoveryBackup>;
   deleteRecovery: (origin: string, locator: RecoveryLocator) => Promise<void>;
 }
@@ -239,6 +242,16 @@ export class MailboxDeviceClient {
   /** Activa (token) o desactiva (`null`) los avisos push en ese relay. */
   public async setPushToken(origin: string, pushToken: string | null): Promise<void> {
     await this.deps.api.setPushToken(origin, await this.accessToken(origin), pushToken);
+  }
+
+  /**
+   * Borra este dispositivo del relay (supresión) y olvida lo que este cliente sabía de él.
+   * Si la app vuelve a usar ese relay, el dispositivo se registra de nuevo como uno nuevo.
+   */
+  public async eraseRegistration(origin: string): Promise<void> {
+    await this.deps.api.eraseDevice(origin, await this.accessToken(origin));
+    this.tokenByOrigin.delete(origin);
+    this.registeredPrekeyByOrigin.delete(origin);
   }
 
   /**

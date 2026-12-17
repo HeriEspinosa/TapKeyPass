@@ -114,6 +114,8 @@ model Organization {
   plan                String        @db.VarChar(16)
   maxDevicesPerMember Int?
   createdAt           DateTime
+  /// Fin del periodo pagado (suscripciones); `null`: no caduca. Al pasar, rige el plan del relay.
+  planExpiresAt       DateTime?
   members             OrgMember[]
   invites             OrgInvite[]
   auditEvents         AuditEvent[]

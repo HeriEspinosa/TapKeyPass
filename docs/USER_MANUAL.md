@@ -486,6 +486,160 @@ Si tu proveedor llama a los grupos de otra forma, añade `"groupsClaim":"roles"`
 2. Toca **Descargar punto de control** y guarda el archivo en un lugar al que el relay no llegue (por ejemplo, el gestor documental de tu empresa). Hazlo de vez en cuando; por ejemplo, cada mes.
 3. Más adelante, en **Archivo de punto de control**, elige ese archivo y toca **Comprobar punto de control**. «Coincide» significa que la historia hasta ese evento no cambió. Si no coincide, alguien reescribió o borró eventos: avisa a quien opera el relay.
 
+## 9-sexdecies. Precios y Pagos del Sitio (para quien lo opera)
+
+Los precios y el proveedor de pagos no están en el código. Viven en un archivo que puedes cambiar sin programar: `apps/web/config/pricing.json`. Al compilar el sitio, ese archivo se valida; si tiene un error, el build se detiene y te dice qué campo está mal.
+
+### Paso 1: Elegir la moneda y el proveedor
+
+1. Abre `apps/web/config/pricing.json`.
+2. En `currency`, escribe el código de tres letras de tu moneda: `USD`, `MXN`, `EUR`, `COP`…
+3. En `provider`, escribe tu proveedor de pagos: `stripe`, `mercadopago`, `paddle` o `lemonsqueezy`. Si todavía no cobras, déjalo en `null`.
+
+### Paso 2: Decidir qué muestra cada plan
+
+Para cada plan de pago (`plus`, `teams` y `enterprise`) elige un modo:
+
+| Modo | Qué ve la persona en la página de precios |
+| :--- | :--- |
+| `toBeAnnounced` | «Precio por anunciar». Es el valor inicial. |
+| `contactSales` | Un botón para escribirte (al correo de contacto del sitio o, si no hay, a la página Empresas). |
+| `priced` | Los precios y, si los configuras, un botón de pago por cada precio. |
+
+### Paso 3: Escribir los precios y los enlaces de pago
+
+1. En tu proveedor, crea un **enlace de pago** (o «link de pago», «checkout») para cada precio. El pago ocurre en la página del proveedor: TapKeyPass nunca ve los datos de la tarjeta.
+2. Copia cada enlace en `checkoutUrl`. Debe empezar con `https://` y pertenecer al dominio de tu proveedor; si no, el build se detiene para que nadie termine pagando en un sitio ajeno.
+3. Puedes poner hasta tres precios por plan: `monthly` (mensual), `yearly` (anual) y `once` (pago único). Con `perSeat: true`, el precio se muestra «por persona».
+
+Ejemplo con Mercado Pago, Plus con precio mensual y anual, Equipos por persona y Enterprise con contacto:
+
+```json
+{
+  "currency": "MXN",
+  "provider": "mercadopago",
+  "plans": {
+    "plus": {
+      "mode": "priced",
+      "prices": [
+        { "period": "monthly", "amount": 59, "checkoutUrl": "https://mpago.la/ejemplo-mensual" },
+        { "period": "yearly", "amount": 590, "checkoutUrl": "https://mpago.la/ejemplo-anual" }
+      ]
+    },
+    "teams": {
+      "mode": "priced",
+      "prices": [{ "period": "monthly", "amount": 89, "perSeat": true, "checkoutUrl": "https://mpago.la/ejemplo-equipos" }]
+    },
+    "enterprise": { "mode": "contactSales" }
+  }
+}
+```
+
+### Paso 4: Compilar y publicar
+
+1. Ejecuta `pnpm --filter @tapkeypass/web build`. Si algo está mal, el mensaje indica el campo exacto (por ejemplo, `plans.plus.prices.0.checkoutUrl`).
+2. Publica la carpeta generada como siempre.
+
+### Paso 5: Activar el plan después de cobrar
+
+No hay conexión automática con el proveedor (no hay webhooks). Cuando recibas un pago:
+
+- **Equipos o Enterprise:** asigna el plan a la organización con la API de administración del relay:
+  `curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"plan":"teams"}' "https://<tu-relay>/v1/admin/orgs/<orgId>"`.
+- **Relay dedicado** (por ejemplo, una empresa con su propio relay): fija el plan de todo el relay con `RELAY_DEFAULT_PLAN` en su `.env`.
+- **Plus para una persona (Plus individual):** cada compra de Plus es una organización de una sola persona.
+  1. Crea la organización con el plan y el fin del periodo pagado (milisegundos desde 1970; por ejemplo, dentro de un mes):
+     `curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"name":"Plus · <referencia del pago>","plan":"plus","planExpiresAt":<fecha-fin-ms>}' "https://<tu-relay>/v1/admin/orgs"`.
+  2. Crea su código de dueño: `curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"role":"owner","ttlHours":720}' "https://<tu-relay>/v1/admin/orgs/<orgId>/invites"`.
+  3. Envía el código a quien pagó. En la app, en **Sincronía → Organización**, pega el código, escribe su nombre y toca **Unirme**. Después toca **Sumar mis dispositivos** para que su navegador también tenga Plus.
+  4. Plus admite una sola persona: el relay no deja crear un segundo código mientras el primero esté vigente o ya usado.
+  5. **Renovar:** mueve la fecha con `curl -X PUT ... -d '{"planExpiresAt":<nueva-fecha-ms>}' "https://<tu-relay>/v1/admin/orgs/<orgId>"`. Si no renuevas, al pasar la fecha rige el plan por defecto del relay; los datos de la persona no se tocan.
+
+## 9-septendecies. Reportar un Fallo de Seguridad
+
+Si encuentras un fallo de seguridad en TapKeyPass:
+
+1. **No lo publiques** en un issue, una red social ni un foro.
+2. Escribe a **ing.espinosareyes@gmail.com** con el asunto `[SEGURIDAD]` y un resumen corto.
+3. Explica qué componente está afectado, qué puede hacer un atacante y cómo reproducirlo.
+4. Recibirás respuesta en **48 a 72 horas**.
+
+Todos los detalles (alcance, plazos y la protección legal para quien investiga de buena fe) están en [SECURITY.md](../SECURITY.md). El sitio publica la misma información en formato estándar en `/.well-known/security.txt`.
+
+## 9-duodevicies. Verificar que una Versión de la Extensión Sale de este Código
+
+Cualquiera puede comprobar que el paquete de la extensión publicado se generó con el código público, sin cambios ocultos. Hay dos comprobaciones: la **firma** (rápida, dice quién lo compiló y desde qué código) y la **recompilación** (completa, repite el proceso).
+
+### Comprobación rápida: la firma del CI
+
+Cada versión se firma en el flujo de publicación del repositorio, sin claves privadas que alguien pueda robar.
+
+1. Descarga el ZIP de la versión del repositorio.
+2. Con la herramienta `gh` de GitHub, ejecuta:
+   `gh attestation verify tapkeypass-extension-chromium-1.0.0.zip --repo HeriEspinosa/TapKeyPass`
+3. Si responde que la verificación fue correcta, el archivo lo produjo el flujo `release.yml` de ese repositorio a partir de la etiqueta indicada. Si falla, no lo instales y repórtalo (sección 9-septendecies).
+
+### Publicar la versión (para quien mantiene el proyecto)
+
+1. Una sola vez, crea en GitHub la variable del repositorio `TKP_RELAY_URL` con la URL pública del relay (`wss://…/ws`).
+2. Crea la etiqueta: `git tag -a v1.0.0 -m "TapKeyPass 1.0.0"`, y súbela: `git push origin v1.0.0`.
+3. El flujo **TapKeyPass Release** hace todo lo demás: comprueba que todo el proyecto es la versión 1.0.0, compila la extensión de tienda, pasa las pruebas, empaqueta dos veces, firma y publica la versión con los archivos.
+4. Para probar el flujo sin publicar la versión definitiva, usa una etiqueta candidata, por ejemplo `v1.0.0-rc.1`: se publica como pre-versión.
+
+### Paso 1: Preparar el mismo entorno
+
+1. Instala Node.js 24 (la versión del CI) y pnpm 12.11.2.
+2. Clona el repositorio y entra en la etiqueta de la versión que quieres verificar, por ejemplo `v1.0.0`.
+
+### Paso 2: Compilar y empaquetar
+
+```powershell
+pnpm install --frozen-lockfile
+$env:TKP_RELAY_URL="<URL del relay que indica la versión>"
+pnpm build
+pnpm --filter @tapkeypass/extension build:firefox
+pnpm release:extension --release
+```
+
+### Paso 3: Comparar
+
+1. Abre `release/extension/SHA256SUMS`. Tiene una línea por paquete: el SHA-256 y el nombre del ZIP.
+2. Compáralo con el `SHA256SUMS` publicado en la versión del repositorio. Si los valores coinciden, el paquete publicado es idéntico, byte a byte, al que acabas de generar.
+3. Si no coinciden, repórtalo como un fallo de seguridad (sección 9-septendecies).
+
+Recuerda que las tiendas vuelven a firmar el paquete al publicarlo: lo que se compara es el ZIP adjunto a la versión, no el archivo instalado en tu navegador.
+
+### Lista de materiales (SBOM)
+
+Cada versión incluye un SBOM por aplicación en formato CycloneDX (`release/sbom/*.cdx.json`). Es la lista completa de dependencias de producción con su versión y su licencia. Lo generas tú con `pnpm release:sbom`, que además comprueba que todas las licencias son compatibles con la AGPL.
+
+## 9-undevicies. Borrar tus Datos del Relay
+
+TapKeyPass no tiene cuentas con correo ni contraseña: cada dispositivo se registra en el relay de forma anónima. Puedes borrar todo lo que el relay guarda de tu teléfono. Tu bóveda no se borra: sigue cifrada en el teléfono.
+
+### Paso 1: Abrir la opción
+
+1. Desbloquea la bóveda.
+2. Ve a la pestaña **Sincronía** y baja hasta **Tus datos en el relay**.
+3. Lee qué se borra y qué se conserva.
+
+### Paso 2: Confirmar
+
+1. Toca **Borrar mis datos del relay**.
+2. En el diálogo, toca **Borrar**.
+3. Verifica con tu huella o tu cara.
+
+### Paso 3: Qué hace la app
+
+1. Borra tu respaldo en línea. Si no hay conexión, se detiene aquí y no cambia nada.
+2. Avisa a tus navegadores de confianza y a tus otros teléfonos, y los desvincula.
+3. Pide a cada relay que usa tu teléfono que lo borre: lo separa de tu organización (si era tu último teléfono, sales de ella y de tu plan Plus), borra los mensajes cifrados pendientes, los tokens, el registro del teléfono y su cuenta anónima.
+4. Muestra «Listo: el relay ya no guarda datos de este teléfono». Si algún relay no respondió, lo indica: vuelve a intentarlo con conexión.
+
+### Sin el teléfono
+
+La página **Borrar tus datos** del sitio (`/es/legal/deletion`) explica qué hacer si perdiste el teléfono: los mensajes caducan solos a los 14 días; con tus 24 palabras puedes recuperar la bóveda en un teléfono nuevo y borrar desde ahí; y quien administra tu organización puede quitarte.
+
 ## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
@@ -521,7 +675,7 @@ Si tu proveedor llama a los grupos de otra forma, añade `"groupsClaim":"roles"`
 | La llave aparece en la bóveda, pero el sitio no la reconoce | La página canceló la operación antes de que confirmaras en el teléfono. | Borra esa llave en el teléfono y vuelve a crearla. |
 | El interruptor **TapKeyPass en este sitio** no se puede activar | El sitio no es `https://` o negaste el permiso. | Solo se admiten sitios HTTPS; vuelve a activarlo y acepta el permiso del navegador. |
 | El sitio público muestra «Estás sin conexión» | No hay red y esa página no estaba guardada en tu navegador. | Recupera la conexión y vuelve a abrirla; las páginas que ya visitaste sí funcionan sin red. |
-| En el sitio no aparecen los enlaces de contacto o de código fuente | Las variables `NEXT_PUBLIC_CONTACT_EMAIL` o `NEXT_PUBLIC_SOURCE_URL` están vacías. | Defínelas en `apps/web/.env.local` (ver `.env.example`) y vuelve a compilar el sitio. |
+| En el sitio no aparece el enlace de contacto | La variable `NEXT_PUBLIC_CONTACT_EMAIL` está vacía. | Defínela en `apps/web/.env.local` (ver `.env.example`) y vuelve a compilar el sitio. El enlace al código fuente aparece siempre (licencia AGPL); en una versión modificada, apúntalo a tu repositorio con `NEXT_PUBLIC_SOURCE_URL`. |
 | El build del sitio falla con un error de URL | `NEXT_PUBLIC_SITE_URL` no es una URL `http`/`https` válida, o `NEXT_PUBLIC_SOURCE_URL` no usa `https`. | Corrige el valor en `apps/web/.env.local`; el build se detiene a propósito para no publicar metadatos incorrectos. |
 | «Tu organización debe aprobar este dispositivo» | El relay de tu empresa exige aprobación y aún no te han aprobado. | Pide a tu administrador que lo apruebe y vuelve a intentarlo. |
 | «La política de tu organización no permite esta acción ahora» | Estás fuera del horario, en una red no autorizada o el relay llegó a su máximo de dispositivos. | Conéctate desde la red de la empresa o dentro del horario. Revocar un dispositivo y recuperar la bóveda funcionan siempre. |
@@ -537,6 +691,14 @@ Si tu proveedor llama a los grupos de otra forma, añade `"groupsClaim":"roles"`
 | Consola: «El proveedor de identidad o el relay no responden ahora» | La consola no alcanza el emisor OIDC o el relay, o el emisor configurado en el relay no coincide con el de la consola. | Revisa `CONSOLE_OIDC_ISSUER`, `CONSOLE_RELAY_URL` y el `issuer` de `/v1/admin/orgs/<orgId>/sso`: deben ser exactamente iguales. |
 | Consola: «No se pudo completar el inicio de sesión» | La URL de retorno no coincide con la registrada, o pasaron más de 10 minutos en el proveedor. | Registra `<CONSOLE_PUBLIC_URL>/api/auth/callback` tal cual y vuelve a intentarlo. |
 | Consola: no aparece el formulario de invitación | Tu rol de consola es `auditor` (solo lectura). | Pide al operador una concesión con rol `admin`. |
+| El build del sitio falla en `pricing.json` | Un campo no cumple las reglas: moneda que no es de tres letras, periodo repetido, importe con más de dos decimales, o un enlace de pago sin `https` o de un dominio que no es del proveedor elegido. | Corrige el campo que indica el mensaje (sección 9-sexdecies) y vuelve a compilar. |
+| `pnpm release:extension --check` dice «El empaquetado NO es reproducible» | La compilación de la extensión es más vieja que el código, o cambió la versión de Node o de las dependencias. | Vuelve a ejecutar `pnpm build` y el build de Firefox antes de empaquetar, con la misma versión de Node que el CI. |
+| `pnpm build`: «TKP_RELAY_URL no sirve para una versión de tienda» | La URL no es `wss://`, apunta a `localhost`, a una red privada o lleva credenciales. | Usa la URL pública del relay con TLS, por ejemplo `wss://relay.tudominio.com/ws`. Para desarrollo, no definas la variable. |
+| `pnpm release:extension --release`: «no es de tienda» | La extensión se compiló sin `TKP_RELAY_URL` (perfil de desarrollo, con permisos hacia `localhost`). | Define `TKP_RELAY_URL` y vuelve a ejecutar `pnpm build` y el build de Firefox. |
+| EAS: «EXPO_PUBLIC_RELAY_URL no sirve para la versión de tienda» | El perfil `production` de `eas.json` no tiene un relay público con TLS. | Corrige `EXPO_PUBLIC_RELAY_URL` en `apps/mobile/eas.json`. |
+| El flujo de publicación falla en «La etiqueta corresponde a la versión» | La etiqueta no es `v1.0.0` (ni `v1.0.0-rc.N`), o alguna pieza declara otra versión. | Ejecuta `pnpm release:version` para ver cuál difiere, corrígela y crea de nuevo la etiqueta. |
+| «Borrar mis datos del relay» dice que un relay no respondió | Sin conexión, o el teléfono está pendiente de aprobación en ese relay. | Vuelve a intentarlo con conexión. Si sigue pendiente de aprobación, pide al operador que lo borre. |
+| No puedo crear otro código en una organización Plus | Plus admite una sola persona y ya hay un código vigente o una persona unida. | Revoca el código vigente, o cambia el plan a Equipos si son varias personas. |
 | Consola o teléfono: «La cadena no coincide con tu punto de control» o alerta roja de auditoría | El relay reescribió o recortó la historia de la auditoría. | Conserva el archivo o el teléfono como prueba, avisa a quien opera el relay y revisa sus accesos a la base de datos. |
 
 ---

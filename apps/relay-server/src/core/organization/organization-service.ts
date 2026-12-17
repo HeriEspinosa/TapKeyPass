@@ -23,6 +23,11 @@
  * - Quitar a un miembro da de baja todos sus dispositivos en el relay. Salir voluntariamente
  *   solo los separa; con aprobación obligatoria vuelven a quedar pendientes.
  * - Cada cambio queda en la cadena de auditoría de la organización (solo metadatos).
+ * - Plan efectivo: el contratado mientras `planExpiresAt` no haya pasado; después, el plan por
+ *   defecto del relay. Plus admite UNA persona (`PLAN_MEMBER_LIMITS`): es el plan individual.
+ * - Borrar un dispositivo (`forgetDevice`, derecho de supresión): si era el último teléfono de
+ *   su persona, la persona sale de la organización aunque fuera la única dueña (el operador
+ *   puede nombrar otra); si no, solo se separa ese dispositivo.
  * - Las respuestas de error no distinguen «no existe» de «no es tuyo» (sin enumeración).
  */
 
@@ -39,8 +44,10 @@ import {
   ORG_ASSIGNABLE_ROLES,
   ORGANIZATION_LIMITS,
   PLAN_DEVICE_LIMITS,
+  PLAN_MEMBER_LIMITS,
   TapKeyPassError,
   isOrgManager,
+  isOrgPlanActive,
   type AuditAction,
   type AuditActor,
   type AuditEvent,
@@ -62,7 +69,7 @@ import {
 } from '@tapkeypass/shared-types';
 import { revokeDeviceData } from '../mailbox/mailbox-service.js';
 import type { DeviceRecord, MailboxRepositories, MailboxRuntimePort } from '../mailbox/ports.js';
-import type { PlanResolverPort } from '../policy/plan-resolver.js';
+import type { DeviceMembershipPort, PlanResolverPort } from '../policy/plan-resolver.js';
 import { buildAuditEvent, verifyAuditChain } from './audit-chain.js';
 import type { InviteRecord, MemberRecord, OrganizationRecord, OrganizationRepositories } from './ports.js';
 
@@ -124,7 +131,7 @@ function toInviteView(invite: InviteRecord): OrgInvite {
   return { inviteId: invite.inviteId, role: invite.role, createdAt: invite.createdAt, expiresAt: invite.expiresAt };
 }
 
-export class OrganizationService implements PlanResolverPort {
+export class OrganizationService implements PlanResolverPort, DeviceMembershipPort {
   private readonly deps: OrganizationServiceDeps;
 
   public constructor(deps: OrganizationServiceDeps) {
@@ -146,7 +153,7 @@ export class OrganizationService implements PlanResolverPort {
       return this.deps.options.defaultPlan;
     }
     const membership = await this.membershipOfDevice(deviceId);
-    return membership?.org.plan ?? this.deps.options.defaultPlan;
+    return membership ? this.effectivePlan(membership.org) : this.deps.options.defaultPlan;
   }
 
   public async roleFor(deviceId: string): Promise<OrgRole | null> {
@@ -162,6 +169,7 @@ export class OrganizationService implements PlanResolverPort {
       plan: request.plan,
       maxDevicesPerMember: request.maxDevicesPerMember,
       createdAt: this.now(),
+      planExpiresAt: request.planExpiresAt,
     };
     await this.repos.organizations.create(organization);
     await this.record(organization.orgId, { type: 'operator' }, 'org_created', { detail: organization.plan });
@@ -173,6 +181,10 @@ export class OrganizationService implements PlanResolverPort {
   }
 
   public async updateOrganization(orgId: string, patch: OrganizationUpdateRequest): Promise<Organization> {
+    const memberLimit = patch.plan === undefined ? null : PLAN_MEMBER_LIMITS[patch.plan];
+    if (memberLimit !== null && (await this.repos.members.listActive(orgId)).length > memberLimit) {
+      throw denied('La organización tiene más personas de las que admite ese plan.', 'member_limit');
+    }
     const updated = await this.repos.organizations.update(orgId, patch);
     if (!updated) {
       throw new TapKeyPassError('VALIDATION_ERROR', 'La organización no existe.');
@@ -217,8 +229,16 @@ export class OrganizationService implements PlanResolverPort {
     if (!this.canAssign(context, request.role)) {
       throw denied('Tu rol no puede invitar con ese rol.', 'role');
     }
-    const code = encodeBase64Url(this.deps.runtime.randomBytes(ORGANIZATION_LIMITS.INVITE_CODE_BYTES));
     const nowMs = this.now();
+    const memberLimit = PLAN_MEMBER_LIMITS[this.effectivePlan(context.org)];
+    if (memberLimit !== null) {
+      const members = await this.repos.members.listActive(context.org.orgId);
+      const pending = await this.repos.invites.listActive(context.org.orgId, nowMs);
+      if (members.length + pending.length >= memberLimit) {
+        throw denied('El plan de la organización no admite más personas.', 'member_limit');
+      }
+    }
+    const code = encodeBase64Url(this.deps.runtime.randomBytes(ORGANIZATION_LIMITS.INVITE_CODE_BYTES));
     const invite: InviteRecord = {
       inviteId: this.deps.runtime.randomUuid(),
       orgId: context.org.orgId,
@@ -339,6 +359,12 @@ export class OrganizationService implements PlanResolverPort {
     if (!invite || !org) {
       throw new TapKeyPassError('ORG_INVITE_INVALID', 'El código no es válido, ya se usó o caducó.');
     }
+    // Defensa en profundidad: la invitación ya respetó el límite al crearse, pero el plan pudo
+    // cambiar después o dos invitaciones pudieron competir.
+    const memberLimit = PLAN_MEMBER_LIMITS[this.effectivePlan(org)];
+    if (memberLimit !== null && (await this.repos.members.listActive(org.orgId)).length >= memberLimit) {
+      throw denied('El plan de la organización no admite más personas.', 'member_limit');
+    }
     const member: MemberRecord = {
       memberId: this.deps.runtime.randomUuid(),
       orgId: org.orgId,
@@ -443,6 +469,39 @@ export class OrganizationService implements PlanResolverPort {
     });
   }
 
+  /**
+   * Separa de su organización un dispositivo que se va a borrar del relay (`DeviceMembershipPort`).
+   * Si era el último teléfono activo de su persona, la persona sale de la organización: sin
+   * teléfono no queda nadie que firme atestaciones, y el derecho de supresión no puede depender
+   * de que exista otro dueño. Sus demás dispositivos se separan como en «Salir».
+   */
+  public async forgetDevice(deviceId: string): Promise<void> {
+    const membership = await this.membershipOfDevice(deviceId);
+    if (!membership) {
+      return;
+    }
+    const { member, org } = membership;
+    const memberDeviceIds = await this.repos.orgDevices.devicesOf(member.memberId);
+    const otherPhones = (await this.deps.mailbox.devices.findMany(memberDeviceIds)).filter(
+      (device) => device.deviceId !== deviceId && device.platform === 'mobile' && device.revokedAt === null,
+    );
+    const actor: AuditActor = { type: 'member', memberId: member.memberId };
+    if (otherPhones.length > 0) {
+      await this.repos.orgDevices.detach(deviceId);
+      await this.record(org.orgId, actor, 'device_revoked', { targetMemberId: member.memberId, targetDeviceId: deviceId });
+      return;
+    }
+    await this.repos.orgDevices.detachAll(member.memberId);
+    if (this.deps.options.deviceApproval) {
+      for (const memberDeviceId of memberDeviceIds.filter((id) => id !== deviceId)) {
+        await this.deps.mailbox.devices.setApproval(memberDeviceId, 'pending');
+        await this.deps.mailbox.tokens.revokeAllForDevice(memberDeviceId);
+      }
+    }
+    await this.repos.members.markRemoved(member.memberId, this.now());
+    await this.record(org.orgId, actor, 'member_left', { targetMemberId: member.memberId });
+  }
+
   /** Deja constancia de una aprobación o baja hecha por el operador sobre un dispositivo de una organización. */
   public async recordOperatorDeviceAction(deviceId: string, action: Extract<AuditAction, 'device_approved' | 'device_revoked'>): Promise<void> {
     const memberId = await this.repos.orgDevices.memberOf(deviceId);
@@ -506,6 +565,11 @@ export class OrganizationService implements PlanResolverPort {
     return member;
   }
 
+  /** Plan que se aplica hoy: el contratado mientras siga vigente; si caducó, el del relay. */
+  private effectivePlan(org: OrganizationRecord): PlanId {
+    return isOrgPlanActive(org, this.now()) ? org.plan : this.deps.options.defaultPlan;
+  }
+
   private async assertNotLastOwner(member: MemberRecord, message: string): Promise<void> {
     if (member.role === 'owner' && (await this.repos.members.countActiveOwners(member.orgId)) <= 1) {
       throw denied(message, 'last_owner');
@@ -522,7 +586,7 @@ export class OrganizationService implements PlanResolverPort {
     if (org.maxDevicesPerMember !== null && active.length >= org.maxDevicesPerMember) {
       throw exceeded();
     }
-    const planLimits = PLAN_DEVICE_LIMITS[org.plan];
+    const planLimits = PLAN_DEVICE_LIMITS[this.effectivePlan(org)];
     if (planLimits && active.filter((device) => device.platform === platform).length >= planLimits[platform]) {
       throw exceeded();
     }

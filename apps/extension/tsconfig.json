@@ -6,6 +6,6 @@
     "types": ["chrome", "vite/client"],
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite*.ts", "vitest.config.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite*.ts", "vitest.config.ts", "build-profile.ts"],
   "exclude": ["dist", "node_modules"]
 }

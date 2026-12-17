@@ -164,6 +164,14 @@ export function createPrismaMailboxRepositories(prisma: PrismaClient): MailboxRe
           data: { revokedAt: new Date(nowMs), pushToken: null },
         });
       },
+      erase: async (deviceId) => {
+        // La cuenta se crea con su dispositivo: borrarla elimina en cascada el dispositivo, sus
+        // sobres y su pertenencia a una organización.
+        const row = await prisma.device.findUnique({ where: { id: deviceId }, select: { accountId: true } });
+        if (row) {
+          await prisma.account.deleteMany({ where: { id: row.accountId } });
+        }
+      },
       countActive: async () => prisma.device.count({ where: { revokedAt: null } }),
       list: async (filter) => {
         const rows = await prisma.device.findMany({

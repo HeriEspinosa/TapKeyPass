@@ -55,6 +55,27 @@ export const PLAN_DEVICE_LIMITS: Readonly<Record<PlanId, Readonly<Record<DeviceP
 };
 
 /**
+ * Máximo de personas activas por organización según su plan (`null`: sin límite propio).
+ * Plus es individual: una compra de Plus es una organización de UNA persona, con todos sus
+ * dispositivos. Así el relay agrupa el teléfono y los navegadores de esa persona con el mismo
+ * mecanismo auditado de las organizaciones (invitación de un solo uso + atestaciones).
+ */
+export const PLAN_MEMBER_LIMITS: Readonly<Record<PlanId, number | null>> = {
+  free: null,
+  plus: 1,
+  teams: null,
+  enterprise: null,
+};
+
+/**
+ * ¿El plan contratado de la organización sigue vigente en `nowMs`? Sin fecha de caducidad
+ * (`planExpiresAt = null`) no caduca nunca. Al caducar, el relay aplica su plan por defecto.
+ */
+export function isOrgPlanActive(organization: Pick<Organization, 'planExpiresAt'>, nowMs: number): boolean {
+  return organization.planExpiresAt === null || organization.planExpiresAt > nowMs;
+}
+
+/**
  * Tipos de sobre que un rol no puede enviar. El lector no puede invitar a nadie a un espacio
  * ni entregar su clave; sí puede responder a una invitación y salir de un espacio.
  */
@@ -122,6 +143,11 @@ export const OrganizationSchema = z.object({
   plan: PlanIdSchema,
   maxDevicesPerMember: MaxDevicesPerMemberSchema.nullable(),
   createdAt: TIMESTAMP,
+  /**
+   * Fin del periodo pagado del plan (suscripciones), o `null` si no caduca. Un relay anterior a
+   * este campo no lo envía: se interpreta como `null`.
+   */
+  planExpiresAt: TIMESTAMP.nullable().default(null),
 });
 export type Organization = z.infer<typeof OrganizationSchema>;
 
@@ -175,15 +201,20 @@ export const OrganizationCreateRequestSchema = z.object({
   name: OrgNameSchema,
   plan: PlanIdSchema,
   maxDevicesPerMember: MaxDevicesPerMemberSchema.nullable().default(null),
+  planExpiresAt: TIMESTAMP.nullable().default(null),
 });
 export type OrganizationCreateRequest = z.infer<typeof OrganizationCreateRequestSchema>;
 
-/** Cambios del operador del relay (el plan es comercial: solo lo cambia el operador). */
+/**
+ * Cambios del operador del relay (el plan es comercial: solo lo cambia el operador). Renovar una
+ * suscripción es mover `planExpiresAt`; `null` la deja sin caducidad.
+ */
 export const OrganizationUpdateRequestSchema = z
   .object({
     name: OrgNameSchema.optional(),
     plan: PlanIdSchema.optional(),
     maxDevicesPerMember: MaxDevicesPerMemberSchema.nullable().optional(),
+    planExpiresAt: TIMESTAMP.nullable().optional(),
   })
   .refine((value) => Object.values(value).some((field) => field !== undefined), 'Indica al menos un cambio');
 export type OrganizationUpdateRequest = z.infer<typeof OrganizationUpdateRequestSchema>;

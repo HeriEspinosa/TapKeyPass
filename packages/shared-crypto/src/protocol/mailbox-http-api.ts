@@ -171,8 +171,17 @@ export class FetchMailboxApi implements MailboxApi, RelayPolicyApi, Organization
     await this.call(origin, 'PUT', '/v1/devices/me/push-token', AnyOkSchema, { token, body: { token: pushToken } });
   }
 
-  public async putRecovery(origin: string, locator: Parameters<MailboxApi['putRecovery']>[1], backup: Parameters<MailboxApi['putRecovery']>[2]): Promise<void> {
-    await this.call(origin, 'PUT', '/v1/recovery', AnyOkSchema, { body: { ...locator, backup } });
+  public async eraseDevice(origin: string, token: string): Promise<void> {
+    await this.call(origin, 'DELETE', '/v1/devices/me', AnyOkSchema, { token });
+  }
+
+  public async putRecovery(
+    origin: string,
+    locator: Parameters<MailboxApi['putRecovery']>[1],
+    backup: Parameters<MailboxApi['putRecovery']>[2],
+    token?: string,
+  ): Promise<void> {
+    await this.call(origin, 'PUT', '/v1/recovery', AnyOkSchema, { body: { ...locator, backup }, ...(token ? { token } : {}) });
   }
 
   public async fetchRecovery(origin: string, locator: Parameters<MailboxApi['fetchRecovery']>[1]) {

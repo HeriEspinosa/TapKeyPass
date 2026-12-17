@@ -33,6 +33,7 @@
     "privacy": "Privacidad",
     "terms": "Términos",
     "cookies": "Cookies",
+    "deletion": "Borrar tus datos",
     "cta": "Conseguir TapKeyPass"
   },
   "Pages": {
@@ -83,6 +84,10 @@
     "cookies": {
       "title": "Política de cookies",
       "description": "Este sitio no usa cookies. Aquí explicamos qué guarda tu navegador y por qué."
+    },
+    "deletion": {
+      "title": "Borrar tus datos",
+      "description": "Cómo borrar los datos que el relay de TapKeyPass guarda de tus dispositivos, desde la app o sin ella."
     },
     "offline": {
       "title": "Sin conexión",
@@ -493,7 +498,14 @@
         }
       }
     },
-    "print": "Imprimir o guardar como PDF"
+    "print": "Imprimir o guardar como PDF",
+    "report": {
+      "title": "Reportar una vulnerabilidad",
+      "lead": "Si encuentras un fallo de seguridad, escríbenos antes de publicarlo. Respondemos en un plazo de {min} a {max} horas.",
+      "body": "Incluye los pasos para reproducirlo, la versión y el impacto que crees que tiene. Trabajaremos contigo en la corrección y, si quieres, te agradeceremos públicamente en la política de seguridad. Por ahora no hay recompensas económicas.",
+      "email": "Escribir a {email}",
+      "policy": "Leer la política de seguridad"
+    }
   },
   "Pricing": {
     "header": {
@@ -504,8 +516,22 @@
     "note": "TapKeyPass aún no está en las tiendas, así que hoy todas las funciones se pueden probar desde el código fuente. Los precios y los límites se aplicarán cuando lleguen los planes de pago.",
     "price": {
       "free": "Gratis",
-      "toBeAnnounced": "Precio por anunciar"
+      "toBeAnnounced": "Precio por anunciar",
+      "contactSales": "Hablemos"
     },
+    "period": {
+      "monthly": "{amount} / mes",
+      "yearly": "{amount} / año",
+      "once": "{amount} en un pago único"
+    },
+    "perSeat": "por persona",
+    "buy": {
+      "monthly": "Pagar mensual",
+      "yearly": "Pagar anual",
+      "once": "Comprar con pago único"
+    },
+    "buyA11y": "{action}: plan {plan}",
+    "paymentNote": "El pago lo procesa {provider} en su propia página: TapKeyPass no ve ni guarda los datos de tu tarjeta. Después del pago te enviamos un código de invitación; al escribirlo en tu teléfono (Sincronía › Organización), tu plan queda activo.",
     "status": {
       "available": "Disponible",
       "inDevelopment": "En desarrollo"
@@ -554,7 +580,9 @@
     },
     "cta": {
       "free": "Cómo empezar",
-      "paid": "Ver el roadmap"
+      "paid": "Ver el roadmap",
+      "contact": "Escríbenos",
+      "business": "Ver la página de empresas"
     }
   },
   "Business": {
@@ -669,7 +697,7 @@
       },
       "oneTimePayment": {
         "question": "¿Habrá un pago único?",
-        "answer": "Lo estamos evaluando junto con los precios de los planes. Lo anunciaremos en la página de Planes antes del lanzamiento."
+        "answer": "Si hay una opción de pago único, aparece en la página de Planes junto a los precios mensual y anual."
       },
       "selfHost": {
         "question": "¿Puedo instalar el relay en mi servidor?",
@@ -918,13 +946,21 @@
             "title": "El relay y el buzón cifrado",
             "body": "Para conectar tus dispositivos, el relay trata identificadores aleatorios de dispositivo, claves públicas, los metadatos de cada sobre cifrado (remitente, destinatario, tipo, tamaño y caducidad), tu dirección IP y, si activas los avisos, un token de notificaciones push. Los sobres que nadie recoge se borran a los 14 días."
           },
+          "organizations": {
+            "title": "Organizaciones y consola de administración",
+            "body": "Si te unes a una organización, el relay guarda el nombre visible que elijas, tu rol, qué dispositivos son tuyos y un registro de auditoría con metadatos (quién, qué y cuándo; sin IPs ni contenido). Si entras a la consola de tu empresa con su inicio de sesión único, el relay guarda durante la sesión (como mucho una hora) tu identificador en el proveedor, tu correo si está verificado y tus grupos, solo para calcular tu acceso; en la auditoría queda una referencia seudónima, nunca tu correo."
+          },
+          "payments": {
+            "title": "Pagos",
+            "body": "Si compras un plan de pago, el cobro lo procesa el proveedor que indica la página de Planes, en su propia página y con su propia política de privacidad. TapKeyPass no recibe los datos de tu tarjeta; solo conserva lo necesario para activar tu plan (por ejemplo, el correo al que enviamos el código de invitación)."
+          },
           "breach": {
             "title": "Consulta de filtraciones",
             "body": "Cuando pides una consulta de filtraciones desde la pestaña Salud, el teléfono envía a un servicio público de filtraciones solo los 5 primeros caracteres del hash SHA-1 de cada contraseña. La comparación completa se hace en el teléfono."
           },
           "rights": {
             "title": "Tus derechos",
-            "body": "Como el contenido de tu bóveda no está en nuestros servidores, puedes borrarlo por completo desinstalando la app. Para eliminar los datos del relay, revoca tus dispositivos desde la app. Los datos de contacto del responsable se publicarán junto con la versión definitiva de esta política."
+            "body": "Como el contenido de tu bóveda no está en nuestros servidores, puedes borrarlo por completo desinstalando la app. Para borrar lo que guarda el relay, usa «Borrar mis datos del relay» en la app; la página «Borrar tus datos» explica cada paso, también si ya no tienes el teléfono. Los datos de contacto del responsable se publicarán junto con la versión definitiva de esta política."
           }
         }
       },
@@ -946,7 +982,7 @@
           },
           "license": {
             "title": "Licencia",
-            "body": "El código de TapKeyPass se distribuye bajo la licencia MIT. La marca, el logotipo y el nombre TapKeyPass no forman parte de esa licencia."
+            "body": "El código de TapKeyPass es software libre bajo la licencia GNU AGPL v3 o posterior: puedes usarlo, estudiarlo, modificarlo y compartirlo. Si ofreces una versión modificada como servicio en red, debes ofrecer su código a quienes la usen. La marca, el logotipo y el nombre TapKeyPass no forman parte de esa licencia."
           },
           "changes": {
             "title": "Cambios en estos términos",
@@ -969,6 +1005,36 @@
           "changes": {
             "title": "Si esto cambia",
             "body": "Si algún día el sitio necesitara cookies, lo indicaremos aquí y pediremos tu consentimiento antes de usar las que no sean imprescindibles."
+          }
+        }
+      },
+      "deletion": {
+        "title": "Borrar tus datos",
+        "intro": "TapKeyPass no tiene cuentas con correo ni contraseña: cada dispositivo se registra en el relay de forma anónima. Aquí explicamos qué datos guarda el relay y cómo borrarlos. Tu bóveda vive en tu teléfono y no forma parte de lo que guarda el relay.",
+        "sections": {
+          "what": {
+            "title": "Qué guarda el relay",
+            "body": "Por cada dispositivo: un identificador aleatorio y sus claves públicas, los mensajes cifrados que aún no recogió (caducan a los 14 días), un token de avisos push si los activaste, tu respaldo en línea cifrado si lo activaste y, si perteneces a una organización, tu nombre visible, tu rol y qué dispositivos son tuyos."
+          },
+          "phone": {
+            "title": "Desde la app del teléfono",
+            "body": "Abre TapKeyPass, ve a la pestaña Sincronía, baja hasta «Tus datos en el relay» y pulsa «Borrar mis datos del relay». Confirma y verifica con tu biometría. La app borra tu respaldo en línea, avisa y desvincula tus navegadores y tus otros teléfonos, separa ese teléfono de tu organización (si era tu último teléfono, sales de ella) y pide al relay que borre el registro de ese teléfono y su cuenta anónima. El borrado es inmediato. Tu bóveda sigue cifrada en el teléfono: para eliminarla también, desinstala la app."
+          },
+          "browser": {
+            "title": "Desde la extensión del navegador",
+            "body": "La extensión no guarda contraseñas. Al borrar tus datos desde el teléfono, la extensión recibe el aviso y olvida el vínculo. También puedes pulsar «Desvincular» en la extensión y después desinstalarla: el navegador borra todo lo que guardaba."
+          },
+          "withoutPhone": {
+            "title": "Si ya no tienes el teléfono",
+            "body": "El relay no sabe quién eres: no puede relacionar sus datos contigo sin tu teléfono. Los mensajes cifrados caducan solos a los 14 días. Si activaste el respaldo en línea, recupera la bóveda en un teléfono nuevo con tus 24 palabras y desde ahí borra tus datos. Si pertenecías a una organización, pide a quien la administra que te quite. Para cualquier duda, escríbenos a la dirección de contacto que aparece en este sitio."
+          },
+          "kept": {
+            "title": "Qué se conserva",
+            "body": "El registro de auditoría de una organización no se puede borrar sin romper su cadena de comprobación: conserva que tu dispositivo salió, con identificadores aleatorios y sin contenido, durante el tiempo que la organización lo necesite. Ninguna otra copia de tus datos queda en el relay."
+          },
+          "payments": {
+            "title": "Pagos",
+            "body": "Si compraste un plan, el proveedor de pagos que elegiste (por ejemplo Stripe, Mercado Pago, Paddle o Lemon Squeezy) conserva sus propios registros según sus obligaciones legales. Pídele a ese proveedor el borrado de tus datos de pago."
           }
         }
       }

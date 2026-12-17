@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ing. Heri Espinosa",
+  "license": "AGPL-3.0-or-later",
   "description": "Sitio público de TapKeyPass (Next.js App Router + next-intl + Serwist): producto, seguridad verificable, planes, preguntas frecuentes, roadmap y legal en español e inglés.",
   "scripts": {
     "dev": "next dev",

@@ -3,11 +3,21 @@
  * Autor: Ing. Heri Espinosa
  *
  * Los textos llegan ya traducidos desde la página (componente de servidor), así esta molécula
- * no depende de next-intl y se puede reutilizar en la futura consola.
+ * no depende de next-intl.
+ *
+ * Fase 8: con precios configurados, `priceLines` lista cada opción (mensual, anual, pago único) y
+ * `purchases` sustituye a la llamada a la acción por los botones de la página de pago del
+ * proveedor (uno por opción con enlace).
  */
 import { Check } from 'lucide-react';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { ButtonLink } from '../atoms/ButtonLink';
+
+export interface PlanCardPurchase {
+  readonly href: string;
+  readonly label: string;
+  readonly ariaLabel: string;
+}
 
 export interface PlanCardFeature {
   readonly id: string;
@@ -20,6 +30,10 @@ interface PlanCardProps {
   readonly name: string;
   readonly summary: string;
   readonly price: string;
+  /** Opciones de precio adicionales bajo el precio principal. */
+  readonly priceLines?: readonly string[];
+  /** Botones de compra (enlaces de pago del proveedor). */
+  readonly purchases?: readonly PlanCardPurchase[];
   readonly statusLabel: string;
   readonly available: boolean;
   readonly highlightedLabel?: string;
@@ -31,6 +45,8 @@ export function PlanCard({
   name,
   summary,
   price,
+  priceLines = [],
+  purchases = [],
   statusLabel,
   available,
   highlightedLabel,
@@ -48,6 +64,13 @@ export function PlanCard({
         {highlighted ? <StatusBadge tone="info">{highlightedLabel}</StatusBadge> : null}
       </div>
       <p className="mt-4 font-display text-2xl font-semibold text-ink">{price}</p>
+      {priceLines.length > 0 ? (
+        <ul className="mt-1 flex flex-col gap-0.5 text-sm text-muted">
+          {priceLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
       <p className="mt-2 text-muted">{summary}</p>
       <ul className="mt-6 flex flex-1 flex-col gap-3">
         {features.map((feature) => (
@@ -60,9 +83,25 @@ export function PlanCard({
           </li>
         ))}
       </ul>
-      <ButtonLink href={cta.href} variant={highlighted ? 'primary' : 'secondary'} className="mt-8 w-full">
-        {cta.label}
-      </ButtonLink>
+      {purchases.length > 0 ? (
+        <div className="mt-8 flex flex-col gap-3">
+          {purchases.map((purchase, index) => (
+            <ButtonLink
+              key={purchase.href}
+              href={purchase.href}
+              ariaLabel={purchase.ariaLabel}
+              variant={highlighted && index === 0 ? 'primary' : 'secondary'}
+              className="w-full"
+            >
+              {purchase.label}
+            </ButtonLink>
+          ))}
+        </div>
+      ) : (
+        <ButtonLink href={cta.href} variant={highlighted ? 'primary' : 'secondary'} className="mt-8 w-full">
+          {cta.label}
+        </ButtonLink>
+      )}
     </article>
   );
 }

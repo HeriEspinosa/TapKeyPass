@@ -23,12 +23,14 @@ import {
   type ExtensionEventCode,
   type ExtensionPublicState,
 } from '../../core/internal-messages.js';
+import { DEFAULT_RELAY_URL as PROFILE_RELAY_URL } from '../../common/build-flags.js';
 
 const STORAGE_LOCAL_RELAY_KEY = 'tapkeypass:relayUrl';
 const STORAGE_SESSION_CRYPTO_KEY = 'tapkeypass:sessionCrypto';
 const STORAGE_SESSION_PUBLIC_KEY = 'tapkeypass:publicState';
 
-export const DEFAULT_RELAY_URL = 'ws://127.0.0.1:8787/ws';
+/** Relay por defecto del perfil de compilación (local en desarrollo, público en tienda). */
+export const DEFAULT_RELAY_URL = PROFILE_RELAY_URL;
 
 /**
  * Construye un evento visible tipado para que el Popup lo traduzca.

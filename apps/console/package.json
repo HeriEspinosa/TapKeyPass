@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ing. Heri Espinosa",
+  "license": "AGPL-3.0-or-later",
   "description": "Consola de administración de organizaciones TapKeyPass (Next.js con servidor + SSO OIDC + MUI): miembros, invitaciones y auditoría verificada de forma independiente, en español e inglés.",
   "scripts": {
     "dev": "next dev -p 3200",

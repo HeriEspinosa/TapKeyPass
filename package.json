@@ -4,7 +4,7 @@
   "private": true,
   "description": "TapKeyPass: Gestor y sincronizador de credenciales E2EE híbrido post-cuántico (App Móvil Expo + Extensión MV3 + Relay Zero-Knowledge).",
   "author": "Ing. Heri Espinosa",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "packageManager": "pnpm@12.11.2",
   "engines": {
     "node": ">=22.0.0",
@@ -23,7 +23,11 @@
     "dev:mobile": "pnpm --filter @tapkeypass/mobile start",
     "dev:web": "pnpm --filter @tapkeypass/web dev",
     "dev:console": "pnpm --filter @tapkeypass/console dev",
-    "audit:security": "pnpm audit --audit-level=high"
+    "audit:security": "pnpm audit --audit-level=high",
+    "test:tools": "node --test tools/release/",
+    "release:sbom": "node tools/release/sbom.mjs",
+    "release:extension": "node tools/release/pack-extension.mjs",
+    "release:version": "node tools/release/check-version.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

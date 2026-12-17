@@ -18,6 +18,7 @@ export const SITE_PAGE_IDS = [
   'privacy',
   'terms',
   'cookies',
+  'deletion',
 ] as const;
 
 export type SitePageId = (typeof SITE_PAGE_IDS)[number];
@@ -49,6 +50,8 @@ export const SITE_PAGES: readonly SitePage[] = [
   { id: 'privacy', path: '/legal/privacy', placement: 'footer-legal', priority: 0.3, changeFrequency: 'yearly' },
   { id: 'terms', path: '/legal/terms', placement: 'footer-legal', priority: 0.3, changeFrequency: 'yearly' },
   { id: 'cookies', path: '/legal/cookies', placement: 'footer-legal', priority: 0.3, changeFrequency: 'yearly' },
+  // Google Play exige una página web para pedir el borrado de la cuenta y sus datos.
+  { id: 'deletion', path: '/legal/deletion', placement: 'footer-legal', priority: 0.3, changeFrequency: 'yearly' },
 ];
 
 /** Devuelve la página con ese id. Lanza si no existe (error de programación, no de usuario). */
@@ -65,7 +68,7 @@ export function pagesByPlacement(placement: SitePagePlacement): readonly SitePag
 }
 
 /** Documentos legales servidos por la ruta dinámica `/legal/[document]`. */
-export const LEGAL_DOCUMENT_IDS = ['privacy', 'terms', 'cookies'] as const;
+export const LEGAL_DOCUMENT_IDS = ['privacy', 'terms', 'cookies', 'deletion'] as const;
 export type LegalDocumentId = (typeof LEGAL_DOCUMENT_IDS)[number];
 
 export function isLegalDocumentId(value: string): value is LegalDocumentId {
@@ -74,10 +77,11 @@ export function isLegalDocumentId(value: string): value is LegalDocumentId {
 
 /** Secciones de cada documento legal (cada una tiene título y párrafos en i18n). */
 export const LEGAL_SECTIONS = {
-  privacy: ['site', 'product', 'relay', 'breach', 'rights'],
+  privacy: ['site', 'product', 'relay', 'organizations', 'payments', 'breach', 'rights'],
   terms: ['service', 'beta', 'responsibility', 'license', 'changes'],
   cookies: ['none', 'storage', 'changes'],
+  deletion: ['what', 'phone', 'browser', 'withoutPhone', 'kept', 'payments'],
 } as const satisfies Record<LegalDocumentId, readonly string[]>;
 
 /** Fecha de la última revisión de los borradores legales (ISO 8601). */
-export const LEGAL_LAST_UPDATED = '2026-12-16';
+export const LEGAL_LAST_UPDATED = '2026-12-17';

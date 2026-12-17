@@ -25,6 +25,8 @@ import { getMessages, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { resolveLocale } from '../../common/i18n/locale';
 import { NONCE_HEADER } from '../../common/security/csp';
+import { consoleConfig } from '../../common/config/console-config';
+import { ConsoleFooter } from '../../components/organisms/ConsoleFooter';
 import { MuiProvider } from '../../components/providers/MuiProvider';
 
 export async function generateMetadata({ params }: LayoutProps<'/[locale]'>): Promise<Metadata> {
@@ -67,6 +69,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
                 {t('skipToContent')}
               </a>
               {children}
+              <ConsoleFooter sourceUrl={consoleConfig().sourceUrl} />
             </NextIntlClientProvider>
           </MuiProvider>
         </AppRouterCacheProvider>

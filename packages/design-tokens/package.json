@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ing. Heri Espinosa",
+  "license": "AGPL-3.0-or-later",
   "description": "Tokens de diseño DTCG de la marca TapKeyPass (Dirección B · Llave): fuente única para la extensión (CSS/Tailwind), la web (CSS/MUI) y el móvil (TypeScript), con auditoría de contraste WCAG AA.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

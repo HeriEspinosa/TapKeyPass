@@ -16,9 +16,10 @@ import {
   Smartphone,
   Unlink,
 } from 'lucide-react';
-import { DEFAULT_KEM_SUITE, KEM_SUITE_DESCRIPTORS } from '@tapkeypass/shared-types';
+import { DEFAULT_KEM_SUITE, KEM_SUITE_DESCRIPTORS, PROJECT } from '@tapkeypass/shared-types';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DEFAULT_RELAY_URL } from '../../common/build-flags.js';
 import { usePopupStore } from '../../common/popup-store.js';
 import type { ExtensionPublicState } from '../../core/internal-messages.js';
 import { ActionButton } from '../atoms/ActionButton.js';
@@ -54,7 +55,7 @@ export const ExtensionPopup: React.FC = () => {
     applyPushedState,
   } = usePopupStore();
 
-  const [relayDraft, setRelayDraft] = useState<string>('ws://127.0.0.1:8787/ws');
+  const [relayDraft, setRelayDraft] = useState<string>(DEFAULT_RELAY_URL);
 
   useEffect(() => {
     void hydrate();
@@ -340,7 +341,11 @@ export const ExtensionPopup: React.FC = () => {
       </main>
 
       <footer className="border-t border-line pt-2 text-center text-[10px] text-muted">
-        TapKeyPass v1.0 · Ing. Heri Espinosa
+        TapKeyPass v1.0 · Ing. Heri Espinosa · {t('footer.license')} ·{' '}
+        {/* Licencia AGPL: quien instala la extensión puede obtener su código fuente. */}
+        <a href={PROJECT.SOURCE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-ink underline">
+          {t('footer.source')}
+        </a>
       </footer>
     </div>
   );

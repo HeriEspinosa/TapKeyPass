@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "author": "Ing. Heri Espinosa",
+  "license": "AGPL-3.0-or-later",
   "description": "Aplicación móvil React Native Expo para bóveda cifrada PQ-E2EE, escáner QR, biometría y envío instantáneo de credenciales TapKeyPass.",
   "main": "expo-router/entry",
   "scripts": {

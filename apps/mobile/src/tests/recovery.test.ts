@@ -7,6 +7,7 @@
  * - Que el respaldo se actualice tras nuevos cambios sin volver a pedir el código.
  * - Que el teléfono nunca guarde las palabras, solo el localizador.
  * - Rechazo de códigos inválidos y protección contra sobrescribir una bóveda existente.
+ * - Que el respaldo presente el token del teléfono cuando lo hay (plan individual).
  */
 
 import {
@@ -24,7 +25,7 @@ const ORIGIN = 'https://relay.example.com';
 const FAST_KDF = { memoryKiB: 8_192, iterations: 2, parallelism: 1 } as const;
 
 /** Relay falso: solo implementa el respaldo de recuperación (igual que el real, por localizador). */
-function fakeRecoveryApi(): MailboxApi {
+function fakeRecoveryApi(uploadTokens: (string | undefined)[] = []): MailboxApi {
   const store = new Map<string, { authKeyB64: string; backup: RecoveryBackup }>();
   const notUsed = async (): Promise<never> => {
     throw new Error('No se usa en esta prueba.');
@@ -38,7 +39,9 @@ function fakeRecoveryApi(): MailboxApi {
     fetchPending: notUsed,
     acknowledge: notUsed,
     setPushToken: notUsed,
-    putRecovery: async (_origin, locator, backup) => {
+    eraseDevice: notUsed,
+    putRecovery: async (_origin, locator, backup, token) => {
+      uploadTokens.push(token);
       const existing = store.get(locator.recoveryId);
       if (existing && existing.authKeyB64 !== locator.authKeyB64) {
         throw new TapKeyPassError('MAILBOX_AUTH_FAILED', 'clave');
@@ -116,6 +119,29 @@ function login(serviceName: string) {
 }
 
 describe('Kit de recuperación en el teléfono', () => {
+  it('presenta el token del teléfono al subir el respaldo si hay uno (el plan es el de ese teléfono)', async () => {
+    const tokens: (string | undefined)[] = [];
+    const api = fakeRecoveryApi(tokens);
+    const phone = phoneDeps();
+    await phone.vault.unlock('prompt');
+    const origins: string[] = [];
+    const recovery = new RecoveryService({
+      api,
+      secrets: phone.secretStore,
+      keyring: phone.keyring,
+      storage: phone.storage,
+      kdfParams: FAST_KDF,
+      accessToken: async (origin) => {
+        origins.push(origin);
+        return origins.length === 1 ? 'token-del-telefono' : null;
+      },
+    });
+    await recovery.enableOnlineBackup(ORIGIN, recovery.generateWords('es'));
+    expect(await recovery.refreshOnlineBackup()).toBe(true);
+    expect(tokens).toEqual(['token-del-telefono', undefined]);
+    expect(origins).toEqual([ORIGIN, ORIGIN]);
+  });
+
   it('restaura la bóveda completa en un teléfono nuevo y sigue la actualización sin pedir el código', async () => {
     const api = fakeRecoveryApi();
     const oldPhone = phoneDeps();

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ing. Heri Espinosa",
+  "license": "AGPL-3.0-or-later",
   "description": "Extensión de navegador Chrome Manifest V3 para emparejamiento QR PQ-E2EE, detección visual de formularios e inyección instantánea de credenciales TapKeyPass.",
   "scripts": {
     "dev": "vite build --watch",

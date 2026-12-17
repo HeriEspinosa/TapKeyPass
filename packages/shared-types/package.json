@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ing. Heri Espinosa",
+  "license": "AGPL-3.0-or-later",
   "description": "Contratos TypeScript estrictos, entidades de dominio y esquemas Zod compartidos para TapKeyPass.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

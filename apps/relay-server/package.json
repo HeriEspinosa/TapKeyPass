@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ing. Heri Espinosa",
+  "license": "AGPL-3.0-or-later",
   "description": "Servidor Relay WebSocket Zero-Knowledge para enrutamiento de paquetes PQ-E2EE de TapKeyPass.",
   "scripts": {
     "prisma:generate": "prisma generate",

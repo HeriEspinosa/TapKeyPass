@@ -22,3 +22,6 @@ Thumbs.db
 
 # Cliente Prisma generado (se regenera con `pnpm --filter @tapkeypass/relay-server prisma:generate`)
 apps/relay-server/src/generated/
+
+# Artefactos de publicación (SBOM, paquetes de la extensión y sus SHA-256): se generan en CI
+/release/

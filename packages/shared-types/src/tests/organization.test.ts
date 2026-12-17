@@ -23,7 +23,10 @@ import {
   OrgNameSchema,
   OrganizationUpdateRequestSchema,
   PLAN_DEVICE_LIMITS,
+  PLAN_MEMBER_LIMITS,
+  OrganizationSchema,
   auditEventHashInput,
+  isOrgPlanActive,
   canManageOrgRole,
   isOrgManager,
   type AuditEvent,
@@ -59,6 +62,29 @@ describe('roles de organización', () => {
   it('la atestación de organización viaja por el buzón sin depender del plan', () => {
     expect(MailboxItemKindSchema.options).toContain('org_attachment');
     expect(MAILBOX_KIND_FEATURE.org_attachment).toBeNull();
+  });
+});
+
+describe('plan individual y caducidad del plan', () => {
+  it('Plus es para una persona; los demás planes no limitan personas', () => {
+    expect(PLAN_MEMBER_LIMITS).toEqual({ free: null, plus: 1, teams: null, enterprise: null });
+  });
+
+  it('un plan sin fecha no caduca; con fecha vale hasta ese instante (exclusivo)', () => {
+    expect(isOrgPlanActive({ planExpiresAt: null }, Number.MAX_SAFE_INTEGER)).toBe(true);
+    expect(isOrgPlanActive({ planExpiresAt: 1_000 }, 999)).toBe(true);
+    expect(isOrgPlanActive({ planExpiresAt: 1_000 }, 1_000)).toBe(false);
+  });
+
+  it('una organización de un relay anterior (sin planExpiresAt) se lee como sin caducidad', () => {
+    const legacy = { orgId: crypto.randomUUID(), name: 'Agencia', plan: 'plus', maxDevicesPerMember: null, createdAt: 1 };
+    expect(OrganizationSchema.parse(legacy).planExpiresAt).toBeNull();
+  });
+
+  it('el operador puede renovar o quitar la caducidad', () => {
+    expect(OrganizationUpdateRequestSchema.parse({ planExpiresAt: 5_000 })).toEqual({ planExpiresAt: 5_000 });
+    expect(OrganizationUpdateRequestSchema.parse({ planExpiresAt: null })).toEqual({ planExpiresAt: null });
+    expect(OrganizationUpdateRequestSchema.safeParse({ planExpiresAt: -1 }).success).toBe(false);
   });
 });
 

@@ -1,9 +1,10 @@
 /**
- * Afirmaciones verificables: cada ruta de evidencia existe en el repositorio y cada afirmación
- * incluye al menos una prueba automática (no solo código).
+ * Afirmaciones verificables: cada ruta de evidencia existe en el repositorio, cada afirmación
+ * incluye al menos una prueba automática (no solo código) y `docs/CLAIMS.md` las documenta todas
+ * con las mismas rutas (Fase 8), así el documento público no puede quedar desactualizado.
  * Autor: Ing. Heri Espinosa
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -27,6 +28,16 @@ describe('afirmaciones verificables', () => {
         claim.evidence.some((path) => /\.(test|spec)\.ts$/.test(path)),
         claim.id,
       ).toBe(true);
+    }
+  });
+
+  it('docs/CLAIMS.md documenta cada afirmación con todas sus rutas de evidencia', () => {
+    const doc = readFileSync(join(REPO_ROOT, 'docs/CLAIMS.md'), 'utf8');
+    for (const claim of CLAIMS) {
+      expect(doc, claim.id).toContain(`## \`${claim.id}\``);
+      for (const path of claim.evidence) {
+        expect(doc, `${claim.id}: ${path}`).toContain(`\`${path}\``);
+      }
     }
   });
 

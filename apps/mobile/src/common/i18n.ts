@@ -39,6 +39,7 @@ const resources = {
         signupPrompt: 'Crear la cuenta de {{host}} con una contraseña nueva',
         passkeyCreatePrompt: 'Crear una llave de acceso para {{site}}',
         passkeySignInPrompt: 'Iniciar sesión en {{site}} con tu llave de acceso',
+        erasePrompt: 'Borrar los datos de este teléfono en el relay',
       },
       trust: {
         title: '¿Confías en este navegador?',
@@ -184,6 +185,8 @@ const resources = {
         lockNow: 'Bloquear bóveda ahora',
         languageLabel: 'Idioma de la aplicación',
         languageCurrent: 'Idioma actual: {{language}} (cambiar)',
+        licenseNotice: 'Software libre bajo la licencia GNU AGPL v3 o posterior.',
+        sourceCode: 'Ver el código fuente',
       },
       form: {
         newTitle: 'Nueva credencial',
@@ -337,6 +340,17 @@ const resources = {
           'Este teléfono ya tiene una bóveda. Si continúas, se reemplazará por la que vas a recuperar.',
         overwriteConfirm: 'Reemplazar',
         errorTitle: 'No se pudo recuperar',
+      },
+      relayAccount: {
+        title: 'Tus datos en el relay',
+        body: 'El relay guarda el registro anónimo de este teléfono (solo claves públicas), los mensajes cifrados pendientes, tu respaldo en línea y tu pertenencia a una organización. Puedes borrarlo todo.',
+        keeps: 'Tu bóveda no se borra: sigue cifrada en este teléfono. Se desvinculan tus navegadores y tus otros teléfonos.',
+        cta: 'Borrar mis datos del relay',
+        working: 'Borrando…',
+        confirmTitle: '¿Borrar tus datos del relay?',
+        confirmBody: 'Se borrarán tu respaldo en línea, tus vínculos con navegadores y teléfonos, la pertenencia de este teléfono a una organización (si es tu último teléfono, sales de ella y de tu plan Plus) y el registro de este teléfono. No se puede deshacer.',
+        confirmCta: 'Borrar',
+        cancel: 'Cancelar',
       },
       relayPolicy: {
         title: 'Políticas de tu organización',
@@ -506,6 +520,12 @@ const resources = {
           roleChanged: 'Rol de {{member}} actualizado.',
           memberRemoved: '{{member}} ya no pertenece a la organización.',
           auditTampered: 'Alerta: la auditoría de tu organización cambió hacia atrás (evento n.º {{seq}}).',
+        },
+        account: {
+          erased: 'Listo: el relay ya no guarda datos de este teléfono. Tu bóveda sigue aquí.',
+          erasePartial_one: 'Se borró casi todo, pero {{count}} relay no respondió. Vuelve a intentarlo con conexión.',
+          erasePartial_other: 'Se borró casi todo, pero {{count}} relays no respondieron. Vuelve a intentarlo con conexión.',
+          eraseCancelled: 'No se borró nada: falta la confirmación biométrica.',
         },
         relay: {
           connecting: 'Conectando al servidor relay cifrado...',
@@ -698,6 +718,7 @@ const resources = {
         signupPrompt: 'Create the account for {{host}} with a new password',
         passkeyCreatePrompt: 'Create a passkey for {{site}}',
         passkeySignInPrompt: 'Sign in to {{site}} with your passkey',
+        erasePrompt: 'Delete this phone’s data from the relay',
       },
       trust: {
         title: 'Do you trust this browser?',
@@ -843,6 +864,8 @@ const resources = {
         lockNow: 'Lock vault now',
         languageLabel: 'Application language',
         languageCurrent: 'Current language: {{language}} (change)',
+        licenseNotice: 'Free software under the GNU AGPL v3 or later.',
+        sourceCode: 'View the source code',
       },
       form: {
         newTitle: 'New credential',
@@ -994,6 +1017,17 @@ const resources = {
         overwriteBody: 'This phone already has a vault. If you continue, it will be replaced by the one you are recovering.',
         overwriteConfirm: 'Replace',
         errorTitle: 'Could not recover',
+      },
+      relayAccount: {
+        title: 'Your data on the relay',
+        body: 'The relay keeps this phone’s anonymous registration (public keys only), pending encrypted messages, your online backup and your membership in an organization. You can delete all of it.',
+        keeps: 'Your vault is not deleted: it stays encrypted on this phone. Your browsers and your other phones are unlinked.',
+        cta: 'Delete my data from the relay',
+        working: 'Deleting…',
+        confirmTitle: 'Delete your data from the relay?',
+        confirmBody: 'Your online backup, your links to browsers and phones, this phone’s membership in an organization (if it is your last phone, you leave it and your Plus plan) and this phone’s registration will be deleted. This cannot be undone.',
+        confirmCta: 'Delete',
+        cancel: 'Cancel',
       },
       relayPolicy: {
         title: 'Your organization policies',
@@ -1161,6 +1195,12 @@ const resources = {
           roleChanged: 'Role of {{member}} updated.',
           memberRemoved: '{{member}} no longer belongs to the organization.',
           auditTampered: 'Alert: your organization audit log changed backwards (event #{{seq}}).',
+        },
+        account: {
+          erased: 'Done: the relay no longer keeps any data from this phone. Your vault is still here.',
+          erasePartial_one: 'Almost everything was deleted, but {{count}} relay did not respond. Try again when online.',
+          erasePartial_other: 'Almost everything was deleted, but {{count}} relays did not respond. Try again when online.',
+          eraseCancelled: 'Nothing was deleted: biometric confirmation is missing.',
         },
         relay: {
           connecting: 'Connecting to the encrypted relay server...',

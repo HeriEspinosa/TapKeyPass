@@ -6,7 +6,12 @@
  * opcional viene vacía se trata como ausente: así el sitio oculta el enlace correspondiente en
  * lugar de publicar un `mailto:` o un enlace roto. Una URL mal formada detiene el build con un
  * mensaje claro, en vez de generar metadatos SEO incorrectos.
+ *
+ * Fase 8 (licencia AGPL): el enlace al código fuente se muestra SIEMPRE. Por defecto apunta al
+ * repositorio oficial (`PROJECT.SOURCE_URL`); quien publique una versión modificada debe poner
+ * en `NEXT_PUBLIC_SOURCE_URL` la dirección de su propio código.
  */
+import { PROJECT } from '@tapkeypass/shared-types';
 import { z } from 'zod';
 
 /** Convierte cadenas vacías o solo espacios en `undefined` antes de validar. */
@@ -25,7 +30,8 @@ export interface SiteConfig {
   /** Origen público sin barra final, por ejemplo `https://tapkeypass.example`. */
   readonly url: string;
   readonly contactEmail: string | undefined;
-  readonly sourceUrl: string | undefined;
+  /** Código fuente de esta versión del sitio (AGPL): siempre presente. */
+  readonly sourceUrl: string;
 }
 
 /** URL usada cuando no se define `NEXT_PUBLIC_SITE_URL` (desarrollo local). */
@@ -38,7 +44,7 @@ export function parseSiteConfig(env: SiteEnv): SiteConfig {
   return {
     url: url.origin,
     contactEmail: parsed.NEXT_PUBLIC_CONTACT_EMAIL,
-    sourceUrl: parsed.NEXT_PUBLIC_SOURCE_URL,
+    sourceUrl: parsed.NEXT_PUBLIC_SOURCE_URL ?? PROJECT.SOURCE_URL,
   };
 }
 

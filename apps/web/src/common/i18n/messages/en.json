@@ -33,6 +33,7 @@
     "privacy": "Privacy",
     "terms": "Terms",
     "cookies": "Cookies",
+    "deletion": "Delete your data",
     "cta": "Get TapKeyPass"
   },
   "Pages": {
@@ -83,6 +84,10 @@
     "cookies": {
       "title": "Cookie policy",
       "description": "This website uses no cookies. Here is what your browser stores and why."
+    },
+    "deletion": {
+      "title": "Delete your data",
+      "description": "How to delete the data the TapKeyPass relay keeps about your devices, with or without the app."
     },
     "offline": {
       "title": "Offline",
@@ -493,7 +498,14 @@
         }
       }
     },
-    "print": "Print or save as PDF"
+    "print": "Print or save as PDF",
+    "report": {
+      "title": "Report a vulnerability",
+      "lead": "If you find a security flaw, write to us before publishing it. We reply within {min} to {max} hours.",
+      "body": "Include the steps to reproduce it, the version and the impact you think it has. We'll work with you on the fix and, if you wish, thank you publicly in the security policy. There are no monetary rewards for now.",
+      "email": "Write to {email}",
+      "policy": "Read the security policy"
+    }
   },
   "Pricing": {
     "header": {
@@ -504,8 +516,22 @@
     "note": "TapKeyPass is not in the stores yet, so today every feature can be tried from source. Prices and limits will apply when the paid plans arrive.",
     "price": {
       "free": "Free",
-      "toBeAnnounced": "Price to be announced"
+      "toBeAnnounced": "Price to be announced",
+      "contactSales": "Let's talk"
     },
+    "period": {
+      "monthly": "{amount} / month",
+      "yearly": "{amount} / year",
+      "once": "{amount} one-time payment"
+    },
+    "perSeat": "per person",
+    "buy": {
+      "monthly": "Pay monthly",
+      "yearly": "Pay yearly",
+      "once": "Buy with a one-time payment"
+    },
+    "buyA11y": "{action}: {plan} plan",
+    "paymentNote": "Payment is processed by {provider} on its own page: TapKeyPass never sees or stores your card details. After payment we send you an invitation code; when you enter it on your phone (Sync › Organization), your plan becomes active.",
     "status": {
       "available": "Available",
       "inDevelopment": "In development"
@@ -554,7 +580,9 @@
     },
     "cta": {
       "free": "How to get started",
-      "paid": "See the roadmap"
+      "paid": "See the roadmap",
+      "contact": "Contact us",
+      "business": "See the business page"
     }
   },
   "Business": {
@@ -669,7 +697,7 @@
       },
       "oneTimePayment": {
         "question": "Will there be a one-time payment?",
-        "answer": "We are evaluating it along with plan prices. We will announce it on the Plans page before launch."
+        "answer": "If a one-time payment option exists, it appears on the Plans page next to the monthly and yearly prices."
       },
       "selfHost": {
         "question": "Can I run the relay on my own server?",
@@ -918,13 +946,21 @@
             "title": "The relay and the encrypted mailbox",
             "body": "To connect your devices, the relay handles random device identifiers, public keys, the metadata of each encrypted envelope (sender, recipient, type, size and expiry), your IP address and, if you turn notifications on, a push notification token. Envelopes nobody collects are deleted after 14 days."
           },
+          "organizations": {
+            "title": "Organizations and the admin console",
+            "body": "If you join an organization, the relay stores the display name you choose, your role, which devices are yours and an audit log of metadata (who, what and when; no IPs or content). If you sign in to your company's console with its single sign-on, the relay keeps for the session (one hour at most) your identifier at the provider, your email if verified and your groups, only to work out your access; the audit log keeps a pseudonymous reference, never your email."
+          },
+          "payments": {
+            "title": "Payments",
+            "body": "If you buy a paid plan, payment is processed by the provider shown on the Plans page, on its own page and under its own privacy policy. TapKeyPass does not receive your card details; it only keeps what is needed to activate your plan (for example, the email we send the invitation code to)."
+          },
           "breach": {
             "title": "Breach checks",
             "body": "When you request a breach check from the Health tab, the phone sends a public breach service only the first 5 characters of each password's SHA-1 hash. The full comparison happens on the phone."
           },
           "rights": {
             "title": "Your rights",
-            "body": "Since the contents of your vault are not on our servers, you can erase them completely by uninstalling the app. To remove your data from the relay, revoke your devices from the app. The controller's contact details will be published with the final version of this policy."
+            "body": "Because your vault content is not on our servers, you can delete it entirely by uninstalling the app. To delete what the relay keeps, use “Delete my data from the relay” in the app; the “Delete your data” page explains each step, including when you no longer have the phone. The controller’s contact details will be published with the final version of this policy."
           }
         }
       },
@@ -946,7 +982,7 @@
           },
           "license": {
             "title": "License",
-            "body": "The TapKeyPass code is distributed under the MIT license. The TapKeyPass brand, logo and name are not part of that license."
+            "body": "TapKeyPass code is free software under the GNU AGPL v3 or later: you may use, study, modify and share it. If you offer a modified version as a network service, you must offer its source code to its users. The TapKeyPass brand, logo and name are not part of that license."
           },
           "changes": {
             "title": "Changes to these terms",
@@ -969,6 +1005,36 @@
           "changes": {
             "title": "If this changes",
             "body": "If the site ever needed cookies, we would say so here and ask for your consent before using any that are not strictly necessary."
+          }
+        }
+      },
+      "deletion": {
+        "title": "Delete your data",
+        "intro": "TapKeyPass has no accounts with an email or password: each device registers anonymously on the relay. This page explains what the relay keeps and how to delete it. Your vault lives on your phone and is not part of what the relay keeps.",
+        "sections": {
+          "what": {
+            "title": "What the relay keeps",
+            "body": "For each device: a random identifier and its public keys, encrypted messages it has not collected yet (they expire after 14 days), a push notification token if you turned notifications on, your encrypted online backup if you turned it on and, if you belong to an organization, your display name, your role and which devices are yours."
+          },
+          "phone": {
+            "title": "From the phone app",
+            "body": "Open TapKeyPass, go to the Sync tab, scroll to “Your data on the relay” and tap “Delete my data from the relay”. Confirm and verify with your biometrics. The app deletes your online backup, notifies and unlinks your browsers and your other phones, detaches that phone from your organization (if it was your last phone, you leave it) and asks the relay to delete that phone’s registration and its anonymous account. Deletion is immediate. Your vault stays encrypted on the phone: to remove it as well, uninstall the app."
+          },
+          "browser": {
+            "title": "From the browser extension",
+            "body": "The extension does not keep passwords. When you delete your data from the phone, the extension receives the notice and forgets the link. You can also press “Unlink” in the extension and then uninstall it: the browser deletes everything it kept."
+          },
+          "withoutPhone": {
+            "title": "If you no longer have the phone",
+            "body": "The relay does not know who you are: it cannot link its data to you without your phone. Encrypted messages expire on their own after 14 days. If you turned on the online backup, restore the vault on a new phone with your 24 words and delete your data from there. If you belonged to an organization, ask whoever manages it to remove you. For any question, write to the contact address shown on this site."
+          },
+          "kept": {
+            "title": "What is kept",
+            "body": "An organization’s audit log cannot be deleted without breaking its verification chain: it keeps the fact that your device left, with random identifiers and no content, for as long as the organization needs it. No other copy of your data remains on the relay."
+          },
+          "payments": {
+            "title": "Payments",
+            "body": "If you bought a plan, the payment provider you chose (for example Stripe, Mercado Pago, Paddle or Lemon Squeezy) keeps its own records under its legal obligations. Ask that provider to delete your payment data."
           }
         }
       }

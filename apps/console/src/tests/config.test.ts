@@ -7,6 +7,7 @@
  * - El emisor OIDC sigue la misma regla que el relay (https o esta máquina).
  * - Los alcances deben incluir `openid`.
  */
+import { PROJECT } from '@tapkeypass/shared-types';
 import { describe, expect, it } from 'vitest';
 import { parseConsoleConfig } from '../common/config/console-config';
 
@@ -43,5 +44,12 @@ describe('configuración de la consola', () => {
     expect(() => parseConsoleConfig({ ...BASE, CONSOLE_OIDC_SCOPES: 'email profile' })).toThrow();
     expect(() => parseConsoleConfig({ ...BASE, CONSOLE_OIDC_CLIENT_ID: undefined })).toThrow();
     expect(parseConsoleConfig({ ...BASE, CONSOLE_OIDC_SCOPES: 'openid email groups' }).oidc.scopes).toBe('openid email groups');
+  });
+
+  it('enlaza al código fuente oficial salvo que la instalación indique el suyo (AGPL)', () => {
+    expect(parseConsoleConfig(BASE).sourceUrl).toBe(PROJECT.SOURCE_URL);
+    expect(parseConsoleConfig({ ...BASE, CONSOLE_SOURCE_URL: '' }).sourceUrl).toBe(PROJECT.SOURCE_URL);
+    expect(parseConsoleConfig({ ...BASE, CONSOLE_SOURCE_URL: 'https://git.example.com/fork' }).sourceUrl).toBe('https://git.example.com/fork');
+    expect(() => parseConsoleConfig({ ...BASE, CONSOLE_SOURCE_URL: 'http://git.example.com/fork' })).toThrow();
   });
 });

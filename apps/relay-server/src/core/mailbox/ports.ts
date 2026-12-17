@@ -47,6 +47,11 @@ export interface DeviceRepository {
   updatePushToken: (deviceId: string, pushToken: string | null) => Promise<void>;
   touch: (deviceId: string, nowMs: number) => Promise<void>;
   markRevoked: (deviceId: string, nowMs: number) => Promise<void>;
+  /**
+   * Borra el dispositivo y su cuenta anónima (con sus sobres). Supresión voluntaria: a diferencia
+   * de `markRevoked`, no queda ningún registro del dispositivo en el relay.
+   */
+  erase: (deviceId: string) => Promise<void>;
   /** Dispositivos no dados de baja (para `RELAY_POLICY_MAX_DEVICES`). */
   countActive: () => Promise<number>;
   /** Listado para la administración, del más reciente al más antiguo. */

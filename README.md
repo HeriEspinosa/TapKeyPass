@@ -3,7 +3,7 @@
 > **Gestor y sincronizador de credenciales con cifrado híbrido post-cuántico de extremo a extremo (PQ-E2EE): App Móvil React Native (Expo) + Extensión de Navegador Manifest V3 + Servidor Relay Zero-Knowledge.**
 
 **Autor:** Ing. Heri Espinosa  
-**Licencia:** MIT  
+**Licencia:** [AGPL-3.0-or-later](LICENSE) — código abierto; quien ofrezca una versión modificada, incluso como servicio en red, debe publicar su código.  
 **Stack principal:** TypeScript estricto · pnpm Workspaces + Turborepo · `@noble/post-quantum` (`ML-KEM-1024` / `ML-KEM-768`) · `@noble/curves` (`X25519`) · `@noble/ciphers` (`XChaCha20-Poly1305` / `AES-256-GCM`) · `@noble/hashes` (`Argon2id` / `HKDF-SHA256`) · Fastify 5 + WebSockets · Chrome Manifest V3 + React 19 + Tailwind CSS v4 · Next.js 16 (App Router) + next-intl + Serwist (sitio público) · React Native + Expo SDK 58 + Expo Router · Zod · Vitest · Tokens de diseño DTCG propios (`@tapkeypass/design-tokens`, WCAG AA)
 
 **Marca:** Dirección B · «Llave» — *tu teléfono es la llave*. Ver [design-app/BRAND.md](design-app/BRAND.md).
@@ -57,11 +57,19 @@ Tap_key_pass/
 │   └── console/           # Consola de administración Next.js 16 con servidor (SSO OIDC, MUI 9, CSP con nonce)
 ├── design-app/            # Referencia de diseño: BRAND.md y logos SVG fuente (design-app/logo/)
 ├── tools/brand/           # Generador de iconos PNG (extensión, app y PWA) a partir de los SVG de la marca
+├── tools/release/         # Publicación: SBOM CycloneDX con control de licencias y ZIP reproducible de la extensión
 ├── docs/
 │   ├── ARCHITECTURE.md    # Arquitectura Clean/Hexagonal y diagramas Mermaid
 │   ├── TECHNICAL.md       # Protocolo PQ-E2EE, decisiones ADRs, OWASP Top 10/MASVS y escalabilidad
 │   ├── USER_MANUAL.md     # Manual paso a paso para usuario final y solución de problemas
+│   ├── THREAT_MODEL.md    # Modelo de amenazas STRIDE y alcance sugerido de la auditoría externa
+│   ├── CLAIMS.md          # Afirmaciones públicas de seguridad con su código, prueba y forma de comprobarlas
+│   ├── LAUNCH_KIT.md      # Mensajes, textos de presentación, piezas gráficas y calendario de lanzamiento
+│   ├── store/             # Fichas para Chrome Web Store, Edge, AMO, Google Play y App Store
 │   └── VIDEO_SCRIPT_TTS.md# Guion narrativo estructurado para grabación con IA (Qwen3-TTS-12Hz-1.7B-Base)
+├── SECURITY.md            # Cómo reportar fallos de seguridad (respuesta en 48–72 h)
+├── CONTRIBUTING.md        # Cómo contribuir; CLA.md: acuerdo de licencia de contribución (borrador)
+├── LICENSE                # Texto oficial de la GNU AGPL v3
 ├── .env.example           # Plantilla de variables de entorno sin secretos
 └── package.json           # Scripts de orquestación Turborepo
 ```
@@ -163,6 +171,13 @@ pnpm build           # Compilación total de paquetes, servidor y extensión MV3
 pnpm --filter @tapkeypass/extension build:firefox  # Versión para Firefox en apps/extension/dist-firefox
 pnpm --filter @tapkeypass/extension lint:firefox   # Validación oficial de Mozilla (web-ext lint)
 pnpm audit:security  # Auditoría de dependencias sin vulnerabilidades High/Critical
+pnpm test:tools      # Pruebas de las herramientas de publicación (licencias y ZIP reproducible)
+pnpm release:sbom    # SBOM CycloneDX por aplicación en release/sbom/ y control de licencias compatibles con la AGPL
+pnpm release:extension          # ZIP de tienda (Chromium y Firefox) + SHA256SUMS en release/extension/
+pnpm release:extension --check  # Vuelve a empaquetar y exige los mismos SHA-256 (reproducibilidad)
+pnpm release:extension --release  # Exige el perfil de tienda (build con TKP_RELAY_URL, sin permisos hacia localhost)
+pnpm release:version            # Misma versión (1.0.0) en todos los package.json, el manifiesto y la app móvil
+$env:TKP_RELAY_URL="wss://relay.tudominio.com/ws"; pnpm build  # Extensión de tienda: relay público y sin permisos de sitio fijos
 pnpm brand:assets    # Regenera los iconos PNG de la extensión, la app y la PWA desde design-app/logo/*.svg
 pnpm brand:assets apps/web  # Solo los del sitio público (iconos PWA, favicon y logotipos de Prensa)
 ```
@@ -181,7 +196,7 @@ docker compose --profile tls up -d --build
 
 ### Empaquetado móvil nativo (EAS Build)
 
-Perfiles configurados en `apps/mobile/eas.json` (`development`, `preview` APK y `production` AAB/iOS):
+Perfiles configurados en `apps/mobile/eas.json` (`development`, `preview` APK y `production` AAB/iOS). En `production`, `app.config.ts` detiene la compilación si `EXPO_PUBLIC_RELAY_URL` no es `wss://` con un dominio público. El número de compilación lo lleva EAS (`appVersionSource: remote`):
 
 ```powershell
 cd apps/mobile
@@ -233,16 +248,71 @@ npx eas build --profile production --platform all
 - [x] **Consola con SSO sin secretos del operador:** el relay verifica el ID token (firma con las claves del proveedor, emisor, audiencia y menos de 5 minutos de antigüedad), no acepta el mismo token dos veces y recalcula el acceso en cada petición: quitar una concesión corta el acceso al momento. La consola solo guarda en una cookie `HttpOnly` el token opaco de su sesión.
 - [x] **CSP estricta con nonce en la consola:** cada respuesta trae un nonce nuevo; solo se ejecutan los scripts y estilos que lo llevan (incluidos los de MUI). La e2e comprueba que el navegador no bloquea nada y que un cierre de sesión enviado desde otro sitio se rechaza.
 - [x] **Auditoría anclada fuera del relay:** la consola recalcula la cadena por su cuenta, entrega puntos de control descargables y los comprueba; el teléfono de dueños y administradores guarda el último eslabón y avisa si el relay reescribe o recorta una historia ya vista.
+- [x] **Paquetes de la extensión reproducibles:** ZIP sin compresión, con entradas ordenadas y fecha fija; el CI compila dos veces y exige el mismo SHA-256. Cualquiera puede comprobar que el paquete de la tienda sale de este código.
+- [x] **SBOM y licencias (OWASP A06):** lista de materiales CycloneDX por aplicación; la publicación falla si una dependencia de producción no tiene licencia compatible con la AGPL.
+- [x] **Paquetes firmados por el CI:** al empujar la etiqueta `v1.0.0`, `.github/workflows/release.yml` compila con el perfil de tienda, empaqueta dos veces, exige el mismo SHA-256 y firma cada ZIP, el `SHA256SUMS` y los SBOM con una atestación de procedencia (Sigstore, sin claves que custodiar). Se verifica con `gh attestation verify`.
+- [x] **Versión de tienda sin permisos de desarrollo:** la extensión de tienda no declara permisos de sitio fijos y no puede compilarse contra un relay local ni sin TLS; la app móvil de producción tampoco.
+- [x] **Derecho de supresión:** «Borrar mis datos del relay» en la app borra el respaldo en línea, los vínculos, la pertenencia a la organización y el registro del teléfono con su cuenta anónima. La página web `/legal/deletion` explica el proceso, también sin el teléfono.
+- [x] **Divulgación responsable:** [SECURITY.md](SECURITY.md) y `/.well-known/security.txt` (RFC 9116) en el sitio, con respuesta en 48–72 horas y puerto seguro para la investigación de buena fe.
 - [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.
 
 ---
 
-## 6. Documentación Adicional
+## 6. Licencia, Precios y Publicación
+
+### Licencia
+
+TapKeyPass se publica bajo la **GNU Affero General Public License, versión 3 o posterior** ([LICENSE](LICENSE)). Las cinco aplicaciones muestran la licencia y un enlace al código fuente. El relay lo informa en `/health` (`license` y `source`).
+
+Si publicas una versión modificada, apunta ese enlace a tu propio repositorio con estas variables (todas opcionales; por defecto, el repositorio oficial):
+
+| Variable | Aplicación |
+| :--- | :--- |
+| `NEXT_PUBLIC_SOURCE_URL` | Sitio público |
+| `CONSOLE_SOURCE_URL` | Consola |
+| `RELAY_SOURCE_URL` | Relay |
+
+La extensión y la app móvil se compilan con el enlace de `PROJECT.SOURCE_URL` (`packages/shared-types/src/common/project.ts`): una versión modificada cambia ese valor.
+
+Las contribuciones requieren aceptar el acuerdo de contribución ([CLA.md](CLA.md), borrador para revisión legal). Ver [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Precios y pagos configurables
+
+Los precios y el proveedor de pagos **no están en el código**: viven en `apps/web/config/pricing.json`, validado con Zod al compilar el sitio. Un error en ese archivo detiene el build.
+
+- **Moneda:** código ISO 4217 (`USD`, `MXN`, `EUR`…).
+- **Proveedor:** `stripe`, `mercadopago`, `paddle`, `lemonsqueezy` o `null`.
+- **Cada plan de pago** (`plus`, `teams`, `enterprise`) es `toBeAnnounced`, `contactSales` o `priced`, con hasta tres precios (`monthly`, `yearly`, `once`), opción por puesto y un enlace de pago alojado por el proveedor.
+- Los enlaces de pago solo se aceptan si son `https` y pertenecen a un dominio del proveedor elegido.
+- No hay webhooks: después de cobrar, quien opera el relay asigna el plan con la API de administración, o a todo un relay dedicado con `RELAY_DEFAULT_PLAN`.
+- **Plus individual:** una compra de Plus es una organización de **una sola persona** (`PLAN_MEMBER_LIMITS`). El operador la crea con `POST /v1/admin/orgs` (`plan: "plus"` y `planExpiresAt`, el fin del periodo pagado), genera un código de dueño y se lo entrega a quien pagó, que lo usa en la app. Al caducar el periodo rige el plan por defecto del relay; renovar es mover `planExpiresAt` con `PUT /v1/admin/orgs/<orgId>`.
+- **Equipos y Enterprise:** la misma organización, con tantas personas como se inviten.
+
+El manual de usuario explica el procedimiento paso a paso (sección «Precios y pagos»).
+
+### Publicar una versión (firmada por el CI)
+
+Hasta la salida a producción, todo el proyecto es la versión **1.0.0** (`pnpm release:version` lo comprueba).
+
+1. Una sola vez: crear la variable del repositorio `TKP_RELAY_URL` (GitHub → Settings → Secrets and variables → Actions → Variables) con el relay público, por ejemplo `wss://relay.tapkeypass.dev/ws`.
+2. Crear y empujar la etiqueta: `git tag -a v1.0.0 -m "TapKeyPass 1.0.0"` y `git push origin v1.0.0`. Para probar el flujo antes, usar un candidato `v1.0.0-rc.1` (crea una pre-versión).
+3. El flujo `.github/workflows/release.yml` comprueba la versión, compila con el perfil de tienda, pasa las pruebas y `web-ext lint`, genera los SBOM, empaqueta de forma reproducible, **firma** los paquetes (atestación de procedencia con Sigstore) y crea la versión de GitHub con los ZIP, `SHA256SUMS` y los SBOM.
+4. Verificar cualquier archivo descargado: `gh attestation verify tapkeypass-extension-chromium-1.0.0.zip --repo HeriEspinosa/TapKeyPass`.
+5. Enviar a las tiendas los ZIP de esa versión con las fichas de [docs/store/](docs/store/). La app móvil se compila con `eas build --profile production`.
+
+---
+
+## 7. Documentación Adicional
 
 - [Marca y Guía de Estilo (design-app/BRAND.md)](design-app/BRAND.md)
 - [Arquitectura del Sistema (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md)
 - [Especificación Técnica y Seguridad (docs/TECHNICAL.md)](docs/TECHNICAL.md)
 - [Manual de Usuario Final (docs/USER_MANUAL.md)](docs/USER_MANUAL.md)
+- [Política de Seguridad (SECURITY.md)](SECURITY.md)
+- [Modelo de Amenazas STRIDE (docs/THREAT_MODEL.md)](docs/THREAT_MODEL.md)
+- [Afirmaciones Verificables (docs/CLAIMS.md)](docs/CLAIMS.md)
+- [Cómo Contribuir (CONTRIBUTING.md)](CONTRIBUTING.md) y [Acuerdo de Contribución (CLA.md)](CLA.md)
+- [Fichas de Tiendas (docs/store/)](docs/store/) y [Kit de Lanzamiento (docs/LAUNCH_KIT.md)](docs/LAUNCH_KIT.md)
 - [Guía de Presentación en Vivo y Teleprompter (docs/PRESENTATION_GUIDE.md)](docs/PRESENTATION_GUIDE.md)
 - [Guion Narrativo para Video IA — Qwen3-TTS (docs/VIDEO_SCRIPT_TTS.md)](docs/VIDEO_SCRIPT_TTS.md)
 

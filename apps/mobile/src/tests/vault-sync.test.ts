@@ -90,6 +90,7 @@ function fakeRelay(maxPending = 200) {
       queues.set(deviceId, (queues.get(deviceId) ?? []).filter((item) => !ids.includes(item.id)));
     },
     setPushToken: unused,
+    eraseDevice: unused,
     putRecovery: unused,
     fetchRecovery: unused,
     deleteRecovery: unused,

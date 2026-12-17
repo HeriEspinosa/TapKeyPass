@@ -27,6 +27,8 @@ import {
 } from '@tapkeypass/shared-crypto';
 import {
   RecoveryLocatorSchema,
+  type RecoveryBackup,
+  type RecoveryLocator,
   TapKeyPassError,
   type Argon2Params,
   type RecoveryWordlist,
@@ -47,6 +49,11 @@ export interface RecoveryServiceDeps {
   readonly secrets: SecretStorePort;
   readonly keyring: KeyringPort;
   readonly storage: EncryptedStoragePort;
+  /**
+   * Token del teléfono para ese relay, o `null` si no conviene presentarlo. Con token, el relay
+   * aplica el plan del teléfono (por ejemplo, su Plus individual) en lugar del plan por defecto.
+   */
+  readonly accessToken?: (origin: string) => Promise<string | null>;
   readonly now?: () => number;
   /** Solo para pruebas: parámetros Argon2id más rápidos. */
   readonly kdfParams?: Argon2Params;
@@ -97,7 +104,7 @@ export class RecoveryService {
         nowMs: this.now(),
         ...(this.deps.kdfParams ? { kdfParams: this.deps.kdfParams } : {}),
       });
-      await this.deps.api.putRecovery(origin, locator, backup);
+      await this.upload(origin, locator, backup);
       await this.writeLocator({ v: 1, origin, ...locator });
     } finally {
       zeroize(rootKey);
@@ -116,8 +123,14 @@ export class RecoveryService {
     }
     const locator = { recoveryId: stored.recoveryId, authKeyB64: stored.authKeyB64 };
     const current = await this.deps.api.fetchRecovery(stored.origin, locator);
-    await this.deps.api.putRecovery(stored.origin, locator, refreshRecoveryBackup(current, sealedVault, this.now()));
+    await this.upload(stored.origin, locator, refreshRecoveryBackup(current, sealedVault, this.now()));
     return true;
+  }
+
+  /** Sube el respaldo presentando el token del teléfono si hay uno disponible. */
+  private async upload(origin: string, locator: RecoveryLocator, backup: RecoveryBackup): Promise<void> {
+    const token = (await this.deps.accessToken?.(origin)) ?? undefined;
+    await this.deps.api.putRecovery(origin, locator, backup, token);
   }
 
   public async disableOnlineBackup(): Promise<void> {

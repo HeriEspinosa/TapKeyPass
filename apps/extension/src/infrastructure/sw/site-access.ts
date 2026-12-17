@@ -11,10 +11,12 @@
  * se registran también los scripts que envuelven `navigator.credentials`.
  */
 
+import { LOCAL_SANDBOX_ENABLED } from '../../common/build-flags.js';
+
 /** Identificador del registro dinámico del Content Script. */
 const AUTO_SCRIPT_ID = 'tapkeypass-auto';
 
-/** Permisos fijos del manifiesto (sandbox local): no cuentan como sitios activados. */
+/** Permisos fijos del manifiesto de desarrollo (sandbox local): no cuentan como sitios activados. */
 const STATIC_ORIGINS = new Set(['http://127.0.0.1/*', 'http://localhost/*']);
 
 /** Patrón de permiso de un origen, por ejemplo `https://ejemplo.com/*`. */
@@ -59,11 +61,12 @@ const PASSKEY_BRIDGE_ID = 'tapkeypass-passkey-bridge';
 
 /**
  * Orígenes donde se envuelve `navigator.credentials`: los sitios HTTPS activados por el usuario
- * y `localhost` (sandbox de desarrollo, ya permitido en el manifiesto). WebAuthn no admite
- * direcciones IP, así que `127.0.0.1` no se incluye.
+ * y, solo en el perfil de desarrollo, `localhost` (sandbox, permitido en ese manifiesto). La
+ * versión de tienda no pide permisos hacia `localhost`. WebAuthn no admite direcciones IP, así
+ * que `127.0.0.1` no se incluye.
  */
 export async function passkeyOrigins(): Promise<string[]> {
-  return [...(await grantedSiteOrigins()), 'http://localhost/*'];
+  return [...(await grantedSiteOrigins()), ...(LOCAL_SANDBOX_ENABLED ? ['http://localhost/*'] : [])];
 }
 
 /**

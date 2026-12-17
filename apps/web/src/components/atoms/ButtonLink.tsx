@@ -25,23 +25,30 @@ interface ButtonLinkProps {
   readonly variant?: ButtonVariant;
   readonly children: ReactNode;
   readonly className?: string;
+  /** Nombre accesible cuando el texto visible se repite entre tarjetas (p. ej. «Pagar mensual»). */
+  readonly ariaLabel?: string;
 }
 
 function isExternal(href: string): boolean {
   return href.startsWith('https://') || href.startsWith('mailto:');
 }
 
-export function ButtonLink({ href, variant = 'primary', children, className }: ButtonLinkProps) {
+export function ButtonLink({ href, variant = 'primary', children, className, ariaLabel }: ButtonLinkProps) {
   const classes = [BASE, VARIANTS[variant], className].filter(Boolean).join(' ');
   if (isExternal(href)) {
     return (
-      <a href={href} className={classes} rel={href.startsWith('https://') ? 'noopener noreferrer' : undefined}>
+      <a
+        href={href}
+        className={classes}
+        aria-label={ariaLabel}
+        rel={href.startsWith('https://') ? 'noopener noreferrer' : undefined}
+      >
         {children}
       </a>
     );
   }
   return (
-    <Link href={href} className={classes}>
+    <Link href={href} className={classes} aria-label={ariaLabel}>
       {children}
     </Link>
   );

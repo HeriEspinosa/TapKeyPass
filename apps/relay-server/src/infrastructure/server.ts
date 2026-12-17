@@ -28,6 +28,7 @@ import fastifyRateLimit from '@fastify/rate-limit';
 import fastifyWebsocket from '@fastify/websocket';
 import {
   KEM_SUITES,
+  PROJECT,
   PROTOCOL_VERSION,
   RelayClientMessageSchema,
   type RelayServerMessage,
@@ -233,6 +234,7 @@ export async function createRelayServer(
     push:
       overrides.push ?? (config.pushEnabled ? new ExpoPushNotifier(config.expoAccessToken) : new DisabledPushNotifier()),
     plans: organizations,
+    membership: organizations,
     options: {
       itemTtlMs: config.mailboxItemTtlMs,
       maxPendingPerDevice: config.mailboxMaxPending,
@@ -284,6 +286,9 @@ export async function createRelayServer(
       author: 'Ing. Heri Espinosa',
       protocolVersion: PROTOCOL_VERSION,
       zeroKnowledge: true,
+      // Licencia AGPL (sección 13): quien use este servicio puede obtener su código fuente.
+      license: PROJECT.LICENSE_SPDX,
+      source: config.sourceUrl,
       mailbox: prisma || overrides.mailboxRepositories ? 'persistent' : 'memory',
       metrics: hub.getMetrics(),
       timestamp: new Date().toISOString(),

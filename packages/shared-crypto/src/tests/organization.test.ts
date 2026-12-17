@@ -95,7 +95,7 @@ describe('firmas de organización', () => {
 describe('OrganizationClient', () => {
   const ORIGIN = 'https://relay.example.test';
   const MEMBERSHIP: OrgMembership = {
-    organization: { orgId: randomUuid(), name: 'Agencia Norte', plan: 'teams', maxDevicesPerMember: null, createdAt: NOW },
+    organization: { orgId: randomUuid(), name: 'Agencia Norte', plan: 'teams', maxDevicesPerMember: null, createdAt: NOW, planExpiresAt: null },
     member: {
       memberId: randomUuid(),
       role: 'owner',

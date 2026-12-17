@@ -1,0 +1,108 @@
+# ==============================================================================
+# TapKeyPass — Publicación de una versión con paquetes firmados por el CI
+# Autor: Ing. Heri Espinosa
+#
+# Se dispara al empujar una etiqueta `v*` (`v1.0.0`, o un candidato `v1.0.0-rc.1`).
+# 1. Comprueba que la etiqueta corresponde a la versión de TODO el proyecto (1.0.0).
+# 2. Compila la extensión con el perfil de tienda (`TKP_RELAY_URL`, variable del repositorio).
+# 3. Pruebas, versión para Firefox + `web-ext lint`, SBOM con licencias compatibles con la AGPL.
+# 4. Empaqueta, recompila desde cero y vuelve a empaquetar: los SHA-256 deben coincidir.
+# 5. Firma: atestación de procedencia (Sigstore, sin claves que custodiar) de cada ZIP, del
+#    SHA256SUMS y de cada SBOM, ligada a este flujo, este repositorio y este commit.
+# 6. Crea la versión de GitHub con los paquetes (pre-versión si la etiqueta es `-rc.N`).
+#
+# Verificar un paquete descargado:
+#   gh attestation verify tapkeypass-extension-chromium-1.0.0.zip --repo HeriEspinosa/TapKeyPass
+# Las atestaciones gratuitas requieren que el repositorio sea público.
+# ==============================================================================
+name: TapKeyPass Release
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Paquetes de tienda firmados y versión de GitHub
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # crear la versión de GitHub y adjuntar los paquetes
+      id-token: write # identidad OIDC del flujo para firmar con Sigstore
+      attestations: write # guardar las atestaciones de procedencia
+    env:
+      TKP_RELAY_URL: ${{ vars.TKP_RELAY_URL }}
+    steps:
+      - name: Checkout de la etiqueta
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - name: Configurar Node.js 24 con caché pnpm
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Instalar dependencias congeladas
+        run: pnpm install --frozen-lockfile
+
+      - name: La etiqueta corresponde a la versión de todo el proyecto
+        run: pnpm release:version --tag "$GITHUB_REF_NAME"
+
+      - name: Relay de producción definido (variable del repositorio TKP_RELAY_URL)
+        run: |
+          if [ -z "$TKP_RELAY_URL" ]; then
+            echo "::error::Define la variable del repositorio TKP_RELAY_URL (por ejemplo wss://relay.tu-dominio/ws)."
+            exit 1
+          fi
+
+      - name: Compilar con el perfil de tienda
+        run: pnpm build
+
+      - name: Pruebas unitarias e integración
+        run: pnpm test
+
+      - name: Versión para Firefox y validación de Mozilla
+        run: |
+          pnpm --filter @tapkeypass/extension build:firefox
+          pnpm --filter @tapkeypass/extension lint:firefox
+
+      - name: SBOM CycloneDX y licencias compatibles con la AGPL
+        run: pnpm release:sbom
+
+      - name: Empaquetado reproducible de tienda (dos builds, mismo SHA-256)
+        run: |
+          pnpm release:extension --release
+          pnpm --filter @tapkeypass/extension build
+          pnpm --filter @tapkeypass/extension build:firefox
+          pnpm release:extension --release --check
+
+      - name: Firmar paquetes, SHA256SUMS y SBOM (atestación de procedencia)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/extension/*.zip
+            release/extension/SHA256SUMS
+            release/sbom/*.cdx.json
+
+      - name: Crear la versión de GitHub con los paquetes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-rc.*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" \
+            release/extension/*.zip release/extension/SHA256SUMS release/sbom/*.cdx.json \
+            --title "TapKeyPass $GITHUB_REF_NAME" \
+            --notes "Paquetes de tienda reproducibles y firmados por el CI. Verifica cada archivo con: gh attestation verify <archivo> --repo $GITHUB_REPOSITORY" \
+            --verify-tag $prerelease

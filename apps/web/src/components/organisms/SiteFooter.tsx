@@ -22,9 +22,7 @@ export function SiteFooter() {
   const tCommon = useTranslations('Common');
 
   const resourceLinks: ExternalLink[] = [];
-  if (siteConfig.sourceUrl) {
-    resourceLinks.push({ href: siteConfig.sourceUrl, label: t('sourceCode') });
-  }
+  resourceLinks.push({ href: siteConfig.sourceUrl, label: t('sourceCode') });
   if (siteConfig.contactEmail) {
     resourceLinks.push({ href: `mailto:${siteConfig.contactEmail}`, label: t('contact') });
   }

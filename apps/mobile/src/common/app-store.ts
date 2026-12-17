@@ -78,6 +78,7 @@ import { parseStoredCheckpoint, witnessAudit, type AuditWitnessStatus } from '..
 import { canAdminister, needsAttestation } from '../core/organization.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
 import { RecoveryService } from '../core/recovery-service.js';
+import { eraseRelayData } from '../core/relay-erasure.js';
 import { shouldFetchRelayPolicy } from '../core/relay-policy.js';
 import { evaluateVaultHealth, type VaultHealthReport } from '../core/vault-health.js';
 import { SyncStateRepository } from '../core/sync-state.js';
@@ -153,6 +154,10 @@ const recoveryService = new RecoveryService({
   secrets: secretStore,
   keyring: keyringAdapter,
   storage: vaultStorage,
+  // Solo un teléfono de una organización (por ejemplo, un Plus individual) presenta su token al
+  // subir el respaldo: así el relay aplica su plan. Los demás no se registran solo por esto.
+  accessToken: async (origin) =>
+    (await secretStore.getSecret(ORG_MEMBER_ALIAS)) !== null ? mailboxClient.accessToken(origin) : null,
 });
 /** Nombre con el que este teléfono aparece ante el navegador y los demás teléfonos. */
 const DEVICE_LABEL = Platform.OS === 'ios' ? 'TapKeyPass iOS' : 'TapKeyPass Android';
@@ -362,6 +367,11 @@ interface MobileAppStore {
   /** Restaura la bóveda desde el relay con el código de 24 palabras (teléfono nuevo). */
   restoreFromRecovery: (input: string, overwrite: boolean) => Promise<void>;
   setPushEnabled: (enabled: boolean) => Promise<void>;
+  /**
+   * Borra los datos de este teléfono en el relay (respaldo en línea, vínculos, organización y
+   * registro) tras confirmar con biometría. La bóveda del teléfono no se toca.
+   */
+  eraseRelayAccount: () => Promise<void>;
   /** Teléfonos vinculados, invitaciones y roles en espacios sincronizados. */
   syncOverview: SyncOverview | null;
   refreshSyncOverview: () => Promise<void>;
@@ -1409,6 +1419,52 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
     await secretStore.saveSecret(PUSH_TOKEN_ALIAS, pushToken);
     await Promise.allSettled(origins.map((origin) => mailboxClient.setPushToken(origin, pushToken)));
     set({ pushEnabled: true, statusBanner: createNotice('push.enabled') });
+  },
+
+  eraseRelayAccount: async () => {
+    const auth = await biometricsAdapter.authenticate(i18n.t('biometric.erasePrompt'));
+    if (!auth.authenticated) {
+      set({ statusBanner: createNotice('account.eraseCancelled') });
+      return;
+    }
+    await get().refreshSyncOverview();
+    try {
+      const result = await eraseRelayData({
+        origins: () => [defaultRelayOrigin(), ...trustedOrigins(get().trustedDevices).keys()],
+        disableOnlineBackup: () => recoveryService.disableOnlineBackup(),
+        revokeBrowsers: async () => {
+          for (const device of [...get().trustedDevices]) {
+            await get().revokeTrustedDevice(device.deviceId);
+          }
+        },
+        unlinkPhones: async () => {
+          for (const phone of get().syncOverview?.linkedPhones ?? []) {
+            await vaultSync.unlinkPhone(phone.deviceId);
+          }
+        },
+        eraseDevice: (origin) => mailboxClient.eraseRegistration(origin),
+        forgetLocalRelayState: async () => {
+          await secretStore.deleteSecret(ORG_MEMBER_ALIAS);
+          await secretStore.deleteSecret(ORG_AUDIT_WITNESS_ALIAS);
+          await secretStore.deleteSecret(PUSH_TOKEN_ALIAS);
+          pushRegisteredAtAppRelay = false;
+        },
+      });
+      const complete = result.failed.length === 0;
+      set({
+        recoveryEnabled: false,
+        ...(complete
+          ? { pushEnabled: false, organization: null, orgMembers: [], orgInvites: [], auditWitness: null }
+          : {}),
+        statusBanner: complete
+          ? createNotice('account.erased')
+          : createNotice('account.erasePartial', { count: result.failed.length }),
+      });
+      await get().refreshSyncOverview();
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+      throw err;
+    }
   },
 
   refreshSyncOverview: async () => {

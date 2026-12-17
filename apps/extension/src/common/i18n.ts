@@ -13,6 +13,7 @@ const resources = {
   es: {
     translation: {
       appTitle: 'TapKeyPass',
+      footer: { license: 'AGPL-3.0', source: 'Código fuente' },
       subtitle: 'Sincronización PQ-E2EE ({{suite}})',
       status: {
         disconnected: 'Desconectado',
@@ -165,6 +166,7 @@ const resources = {
   en: {
     translation: {
       appTitle: 'TapKeyPass',
+      footer: { license: 'AGPL-3.0', source: 'Source code' },
       subtitle: 'PQ-E2EE Sync ({{suite}})',
       status: {
         disconnected: 'Disconnected',

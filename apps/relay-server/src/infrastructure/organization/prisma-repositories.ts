@@ -35,6 +35,7 @@ interface OrganizationRow {
   plan: string;
   maxDevicesPerMember: number | null;
   createdAt: Date;
+  planExpiresAt: Date | null;
 }
 
 interface MemberRow {
@@ -80,6 +81,7 @@ function toOrganization(row: OrganizationRow): OrganizationRecord {
     plan: parseColumn(PlanIdSchema, row.plan, 'Organization.plan'),
     maxDevicesPerMember: row.maxDevicesPerMember,
     createdAt: ms(row.createdAt),
+    planExpiresAt: row.planExpiresAt ? ms(row.planExpiresAt) : null,
   };
 }
 
@@ -153,6 +155,7 @@ export function createPrismaOrganizationRepositories(prisma: PrismaClient): Orga
             plan: organization.plan,
             maxDevicesPerMember: organization.maxDevicesPerMember,
             createdAt: new Date(organization.createdAt),
+            planExpiresAt: organization.planExpiresAt === null ? null : new Date(organization.planExpiresAt),
           },
         });
       },
@@ -171,6 +174,9 @@ export function createPrismaOrganizationRepositories(prisma: PrismaClient): Orga
             ...(patch.name !== undefined ? { name: patch.name } : {}),
             ...(patch.plan !== undefined ? { plan: patch.plan } : {}),
             ...(patch.maxDevicesPerMember !== undefined ? { maxDevicesPerMember: patch.maxDevicesPerMember } : {}),
+            ...(patch.planExpiresAt !== undefined
+              ? { planExpiresAt: patch.planExpiresAt === null ? null : new Date(patch.planExpiresAt) }
+              : {}),
           },
         });
         if (result.count === 0) {
@@ -216,6 +222,9 @@ export function createPrismaOrganizationRepositories(prisma: PrismaClient): Orga
       memberOf: async (deviceId) => (await prisma.orgDevice.findUnique({ where: { deviceId } }))?.memberId ?? null,
       devicesOf: async (memberId) =>
         (await prisma.orgDevice.findMany({ where: { memberId }, orderBy: { attachedAt: 'asc' } })).map((row) => row.deviceId),
+      detach: async (deviceId) => {
+        await prisma.orgDevice.deleteMany({ where: { deviceId } });
+      },
       detachAll: async (memberId) => {
         await prisma.orgDevice.deleteMany({ where: { memberId } });
       },

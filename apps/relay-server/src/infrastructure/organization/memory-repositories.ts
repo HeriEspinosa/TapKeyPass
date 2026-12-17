@@ -57,6 +57,7 @@ export function createMemoryOrganizationRepositories(): OrganizationRepositories
           ...(patch.name !== undefined ? { name: patch.name } : {}),
           ...(patch.plan !== undefined ? { plan: patch.plan } : {}),
           ...(patch.maxDevicesPerMember !== undefined ? { maxDevicesPerMember: patch.maxDevicesPerMember } : {}),
+          ...(patch.planExpiresAt !== undefined ? { planExpiresAt: patch.planExpiresAt } : {}),
         };
         organizations.set(orgId, updated);
         return updated;
@@ -84,6 +85,9 @@ export function createMemoryOrganizationRepositories(): OrganizationRepositories
         Array.from(deviceToMember.entries())
           .filter(([, owner]) => owner === memberId)
           .map(([deviceId]) => deviceId),
+      detach: async (deviceId) => {
+        deviceToMember.delete(deviceId);
+      },
       detachAll: async (memberId) => {
         for (const [deviceId, owner] of deviceToMember) {
           if (owner === memberId) {

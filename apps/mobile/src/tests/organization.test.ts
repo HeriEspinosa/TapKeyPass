@@ -29,7 +29,7 @@ function member(memberId: string, role: OrgRole, devices: OrgMember['devices'] =
 
 function membershipAs(role: OrgRole, devices: OrgMember['devices'] = []): OrgMembership {
   return {
-    organization: { orgId: '00000000-0000-4000-8000-000000000001', name: 'Agencia Norte', plan: 'teams', maxDevicesPerMember: null, createdAt: NOW },
+    organization: { orgId: '00000000-0000-4000-8000-000000000001', name: 'Agencia Norte', plan: 'teams', maxDevicesPerMember: null, createdAt: NOW, planExpiresAt: null },
     member: member('00000000-0000-4000-8000-000000000010', role, devices),
   };
 }

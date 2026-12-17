@@ -9,7 +9,8 @@
 
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { PROJECT } from '@tapkeypass/shared-types';
+import { Alert, Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMobileAppStore } from '../../src/common/app-store.js';
 import { useNoticeText } from '../../src/common/hooks/use-notice-text.js';
@@ -19,6 +20,7 @@ import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { LinkedPhonesCard } from '../../src/components/organisms/LinkedPhonesCard.js';
 import { OrganizationCard } from '../../src/components/organisms/OrganizationCard.js';
 import { RecoveryKitCard } from '../../src/components/organisms/RecoveryKitCard.js';
+import { RelayAccountCard } from '../../src/components/organisms/RelayAccountCard.js';
 import { RelayPolicyCard } from '../../src/components/organisms/RelayPolicyCard.js';
 import { SharedSpacesCard } from '../../src/components/organisms/SharedSpacesCard.js';
 import { TrustedDevicesCard } from '../../src/components/organisms/TrustedDevicesCard.js';
@@ -155,6 +157,8 @@ export default function SyncAndBackupScreen(): React.ReactElement {
           />
         </View>
 
+        <RelayAccountCard />
+
         <PrimaryButton
           label={t('sync.lockNow')}
           variant="danger"
@@ -163,6 +167,15 @@ export default function SyncAndBackupScreen(): React.ReactElement {
         />
 
         <Text style={styles.footer}>TapKeyPass v1.0 · Ing. Heri Espinosa</Text>
+        {/* Licencia AGPL: quien recibe la app puede obtener su código fuente. */}
+        <Text style={styles.footer}>{t('sync.licenseNotice')}</Text>
+        <Text
+          style={[styles.footer, styles.footerLink]}
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(PROJECT.SOURCE_URL)}
+        >
+          {t('sync.sourceCode')}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -222,5 +235,12 @@ const createStyles = (theme: MobileTheme) =>
     fontSize: 11,
     textAlign: 'center',
     marginTop: 8,
+  },
+  footerLink: {
+    fontFamily: theme.fonts.semibold,
+    color: theme.colors.brandInk,
+    textDecorationLine: 'underline',
+    minHeight: theme.touchTarget,
+    textAlignVertical: 'center',
   },
 });

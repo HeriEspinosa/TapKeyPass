@@ -32,7 +32,10 @@
       "teams": "Equipos",
       "enterprise": "Empresa"
     },
-    "readOnlyNotice": "Tu acceso es de solo lectura: puedes consultar, pero no cambiar nada."
+    "readOnlyNotice": "Tu acceso es de solo lectura: puedes consultar, pero no cambiar nada.",
+    "license": "TapKeyPass es software libre: puedes estudiar, modificar y compartir su código.",
+    "licenseName": "Licencia AGPL-3.0 o posterior",
+    "sourceCode": "Código fuente"
   },
   "Login": {
     "title": "Entra a la consola",

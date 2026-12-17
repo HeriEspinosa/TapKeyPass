@@ -1,6 +1,7 @@
 /**
- * Documentos legales (privacidad, términos y cookies) en una ruta dinámica generada de forma
- * estática. Cada documento muestra el aviso de «borrador pendiente de revisión legal».
+ * Documentos legales (privacidad, términos, cookies y borrado de datos) en una ruta dinámica
+ * generada de forma estática. Cada documento muestra el aviso de «borrador pendiente de revisión
+ * legal». «Borrar tus datos» es la página web de borrado que exige Google Play.
  * Autor: Ing. Heri Espinosa
  *
  * Las secciones se traducen en una rama por documento: así cada clave de texto se comprueba en
@@ -59,6 +60,12 @@ async function translateSections(document: LegalDocumentId): Promise<readonly Le
         id,
         title: t(`cookies.sections.${id}.title`),
         body: t(`cookies.sections.${id}.body`),
+      }));
+    case 'deletion':
+      return LEGAL_SECTIONS.deletion.map((id) => ({
+        id,
+        title: t(`deletion.sections.${id}.title`),
+        body: t(`deletion.sections.${id}.body`),
       }));
   }
 }

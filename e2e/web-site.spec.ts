@@ -11,6 +11,10 @@
  * 5. Navegación accesible: menú móvil (Escape devuelve el foco), pestañas con flechas y cambio
  *    de idioma que conserva la página.
  * 6. PWA: el service worker se registra y, sin conexión, sirve la página «sin conexión».
+ * 7. Fase 8: `/.well-known/security.txt` válido (RFC 9116) y el enlace al código fuente siempre
+ *    visible en el pie (oferta de código de la AGPL).
+ * 8. Salida a tiendas: la página «Borrar tus datos» (exigida por Google Play) se enlaza desde el
+ *    pie y explica el borrado desde la app y sin el teléfono.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -19,6 +23,7 @@ import { existsSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { SITE_PAGES } from '../apps/web/src/core/site-pages.js';
+import { PROJECT } from '../packages/shared-types/src/common/project.js';
 
 const WEB_DIR = resolve(import.meta.dirname, '../apps/web');
 const NEXT_BIN = resolve(WEB_DIR, 'node_modules/next/dist/bin/next');
@@ -149,6 +154,32 @@ test.describe('Fase 6 · sitio público', () => {
     const ogImage = await request.get(`${baseUrl}/en/og-image.png`);
     expect(ogImage.status()).toBe(200);
     expect(ogImage.headers()['content-type']).toBe('image/png');
+  });
+
+  test('security.txt (RFC 9116) y enlace al código fuente en el pie', async ({ request, page }) => {
+    const response = await request.get(`${baseUrl}/.well-known/security.txt`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toContain('text/plain');
+    const body = await response.text();
+    expect(body).toContain(`Contact: mailto:${PROJECT.SECURITY_CONTACT_EMAIL}`);
+    const expires = /^Expires: (.+)$/m.exec(body)?.[1];
+    expect(expires && Date.parse(expires) > Date.now()).toBe(true);
+    expect(body).toContain('Policy: https://');
+    expect(body).toContain('Preferred-Languages: es, en');
+
+    await page.goto(`${baseUrl}/en`);
+    const source = page.getByRole('contentinfo').getByRole('link', { name: 'Source code' });
+    await expect(source).toHaveAttribute('href', /^https:\/\//);
+  });
+
+  test('borrado de datos: enlazado desde el pie y con los pasos en la app (requisito de Google Play)', async ({ page }) => {
+    await page.goto(`${baseUrl}/es`);
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Borrar tus datos' }).click();
+    await expect(page).toHaveURL(`${baseUrl}/es/legal/deletion`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Borrar tus datos' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Desde la app del teléfono' })).toBeVisible();
+    await expect(page.getByText('«Borrar mis datos del relay»')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Si ya no tienes el teléfono' })).toBeVisible();
   });
 
   test('una ruta desconocida muestra el 404 en su idioma', async ({ page }) => {

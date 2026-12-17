@@ -12,10 +12,23 @@
  * - Plan por organización y lector sin permiso para invitar a espacios.
  * - Quitar a un miembro da de baja sus dispositivos.
  * - Auditoría: eventos esperados y cadena verificable.
+ * - Plan individual (Plus = una persona), caducidad y renovación del plan, y respaldo en línea
+ *   con el plan del teléfono que lo sube.
+ * - Supresión de un dispositivo: sale de su organización (aunque fuera la única dueña) y el relay
+ *   lo olvida por completo.
  */
 
-import { randomUuid, sealEnvelope, signOrgAttach, signOrgAttestation, signOrgEnroll } from '@tapkeypass/shared-crypto';
 import {
+  encodeBase64Url,
+  randomBytes,
+  randomUuid,
+  sealEnvelope,
+  signOrgAttach,
+  signOrgAttestation,
+  signOrgEnroll,
+} from '@tapkeypass/shared-crypto';
+import {
+  AdminDeviceListResponseSchema,
   AuditListResponseSchema,
   AuditVerifyResponseSchema,
   OrgInviteCreatedSchema,
@@ -23,11 +36,13 @@ import {
   OrgMembershipResponseSchema,
   OrganizationSchema,
   PrekeyLookupResponseSchema,
+  RECOVERY_BACKUP_FORMAT,
   type MailboxPayload,
   type OrgAttestation,
   type OrgMembership,
   type OrgRole,
   type PlanId,
+  type RecoveryBackup,
 } from '@tapkeypass/shared-types';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -72,8 +87,13 @@ export function defineOrganizationSuite(label: string, makeRepositories: () => O
     return call(relay.app, method, url, { token: ADMIN_TOKEN, ...(body === undefined ? {} : { body }) });
   }
 
-  async function createOrg(relay: RelayServerHandle, plan: PlanId = 'teams', maxDevicesPerMember: number | null = null): Promise<string> {
-    const created = await operator(relay, 'POST', '/v1/admin/orgs', { name: 'Agencia Norte', plan, maxDevicesPerMember });
+  async function createOrg(
+    relay: RelayServerHandle,
+    plan: PlanId = 'teams',
+    maxDevicesPerMember: number | null = null,
+    planExpiresAt: number | null = null,
+  ): Promise<string> {
+    const created = await operator(relay, 'POST', '/v1/admin/orgs', { name: 'Agencia Norte', plan, maxDevicesPerMember, planExpiresAt });
     expect(created.statusCode).toBe(201);
     return OrganizationSchema.parse((created.body as { organization: unknown }).organization).orgId;
   }
@@ -493,6 +513,117 @@ export function defineOrganizationSuite(label: string, makeRepositories: () => O
       expect(actions.at(-1)).toBe('member_removed');
       const verify = AuditVerifyResponseSchema.parse((await operator(relay, 'GET', `/v1/admin/orgs/${orgId}/audit/verify`)).body);
       expect(verify).toEqual({ ok: true, checked: actions.length, brokenAtSeq: null });
+      await relay.app.close();
+    });
+  });
+
+  describe('plan individual (Plus) y suscripciones', () => {
+    function recoveryUpload(nowMs: number) {
+      const backup: RecoveryBackup = {
+        format: RECOVERY_BACKUP_FORMAT,
+        wordlist: 'es',
+        kdf: 'ARGON2ID',
+        kdfParams: { memoryKiB: 8_192, iterations: 2, parallelism: 1 },
+        saltB64: encodeBase64Url(randomBytes(32)),
+        wrappedRootKey: { nonceB64: encodeBase64Url(randomBytes(24)), ciphertextB64: encodeBase64Url(randomBytes(48)) },
+        sealedVault: { format: 'opaque', revision: 1 },
+        updatedAt: nowMs,
+      };
+      return { recoveryId: encodeBase64Url(randomBytes(16)), authKeyB64: encodeBase64Url(randomBytes(32)), backup };
+    }
+
+    it('Plus admite una sola persona: una invitación pendiente o un miembro agotan el cupo', async () => {
+      const { relay } = await startRelay();
+      const plusOrg = await createOrg(relay, 'plus');
+      const code = await operatorInvite(relay, plusOrg, 'owner');
+      const second = await operator(relay, 'POST', `/v1/admin/orgs/${plusOrg}/invites`, { role: 'member' });
+      expect(second).toMatchObject({ statusCode: 403, body: { error: 'ORG_PERMISSION_DENIED' } });
+
+      const owner = await join(relay, code, 'Ana');
+      const fromOwner = await inviteAs(relay, await memberToken(relay, owner), 'member');
+      expect(fromOwner).toMatchObject({ statusCode: 403, body: { error: 'ORG_PERMISSION_DENIED' } });
+
+      // Bajar a Plus una organización con dos personas no se permite.
+      const teamsOrg = await createOrg(relay, 'teams');
+      await join(relay, await operatorInvite(relay, teamsOrg, 'owner'), 'Dueña');
+      await join(relay, await operatorInvite(relay, teamsOrg, 'member'), 'Luis');
+      const downgrade = await operator(relay, 'PUT', `/v1/admin/orgs/${teamsOrg}`, { plan: 'plus' });
+      expect(downgrade).toMatchObject({ statusCode: 403, body: { error: 'ORG_PERMISSION_DENIED' } });
+      await relay.app.close();
+    });
+
+    it('al caducar el plan rige el del relay; renovarlo lo devuelve. El respaldo usa el plan del teléfono', async () => {
+      const { relay, clock } = await startRelay({ RELAY_DEFAULT_PLAN: 'free' });
+      const orgId = await createOrg(relay, 'plus', null, NOW + 60_000);
+      const ana = await join(relay, await operatorInvite(relay, orgId, 'owner'), 'Ana');
+      const token = await memberToken(relay, ana);
+
+      // Sin token cuenta el plan del relay (Gratis); con el token del teléfono, su Plus.
+      const anonymous = await call(relay.app, 'PUT', '/v1/recovery', { body: recoveryUpload(NOW) });
+      expect(anonymous).toMatchObject({ statusCode: 403, body: { error: 'PLAN_FEATURE_UNAVAILABLE' } });
+      expect((await call(relay.app, 'PUT', '/v1/recovery', { token, body: recoveryUpload(NOW) })).statusCode).toBe(200);
+      // Un token inventado no se ignora: se rechaza.
+      expect((await call(relay.app, 'PUT', '/v1/recovery', { token: 'inventado', body: recoveryUpload(NOW) })).statusCode).toBe(401);
+
+      clock.now = NOW + 120_000;
+      const expired = await call(relay.app, 'PUT', '/v1/recovery', { token, body: recoveryUpload(clock.now) });
+      expect(expired).toMatchObject({ statusCode: 403, body: { error: 'PLAN_FEATURE_UNAVAILABLE' } });
+
+      const renewed = await operator(relay, 'PUT', `/v1/admin/orgs/${orgId}`, { planExpiresAt: NOW + 30 * 86_400_000 });
+      expect(OrganizationSchema.parse((renewed.body as { organization: unknown }).organization).planExpiresAt).toBe(NOW + 30 * 86_400_000);
+      expect((await call(relay.app, 'PUT', '/v1/recovery', { token, body: recoveryUpload(clock.now) })).statusCode).toBe(200);
+      await relay.app.close();
+    });
+  });
+
+  describe('supresión de un dispositivo (DELETE /v1/devices/me)', () => {
+    async function listedDeviceIds(relay: RelayServerHandle): Promise<string[]> {
+      const response = await operator(relay, 'GET', '/v1/admin/devices?includeRevoked=true');
+      return AdminDeviceListResponseSchema.parse(response.body).devices.map((device) => device.deviceId);
+    }
+
+    it('el último teléfono de la persona sale de su organización aunque sea la única dueña, y el relay lo olvida', async () => {
+      const { relay } = await startRelay();
+      const orgId = await createOrg(relay, 'plus');
+      const ana = await join(relay, await operatorInvite(relay, orgId, 'owner'), 'Ana');
+      const browser = await newBrowser(relay);
+      expect((await attach(relay, browser, attestationFor(ana, browser))).statusCode).toBe(200);
+      const phoneToken = await memberToken(relay, ana);
+
+      expect((await call(relay.app, 'DELETE', '/v1/devices/me', { token: phoneToken })).statusCode).toBe(200);
+      expect((await call(relay.app, 'GET', '/v1/org/me', { token: phoneToken })).statusCode).toBe(401);
+      expect(await listedDeviceIds(relay)).not.toContain(ana.phone.deviceId);
+
+      const browserToken = await login(relay.app, browser);
+      expect(OrgMembershipResponseSchema.parse((await call(relay.app, 'GET', '/v1/org/me', { token: browserToken })).body).membership).toBeNull();
+      const members = await operator(relay, 'GET', `/v1/admin/orgs/${orgId}/members`);
+      expect(OrgMemberListResponseSchema.parse(members.body).members).toHaveLength(0);
+
+      const actions = await auditActions(relay, orgId);
+      expect(actions.at(-1)).toBe('member_left');
+      const verify = AuditVerifyResponseSchema.parse((await operator(relay, 'GET', `/v1/admin/orgs/${orgId}/audit/verify`)).body);
+      expect(verify).toEqual({ ok: true, checked: actions.length, brokenAtSeq: null });
+      // El cupo de Plus queda libre para la misma persona con un teléfono nuevo.
+      expect((await operator(relay, 'POST', `/v1/admin/orgs/${orgId}/invites`, { role: 'owner' })).statusCode).toBe(201);
+      await relay.app.close();
+    });
+
+    it('si la persona tiene otro teléfono, solo se separa el que se borra', async () => {
+      const { relay } = await startRelay();
+      const orgId = await createOrg(relay);
+      const ana = await join(relay, await operatorInvite(relay, orgId, 'owner'), 'Ana');
+      const secondPhone = createTestDevice('mobile', NOW);
+      await register(relay, secondPhone);
+      expect((await attach(relay, secondPhone, attestationFor(ana, secondPhone))).statusCode).toBe(200);
+
+      const secondToken = await login(relay.app, secondPhone);
+      expect((await call(relay.app, 'DELETE', '/v1/devices/me', { token: secondToken })).statusCode).toBe(200);
+
+      const membership = OrgMembershipResponseSchema.parse(
+        (await call(relay.app, 'GET', '/v1/org/me', { token: await memberToken(relay, ana) })).body,
+      ).membership;
+      expect(membership?.member.devices.map((device) => device.deviceId)).toEqual([ana.phone.deviceId]);
+      expect((await auditActions(relay, orgId)).at(-1)).toBe('device_revoked');
       await relay.app.close();
     });
   });

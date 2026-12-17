@@ -1,13 +1,59 @@
 /**
  * Configuración dinámica de Expo SDK 58 por entorno para TapKeyPass Mobile.
  * Autor: Ing. Heri Espinosa
+ *
+ * Versión de tienda (`EXPO_PUBLIC_APP_ENV=production`, perfil `production` de `eas.json`): la
+ * compilación se detiene si `EXPO_PUBLIC_RELAY_URL` no es un relay público con TLS. Así nunca
+ * llega a las tiendas una app que apunte a `localhost` o a una red privada.
  */
 
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+const PRIVATE_IPV4 = [/^127\./, /^10\./, /^192\.168\./, /^169\.254\./, /^172\.(1[6-9]|2\d|3[01])\./, /^0\./];
+
+/**
+ * Mismas reglas que `releaseRelayUrlProblem` de `@tapkeypass/shared-types`. Se repiten aquí
+ * porque el cargador de configuración de Expo usa `require` y ese paquete solo publica ESM; la
+ * prueba `src/tests/app-config.test.ts` exige que ambas respuestas coincidan URL por URL.
+ */
+export function releaseRelayUrlProblem(raw: string): 'invalid' | 'insecure' | 'credentials' | 'local' | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return 'invalid';
+  }
+  if (url.search || url.hash) {
+    return 'invalid';
+  }
+  if (url.protocol !== 'wss:') {
+    return 'insecure';
+  }
+  if (url.username || url.password) {
+    return 'credentials';
+  }
+  const host = url.hostname.toLowerCase();
+  const isLocalName = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local');
+  const isLocalIpv6 = host.startsWith('[') && (host === '[::1]' || /^\[f[cd]/.test(host) || host.startsWith('[fe80'));
+  return isLocalName || isLocalIpv6 || PRIVATE_IPV4.some((pattern) => pattern.test(host)) ? 'local' : null;
+}
+
+/** Relay de la app: en producción es obligatorio y debe pasar `releaseRelayUrlProblem`. */
+export function resolveAppRelayUrl(appEnv: string, configured: string | undefined): string {
+  if (appEnv !== 'production') {
+    return configured ?? 'ws://127.0.0.1:8787/ws';
+  }
+  const problem = configured ? releaseRelayUrlProblem(configured) : 'invalid';
+  if (problem) {
+    throw new Error(`EXPO_PUBLIC_RELAY_URL no sirve para la versión de tienda (${problem}): usa wss:// y un dominio público.`);
+  }
+  return configured ?? '';
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const appEnv = process.env['EXPO_PUBLIC_APP_ENV'] ?? 'development';
   const suffix = appEnv === 'production' ? '' : `.${appEnv}`;
+  const relayUrl = resolveAppRelayUrl(appEnv, process.env['EXPO_PUBLIC_RELAY_URL']);
 
   return {
     ...config,
@@ -61,7 +107,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ],
     extra: {
       appEnv,
-      relayUrl: process.env['EXPO_PUBLIC_RELAY_URL'] ?? 'ws://127.0.0.1:8787/ws',
+      relayUrl,
       author: 'Ing. Heri Espinosa',
     },
   };

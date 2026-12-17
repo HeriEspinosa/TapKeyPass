@@ -58,6 +58,14 @@ export function createMemoryMailboxRepositories(): MailboxRepositories {
       updatePushToken: async (deviceId, pushToken) => updateDevice(deviceId, { pushToken }),
       touch: async (deviceId, nowMs) => updateDevice(deviceId, { lastSeenAt: nowMs }),
       markRevoked: async (deviceId, nowMs) => updateDevice(deviceId, { revokedAt: nowMs, pushToken: null }),
+      erase: async (deviceId) => {
+        devices.delete(deviceId);
+        for (const [id, item] of items) {
+          if (item.recipientDeviceId === deviceId) {
+            items.delete(id);
+          }
+        }
+      },
       countActive: async () => Array.from(devices.values()).filter((device) => device.revokedAt === null).length,
       list: async (filter) =>
         Array.from(devices.values())

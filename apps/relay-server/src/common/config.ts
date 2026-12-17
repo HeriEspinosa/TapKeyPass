@@ -16,6 +16,7 @@ import {
   SECURITY_LIMITS,
   WeekdaySchema,
   type AccessHours,
+  PROJECT,
 } from '@tapkeypass/shared-types';
 import { isIP } from 'node:net';
 import { z } from 'zod';
@@ -77,7 +78,7 @@ const RelayConfigSchema = z.object({
   port: z.coerce.number().int().min(0).max(65_535).default(8787),
   allowedOrigins: z
     .string()
-    .default('chrome-extension://*,http://localhost:5173,https://tapkeypass.local')
+    .default('chrome-extension://*,moz-extension://*,http://localhost:5173,https://tapkeypass.local')
     .transform((raw) =>
       raw
         .split(',')
@@ -152,6 +153,11 @@ const RelayConfigSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/, 'RELAY_ADMIN_TOKEN_SHA256 debe ser un SHA-256 en hexadecimal')
     .optional(),
+  /**
+   * Código fuente de ESTA instalación (licencia AGPL, sección 13). Por defecto, el repositorio
+   * oficial; quien despliegue una versión modificada debe poner aquí la dirección de su código.
+   */
+  sourceUrl: z.url({ protocol: /^https$/ }).default(PROJECT.SOURCE_URL),
 });
 
 export type RelayConfig = z.infer<typeof RelayConfigSchema>;
@@ -185,6 +191,7 @@ export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConf
     policyRequireKem1024: env['RELAY_POLICY_REQUIRE_KEM1024'] || undefined,
     policyMaxAutoLockSeconds: env['RELAY_POLICY_MAX_AUTO_LOCK_SECONDS'] || undefined,
     adminTokenSha256: env['RELAY_ADMIN_TOKEN_SHA256']?.toLowerCase() || undefined,
+    sourceUrl: env['RELAY_SOURCE_URL'] || undefined,
   });
 }
 

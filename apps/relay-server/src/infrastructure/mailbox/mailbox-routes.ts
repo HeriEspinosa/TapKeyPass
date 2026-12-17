@@ -161,9 +161,10 @@ export async function registerMailboxRoutes(app: FastifyInstance, options: Mailb
     return { ok: true };
   });
 
+  // Supresión: el relay borra este dispositivo, su cuenta anónima y sus sobres.
   app.delete('/v1/devices/me', async (request) => {
     allow(request, 'security');
-    await service.revokeSelf(await authenticatedDevice(request));
+    await service.eraseSelf(await authenticatedDevice(request));
     return { ok: true };
   });
 
@@ -200,7 +201,9 @@ export async function registerMailboxRoutes(app: FastifyInstance, options: Mailb
   app.put('/v1/recovery', { bodyLimit: MAILBOX.MAX_RECOVERY_BYTES + 4_096 }, async (request) => {
     allow(request, 'recovery');
     const body = parseBody(RecoveryUploadRequestSchema, request.body);
-    await service.putRecovery({ recoveryId: body.recoveryId, authKeyB64: body.authKeyB64 }, body.backup);
+    // El token es opcional: si llega, debe ser válido y el plan es el de ese teléfono.
+    const deviceId = request.headers.authorization ? await authenticatedDevice(request) : null;
+    await service.putRecovery({ recoveryId: body.recoveryId, authKeyB64: body.authKeyB64 }, body.backup, deviceId);
     return { ok: true };
   });
 

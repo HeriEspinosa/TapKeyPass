@@ -40,6 +40,9 @@ jobs:
       - name: Instalar dependencias congeladas
         run: pnpm install --frozen-lockfile
 
+      - name: Misma versión en todo el proyecto (1.0.0 hasta producción)
+        run: pnpm release:version
+
       - name: Compilar monorepo y extensión MV3
         run: pnpm build
 
@@ -57,6 +60,21 @@ jobs:
           pnpm --filter @tapkeypass/extension build:firefox
           pnpm --filter @tapkeypass/extension lint:firefox
 
+      - name: Pruebas de las herramientas de publicación (licencias y ZIP reproducible)
+        run: pnpm test:tools
+
+      - name: SBOM CycloneDX por aplicación y licencias compatibles con la AGPL (OWASP A06)
+        run: pnpm release:sbom
+
+      # Se empaqueta, se recompila desde cero (el build principal vacía dist/ y el de Firefox
+      # rehace dist-firefox/) y se vuelve a empaquetar: los SHA-256 deben coincidir.
+      - name: Empaquetado reproducible de la extensión (dos builds, mismo SHA-256)
+        run: |
+          pnpm release:extension
+          pnpm --filter @tapkeypass/extension build
+          pnpm --filter @tapkeypass/extension build:firefox
+          pnpm release:extension --check
+
       - name: Verificación sintáctica de scripts UMD de presentación y sandbox
         run: |
           node --check tools/sandbox/server.mjs
@@ -67,6 +85,15 @@ jobs:
 
       - name: Gate de seguridad de dependencias (OWASP A06)
         run: pnpm audit --audit-level=high
+
+      - name: Publicar paquetes de tienda, SHA256SUMS y SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: tapkeypass-release
+          path: |
+            release/extension
+            release/sbom
+          retention-days: 30
 
       - name: Publicar artefacto compilado de Extensión MV3
         uses: actions/upload-artifact@v4

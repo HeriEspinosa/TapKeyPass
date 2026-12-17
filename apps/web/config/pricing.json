@@ -1,0 +1,9 @@
+{
+  "currency": "USD",
+  "provider": null,
+  "plans": {
+    "plus": { "mode": "toBeAnnounced" },
+    "teams": { "mode": "toBeAnnounced" },
+    "enterprise": { "mode": "toBeAnnounced" }
+  }
+}

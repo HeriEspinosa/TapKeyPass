@@ -25,6 +25,12 @@
  *   (`PLAN_FEATURE_UNAVAILABLE`). Revocar, salir de un espacio, autenticarse, darse de baja y
  *   descargar o borrar el respaldo propio nunca dependen del plan.
  *
+ * Salida a tiendas (derecho de supresión):
+ * - `eraseSelf`: el dispositivo pide que el relay lo olvide. Sale de su organización, se borran
+ *   sus sobres y sus tokens, y después su registro y su cuenta anónima. No queda nada suyo.
+ * - La subida del respaldo admite el token del teléfono: así el plan es el de ESE teléfono
+ *   (Plus individual) y no solo el plan por defecto del relay.
+ *
  * Fase 7b (organizaciones):
  * - El plan sale de la organización del remitente (`PlanResolverPort`).
  * - Un lector (`viewer`) no puede depositar los tipos de sobre de `ORG_ROLE_BLOCKED_KINDS`
@@ -65,7 +71,7 @@ import {
   type PlanFeatureId,
   type SignedKemPrekey,
 } from '@tapkeypass/shared-types';
-import type { PlanResolverPort } from '../policy/plan-resolver.js';
+import type { DeviceMembershipPort, PlanResolverPort } from '../policy/plan-resolver.js';
 import type {
   DeviceRecord,
   MailboxRepositories,
@@ -90,6 +96,7 @@ export interface MailboxServiceDeps {
   readonly runtime: MailboxRuntimePort;
   readonly push: PushNotifierPort;
   readonly plans: PlanResolverPort;
+  readonly membership: DeviceMembershipPort;
   readonly options: MailboxServiceOptions;
   /** Registro de errores no críticos (p. ej. un aviso push que falló). */
   readonly onBackgroundError?: (error: unknown) => void;
@@ -254,10 +261,16 @@ export class MailboxService {
     await this.repos.devices.updatePushToken(deviceId, pushToken);
   }
 
-  /** Baja voluntaria: el dispositivo deja de recibir sobres y sus tokens dejan de valer. */
-  public async revokeSelf(deviceId: string): Promise<void> {
+  /**
+   * Supresión voluntaria: el relay olvida este dispositivo. Primero sale de su organización
+   * (queda constancia en la auditoría, sin contenido), luego se borran sus sobres y tokens y por
+   * último su registro y su cuenta anónima.
+   */
+  public async eraseSelf(deviceId: string): Promise<void> {
     await this.requireActiveDevice(deviceId);
+    await this.deps.membership.forgetDevice(deviceId);
     await revokeDeviceData(this.repos, deviceId, this.now());
+    await this.repos.devices.erase(deviceId);
   }
 
   // ─────────────────────────────── Buzón ───────────────────────────────
@@ -328,8 +341,12 @@ export class MailboxService {
 
   // ─────────────────────────── Recuperación ───────────────────────────
 
-  public async putRecovery(locator: RecoveryLocator, backup: RecoveryBackup): Promise<void> {
-    await this.requirePlanFeature(null, RECOVERY_UPLOAD_FEATURE);
+  /**
+   * Guarda el respaldo cifrado. `deviceId` es el teléfono autenticado que lo sube, si presentó su
+   * token: entonces cuenta el plan de ese teléfono; sin token, el plan por defecto del relay.
+   */
+  public async putRecovery(locator: RecoveryLocator, backup: RecoveryBackup, deviceId: string | null = null): Promise<void> {
+    await this.requirePlanFeature(deviceId, RECOVERY_UPLOAD_FEATURE);
     const authKeyHash = sha256Hex(decodeBase64Url(locator.authKeyB64));
     const existing = await this.repos.recovery.find(locator.recoveryId);
     if (existing && !this.sameHash(existing.authKeyHash, authKeyHash)) {

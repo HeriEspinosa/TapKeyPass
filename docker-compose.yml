@@ -64,7 +64,7 @@ services:
       NODE_ENV: production
       RELAY_HOST: 0.0.0.0
       RELAY_PORT: 8787
-      RELAY_ALLOWED_ORIGINS: ${RELAY_ALLOWED_ORIGINS:-chrome-extension://*,https://tapkeypass.local}
+      RELAY_ALLOWED_ORIGINS: ${RELAY_ALLOWED_ORIGINS:-chrome-extension://*,moz-extension://*,https://tapkeypass.local}
       RELAY_MAX_FRAME_BYTES: ${RELAY_MAX_FRAME_BYTES:-65536}
       RELAY_SESSION_TTL_MS: ${RELAY_SESSION_TTL_MS:-1800000}
       RELAY_PAIRING_TTL_MS: ${RELAY_PAIRING_TTL_MS:-120000}
