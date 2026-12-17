@@ -24,6 +24,7 @@ import {
   HybridSignatureSchema,
 } from './device-trust.js';
 import { TrustRevocationPayloadSchema } from './mailbox.js';
+import { OrgAttestationSchema } from './organization.js';
 
 const UUID = z.string().uuid();
 /** Huella de identidad y prueba HMAC: 32 bytes en base64url. */
@@ -225,6 +226,13 @@ export const WorkspaceExitPayloadSchema = z.object({
 });
 export type WorkspaceExitPayload = z.infer<typeof WorkspaceExitPayloadSchema>;
 
+/** Fase 7b: atestación de organización que un teléfono entrega a otro dispositivo suyo. */
+export const OrgAttachmentPayloadSchema = z.object({
+  kind: z.literal('org_attachment'),
+  attestation: OrgAttestationSchema,
+});
+export type OrgAttachmentPayload = z.infer<typeof OrgAttachmentPayloadSchema>;
+
 /** Cualquier contenido de sobre, discriminado por `kind` (debe coincidir con el tipo del sobre). */
 export const MailboxPayloadSchema = z.discriminatedUnion('kind', [
   TrustRevocationPayloadSchema,
@@ -235,6 +243,7 @@ export const MailboxPayloadSchema = z.discriminatedUnion('kind', [
   WorkspaceGrantPayloadSchema,
   WorkspaceItemsPayloadSchema,
   WorkspaceExitPayloadSchema,
+  OrgAttachmentPayloadSchema,
 ]);
 export type MailboxPayload = z.infer<typeof MailboxPayloadSchema>;
 

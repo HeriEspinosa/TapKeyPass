@@ -39,6 +39,8 @@ export interface DeviceListFilter {
 
 export interface DeviceRepository {
   findById: (deviceId: string) => Promise<DeviceRecord | null>;
+  /** Varios dispositivos de una vez (los que no existen se omiten). Fase 7b: vistas de miembros. */
+  findMany: (deviceIds: readonly string[]) => Promise<DeviceRecord[]>;
   /** Crea la cuenta anónima y su primer dispositivo. */
   create: (record: DeviceRecord) => Promise<void>;
   updatePrekey: (deviceId: string, prekey: SignedKemPrekey) => Promise<void>;

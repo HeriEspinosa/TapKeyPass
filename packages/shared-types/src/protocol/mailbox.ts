@@ -42,6 +42,8 @@ const B64_X25519 = z.string().length(base64UrlLengthOf(32));
  * - 4b: vincular teléfonos (`device_link_request`, `linked_phones`) y espacios compartidos
  *   (`workspace_invite`, `workspace_invite_reply`, `workspace_grant`, `workspace_items`,
  *   `workspace_exit`). Sus contenidos están en `vault-sync.ts`.
+ * - 7b: `org_attachment` (un teléfono entrega a otro dispositivo suyo la atestación para sumarlo
+ *   a su organización).
  */
 export const MailboxItemKindSchema = z.enum([
   'trust_revocation',
@@ -52,6 +54,7 @@ export const MailboxItemKindSchema = z.enum([
   'workspace_grant',
   'workspace_items',
   'workspace_exit',
+  'org_attachment',
 ]);
 export type MailboxItemKind = z.infer<typeof MailboxItemKindSchema>;
 

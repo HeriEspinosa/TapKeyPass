@@ -42,7 +42,10 @@ export type TapKeyPassErrorCode =
   | 'WORKSPACE_SHARE_DENIED'
   | 'DEVICE_PENDING_APPROVAL'
   | 'POLICY_DENIED'
-  | 'PLAN_FEATURE_UNAVAILABLE';
+  | 'PLAN_FEATURE_UNAVAILABLE'
+  | 'ORG_INVITE_INVALID'
+  | 'ORG_PERMISSION_DENIED'
+  | 'ORG_ALREADY_MEMBER';
 
 export class TapKeyPassError extends Error {
   public readonly code: TapKeyPassErrorCode;

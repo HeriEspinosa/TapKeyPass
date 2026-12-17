@@ -18,7 +18,7 @@ export const PLAN_IDS = ['free', 'plus', 'teams', 'enterprise'] as const;
 export const PlanIdSchema = z.enum(PLAN_IDS);
 export type PlanId = z.infer<typeof PlanIdSchema>;
 
-/** `available`: todas sus funciones existen hoy. `inDevelopment`: parte llega en la Fase 7b. */
+/** `available`: todas sus funciones existen hoy. `inDevelopment`: alguna aún no está construida. */
 export type PlanStatus = 'available' | 'inDevelopment';
 export type PlanPrice = 'free' | 'toBeAnnounced';
 
@@ -32,8 +32,8 @@ export interface PlanDefinition {
 export const PLANS: readonly PlanDefinition[] = [
   { id: 'free', status: 'available', price: 'free', highlighted: false },
   { id: 'plus', status: 'available', price: 'toBeAnnounced', highlighted: true },
-  { id: 'teams', status: 'inDevelopment', price: 'toBeAnnounced', highlighted: false },
-  { id: 'enterprise', status: 'inDevelopment', price: 'toBeAnnounced', highlighted: false },
+  { id: 'teams', status: 'available', price: 'toBeAnnounced', highlighted: false },
+  { id: 'enterprise', status: 'available', price: 'toBeAnnounced', highlighted: false },
 ];
 
 export const PLAN_FEATURE_IDS = [

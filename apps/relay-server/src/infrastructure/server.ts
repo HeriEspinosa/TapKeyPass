@@ -14,6 +14,9 @@
  *
  * Fase 7a: proxies de confianza configurables, puerta de políticas (red permitida y horario) en
  * HTTP y WebSocket, plan del relay, suite KEM obligatoria y API de administración opcional.
+ *
+ * Fase 7b: organizaciones (`/v1/org/...` y `/v1/admin/orgs/...`). El plan y el rol de cada
+ * dispositivo los resuelve `OrganizationService`; sin organización se aplica `RELAY_DEFAULT_PLAN`.
  */
 
 import fastifyHelmet from '@fastify/helmet';
@@ -31,7 +34,8 @@ import type { RawData, WebSocket } from 'ws';
 import { accessHoursFromConfig, isOriginAllowed, type RelayConfig } from '../common/config.js';
 import { DeviceAdminService } from '../core/admin/device-admin-service.js';
 import { MailboxService } from '../core/mailbox/mailbox-service.js';
-import { StaticPlanResolver, type PlanResolverPort } from '../core/policy/plan-resolver.js';
+import { OrganizationService } from '../core/organization/organization-service.js';
+import type { OrganizationRepositories } from '../core/organization/ports.js';
 import { PolicyGate } from '../core/policy/policy-gate.js';
 import { registerAdminRoutes } from './admin/admin-routes.js';
 import type { MailboxRepositories, PushNotifierPort } from '../core/mailbox/ports.js';
@@ -40,12 +44,16 @@ import { registerMailboxRoutes } from './mailbox/mailbox-routes.js';
 import { createMemoryMailboxRepositories } from './mailbox/memory-repositories.js';
 import { createPrismaClient, createPrismaMailboxRepositories } from './mailbox/prisma-repositories.js';
 import { DisabledPushNotifier, ExpoPushNotifier } from './mailbox/push-notifiers.js';
+import { createMemoryOrganizationRepositories } from './organization/memory-repositories.js';
+import { registerOrganizationRoutes } from './organization/organization-routes.js';
+import { createPrismaOrganizationRepositories } from './organization/prisma-repositories.js';
 import { NetworkAllowlist } from './policy/network-allowlist.js';
 
 export interface RelayServerHandle {
   readonly app: FastifyInstance;
   readonly hub: RelaySessionHub;
   readonly mailbox: MailboxService;
+  readonly organizations: OrganizationService;
   readonly gate: PolicyGate;
   readonly closeGracefully: () => Promise<void>;
 }
@@ -55,8 +63,8 @@ export interface RelayServerOverrides {
   readonly mailboxRepositories?: MailboxRepositories;
   readonly push?: PushNotifierPort;
   readonly now?: () => number;
-  /** Resolvedor de plan alternativo (por defecto, el plan fijo de `RELAY_DEFAULT_PLAN`). */
-  readonly plans?: PlanResolverPort;
+  /** Repositorios de organizaciones (por defecto, PostgreSQL si hay base de datos o memoria). */
+  readonly organizationRepositories?: OrganizationRepositories;
 }
 
 function rawDataToString(data: RawData): string {
@@ -181,16 +189,26 @@ export async function createRelayServer(
   if (!overrides.mailboxRepositories && !prisma) {
     app.log.warn('Buzón en MEMORIA: define DATABASE_URL para persistirlo en PostgreSQL.');
   }
+  const runtime = {
+    now,
+    randomBytes: (length: number) => new Uint8Array(nodeRandomBytes(length)),
+    randomUuid: () => randomUUID(),
+  };
+  // ─────────────────────────── Organizaciones (Fase 7b) ───────────────────────────
+  const organizations = new OrganizationService({
+    organizations:
+      overrides.organizationRepositories ??
+      (prisma ? createPrismaOrganizationRepositories(prisma) : createMemoryOrganizationRepositories()),
+    mailbox: repositories,
+    runtime,
+    options: { defaultPlan: config.defaultPlan, deviceApproval: config.policyDeviceApproval },
+  });
   const mailbox = new MailboxService({
     repositories,
-    runtime: {
-      now,
-      randomBytes: (length) => new Uint8Array(nodeRandomBytes(length)),
-      randomUuid: () => randomUUID(),
-    },
+    runtime,
     push:
       overrides.push ?? (config.pushEnabled ? new ExpoPushNotifier(config.expoAccessToken) : new DisabledPushNotifier()),
-    plans: overrides.plans ?? new StaticPlanResolver(config.defaultPlan),
+    plans: organizations,
     options: {
       itemTtlMs: config.mailboxItemTtlMs,
       maxPendingPerDevice: config.mailboxMaxPending,
@@ -204,9 +222,11 @@ export async function createRelayServer(
   const adminTokenSha256 = config.adminTokenSha256;
   await app.register(async (scope) => {
     await registerMailboxRoutes(scope, { service: mailbox, allowedOrigins: config.allowedOrigins, gate, now });
+    await registerOrganizationRoutes(scope, { organizations, mailbox, gate, now });
     if (adminTokenSha256) {
       await registerAdminRoutes(scope, {
         admin: new DeviceAdminService({ repositories, now }),
+        organizations,
         gate,
         now,
         adminTokenSha256,
@@ -332,5 +352,5 @@ export async function createRelayServer(
     await prisma?.$disconnect();
   };
 
-  return { app, hub, mailbox, gate, closeGracefully };
+  return { app, hub, mailbox, organizations, gate, closeGracefully };
 }

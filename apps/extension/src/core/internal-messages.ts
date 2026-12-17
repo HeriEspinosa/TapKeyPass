@@ -80,6 +80,8 @@ export const ExtensionEventCodeSchema = z.enum([
   'reconnect.waiting',
   'reconnect.restored',
   'reconnect.failed',
+  'org.joined',
+  'org.joinFailed',
   'session.closed',
   'frame.rejected',
   'tab.notWeb',

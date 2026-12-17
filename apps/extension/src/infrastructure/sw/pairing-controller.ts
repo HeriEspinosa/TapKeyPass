@@ -11,6 +11,8 @@
  *    negocia claves efímeras nuevas (secreto hacia adelante por sesión).
  * 4) Revocación: desvincular avisa al teléfono (`device_revoked`) y borra el vínculo en ambos lados.
  * 5) Hidratar el estado tras la hibernación del Service Worker.
+ * 6) Fase 7b: sumarse a la organización del teléfono con la atestación que este entrega por el
+ *    canal cifrado. Solo se acepta del teléfono de confianza y si va dirigida a este navegador.
  *
  * Las claves de sesión viven solo en memoria y en `chrome.storage.session` (RAM del navegador).
  * El vínculo de confianza (`chrome.storage.local`) contiene solo material público.
@@ -39,6 +41,8 @@ import {
   type DeviceTrustConfirm,
   type HandshakePqAnswer,
   type HandshakePqOffer,
+  type OrgAttestation,
+  type OrgMembership,
   type RelayServerMessage,
   type TrustedDeviceRecord,
 } from '@tapkeypass/shared-types';
@@ -67,6 +71,13 @@ export interface PairingControllerDeps {
   readonly onSessionReady?: () => void;
   /** Buzón cifrado del relay (Fase 4): revocaciones aunque el otro lado esté desconectado. */
   readonly mailbox?: ExtensionMailboxPort;
+  /** Organizaciones del relay (Fase 7b): sumarse con la atestación del teléfono. */
+  readonly organization?: ExtensionOrganizationPort;
+}
+
+/** Subconjunto del cliente de organizaciones que usa este controlador (`OrganizationClient`). */
+export interface ExtensionOrganizationPort {
+  attach: (origin: string, attestation: OrgAttestation) => Promise<OrgMembership>;
 }
 
 /** Subconjunto del cliente del buzón que usa este controlador (`MailboxDeviceClient`). */
@@ -468,6 +479,9 @@ export class PairingController {
         case 'device_revoked':
           await this.handlePhoneRevoked(decrypted);
           return;
+        case 'org_attestation':
+          await this.handleOrgAttestation(decrypted.attestation);
+          return;
         default:
           await this.deps.onDecryptedMessage(decrypted);
       }
@@ -475,6 +489,30 @@ export class PairingController {
       repository.update({ lastEvent: createEvent('injection.error') });
       await repository.publish();
     }
+  }
+
+  /**
+   * Fase 7b: el teléfono de confianza pide sumar este navegador a su organización. Solo vale si la
+   * firma su teléfono de confianza y nombra a este navegador; el relay comprueba además la firma
+   * de la atestación y el límite de dispositivos. Este navegador firma su propio consentimiento.
+   */
+  private async handleOrgAttestation(attestation: OrgAttestation): Promise<void> {
+    const phone = this.trustedPhone;
+    const { organization, repository } = this.deps;
+    if (!phone || !organization || attestation.signerDeviceId !== phone.deviceId) {
+      return;
+    }
+    const signer = await this.deps.identity.loadSigner();
+    if (attestation.deviceId !== signer.deviceId) {
+      return;
+    }
+    try {
+      const membership = await organization.attach(relayHttpOrigin(phone.relayUrl), attestation);
+      repository.update({ lastEvent: createEvent('org.joined', { organization: membership.organization.name }) });
+    } catch {
+      repository.update({ lastEvent: createEvent('org.joinFailed') });
+    }
+    await repository.publish();
   }
 
   /**

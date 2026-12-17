@@ -408,6 +408,44 @@ Si una variable está mal escrita, el relay no arranca y el registro dice cuál 
 
 Abre TapKeyPass, ve a **Sincronía** y busca **Políticas de tu organización**. Verás el plan, el horario, las redes y el bloqueo automático. Si la empresa pide 30 segundos, la bóveda se bloquea a los 30 segundos en segundo plano. El teléfono nunca acepta un bloqueo más largo que el suyo.
 
+## 9-quaterdecies. Organizaciones: Unirte con tu Equipo
+
+Una organización reúne a las personas de una empresa o agencia en el mismo relay. Tus contraseñas siguen solo en tu teléfono; la organización solo sabe qué dispositivos son tuyos y qué rol tienes.
+
+### Paso 1: El operador crea la organización (una vez)
+
+Quien administra el servidor crea la organización y la primera invitación de dueño con el token de administración:
+
+1. `curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"name":"Agencia Norte","plan":"teams"}' "https://<tu-relay>/v1/admin/orgs"`. Anota el `orgId` de la respuesta.
+2. `curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"role":"owner"}' "https://<tu-relay>/v1/admin/orgs/<orgId>/invites"`. La respuesta trae el `code`: se muestra una sola vez.
+
+### Paso 2: Unirte desde el teléfono
+
+1. Abre TapKeyPass, ve a **Sincronía** y busca **Organización**.
+2. Pega el código de invitación y escribe tu nombre tal como quieres que lo vean en la organización.
+3. Toca **Unirme**. El código sirve una sola vez y caduca a las 72 horas.
+
+### Paso 3: Sumar tus navegadores y teléfonos
+
+Con el navegador conectado al teléfono, toca **Sumar mis dispositivos**. El teléfono firma una atestación y se la entrega cifrada al navegador, que la presenta él mismo al relay. Tus teléfonos vinculados la reciben por el buzón. En el plan Gratis caben 1 navegador y 1 teléfono por persona. A partir de entonces, cada vez que el navegador se reconecta, el teléfono comprueba que esté sumado.
+
+### Paso 4: Administrar (dueños y administradores)
+
+Toca **Administrar** en la tarjeta de la organización.
+
+- **Invitar a una persona:** elige su rol y toca **Crear código**. Cópialo y compártelo por un canal de confianza. El portapapeles se borra a los 30 segundos.
+- **Invitaciones vigentes:** anula las que ya no hagan falta.
+- **Miembros:** cambia el rol de alguien o quítalo. Al quitarlo, todos sus dispositivos se dan de baja en el relay. Si compartía espacios contigo, sácalo también de ellos para que sus claves cambien.
+
+Un administrador gestiona a miembros y lectores; solo un dueño gestiona administradores y dueños. La organización nunca puede quedarse sin dueño.
+
+### Paso 5: Revisar la auditoría
+
+El operador puede leer la auditoría y verificarla con su token de administración (los dueños y administradores tienen las mismas consultas en `/v1/org/audit` con el token de su dispositivo; la consola de la Fase 7c las mostrará en pantalla):
+
+- `curl -H "Authorization: Bearer <token>" "https://<tu-relay>/v1/admin/orgs/<orgId>/audit"`
+- `curl -H "Authorization: Bearer <token>" "https://<tu-relay>/v1/admin/orgs/<orgId>/audit/verify"`. Si responde `"ok": true`, ningún evento fue alterado, borrado ni reordenado.
+
 ## 10. Solución de Problemas Frecuentes (Troubleshooting)
 
 | Síntoma | Causa probable | Solución |
@@ -450,6 +488,11 @@ Abre TapKeyPass, ve a **Sincronía** y busca **Políticas de tu organización**.
 | «Tu plan no incluye esta función en este relay» | El relay ofrece un plan que no incluye esa función (por ejemplo, sincronía entre teléfonos en el plan Gratis). | Consulta los planes en el sitio o usa un relay con el plan adecuado. |
 | El relay no arranca después de cambiar el `.env` | Una variable `RELAY_POLICY_*` o `RELAY_ADMIN_TOKEN_SHA256` tiene un formato inválido. | Lee el registro del contenedor (`docker compose logs relay-server`), corrige el valor que indica y vuelve a arrancar. |
 | La API de administración responde 404 | `RELAY_ADMIN_TOKEN_SHA256` está vacía. | Define la huella del token (Paso 2 de la sección de políticas) y reinicia el relay. |
+| «El código no es válido, ya se usó o caducó» | El código de invitación sirve una sola vez y dura 72 horas. | Pide a quien administra la organización un código nuevo. |
+| «Tu rol no permite esta acción en la organización» | Tu rol no puede invitar con ese rol, gestionar a esa persona o compartir espacios (lector). | Pide a un dueño o administrador que lo haga, o que cambie tu rol. |
+| «Este dispositivo ya pertenece a una organización» | Este teléfono o navegador ya está unido a una organización en este relay. | Sal primero de la organización actual desde el teléfono. |
+| El navegador no se suma a la organización | El navegador usa otro relay, no está conectado al teléfono o alcanzaste el límite de dispositivos de tu plan. | Conecta el navegador al teléfono en el mismo relay y toca **Sumar mis dispositivos**. Si el plan es Gratis, cabe un solo navegador. |
+| No puedo salir de la organización | Eres su único dueño. | Nombra a otra persona como dueña desde **Administrar** y vuelve a intentarlo. |
 
 ---
 

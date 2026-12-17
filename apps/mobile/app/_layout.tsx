@@ -15,6 +15,8 @@
  *
  * Fase 7a: el bloqueo automático usa el menor entre el límite de la app y el que fije la política
  * del relay (`effectiveAutoLockMs`): una política solo puede acortarlo.
+ *
+ * Fase 7b: pantalla de administración de la organización (`organization/index`).
  */
 
 import { useFonts } from 'expo-font';
@@ -121,6 +123,7 @@ export default function RootLayout(): React.ReactElement {
         <Stack.Screen name="sync/card" options={{ title: t('link.showTitle'), presentation: 'modal' }} />
         <Stack.Screen name="sync/join" options={{ title: t('link.joinTitle'), presentation: 'modal' }} />
         <Stack.Screen name="sync/invite" options={{ title: t('share.inviteTitle'), presentation: 'modal' }} />
+        <Stack.Screen name="organization/index" options={{ title: t('organization.adminTitle') }} />
       </Stack>
       <SafetyCodeSheet />
       <SaveOfferSheet />

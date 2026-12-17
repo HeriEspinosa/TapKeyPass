@@ -2,6 +2,8 @@
  * E2E real de dispositivos de confianza (Fase 2): código de seguridad, reconexión sin QR tras
  * reiniciar el navegador, inyección por el canal firmado y revocación.
  * Fase 4: revocación hecha desde el teléfono con el navegador cerrado, entregada por el buzón.
+ * Fase 7b: el teléfono se une a una organización y suma su navegador con una atestación que
+ * entrega por el canal cifrado; el relay registra el navegador como dispositivo de esa persona.
  * Autor: Ing. Heri Espinosa
  *
  * Usa la extensión MV3 compilada, el proceso real del relay y el Sandbox HTTP, igual que
@@ -10,6 +12,7 @@
 
 import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -17,6 +20,7 @@ import { resolve } from 'node:path';
 import {
   FetchMailboxApi,
   MailboxDeviceClient,
+  OrganizationClient,
   computeSafetyCode,
   randomUuid,
   type HandshakeSigner,
@@ -29,6 +33,8 @@ import { PhoneSimulator, createPhoneIdentity, type TrustedExtension } from './su
 const EXTENSION_DIST_PATH = resolve(import.meta.dirname, '../apps/extension/dist');
 const RELAY_DIST_ENTRY = resolve(import.meta.dirname, '../apps/relay-server/dist/main.js');
 const PHONE_LABEL = 'Pixel Confianza';
+/** Token del operador del relay de prueba: el relay solo recibe su SHA-256. */
+const ADMIN_TOKEN = randomBytes(32).toString('base64url');
 
 interface ChromeBridgeGlobal {
   chrome: {
@@ -133,7 +139,13 @@ test.describe('TapKeyPass E2E — Dispositivos de confianza y reconexión sin QR
   test.beforeAll(async () => {
     const relayPort = await allocateFreePort();
     relayProcess = spawn(process.execPath, [RELAY_DIST_ENTRY], {
-      env: { ...process.env, RELAY_HOST: '127.0.0.1', RELAY_PORT: String(relayPort), RELAY_LOG_LEVEL: 'silent' },
+      env: {
+        ...process.env,
+        RELAY_HOST: '127.0.0.1',
+        RELAY_PORT: String(relayPort),
+        RELAY_LOG_LEVEL: 'silent',
+        RELAY_ADMIN_TOKEN_SHA256: createHash('sha256').update(ADMIN_TOKEN).digest('hex'),
+      },
       stdio: 'ignore',
     });
     await waitForRelayHealth(`http://127.0.0.1:${relayPort}`);
@@ -331,6 +343,93 @@ test.describe('TapKeyPass E2E — Dispositivos de confianza y reconexión sin QR
     } finally {
       await browser.context.close();
       rmSync(mailboxUserDir, { recursive: true, force: true });
+    }
+  });
+
+  test('el teléfono suma este navegador a su organización por el canal cifrado', async () => {
+    const phoneIdentity = createPhoneIdentity();
+    const label = 'Pixel Organización';
+    const origin = relayHttpOrigin(relayWsUrl);
+    const operator = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+      const response = await fetch(`${origin}${path}`, {
+        method,
+        headers: { authorization: `Bearer ${ADMIN_TOKEN}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      expect(response.ok).toBe(true);
+      return response.json();
+    };
+    const orgUserDir = mkdtempSync(resolve(tmpdir(), 'tapkeypass-org-e2e-'));
+    const browser = await launchBrowser(orgUserDir);
+
+    try {
+      // 1) El operador crea la organización y una invitación de dueño; el teléfono se une con ella
+      const { organization } = (await operator('POST', '/v1/admin/orgs', { name: 'Agencia Norte', plan: 'teams' })) as {
+        organization: { orgId: string };
+      };
+      const { code } = (await operator('POST', `/v1/admin/orgs/${organization.orgId}/invites`, { role: 'owner' })) as { code: string };
+      const organizations = new OrganizationClient({
+        api: new FetchMailboxApi(),
+        mailbox: phoneMailbox(phoneIdentity),
+        signer: async () => phoneIdentity,
+      });
+      const membership = await test.step('el teléfono se une con el código', () => organizations.enroll(origin, code, 'Ana'));
+      expect(membership.member.role).toBe('owner');
+
+      // 2) Emparejamiento por QR y confirmación del código de seguridad
+      const popup = await openPopup(browser.context, browser.extensionId);
+      await popup.locator('#relay-url-input').fill(relayWsUrl);
+      await popup.getByRole('button', { name: /Guardar relay/i }).click();
+      await popup.getByRole('button', { name: /Vincular app móvil/i }).click();
+      await expect(popup.getByText(/Esperando escaneo QR/i)).toBeVisible({ timeout: 10_000 });
+      const qrUri = await popup.evaluate(async () => {
+        const api = (globalThis as unknown as ChromeBridgeGlobal).chrome;
+        const response = (await api.runtime.sendMessage({ action: 'GET_STATE' })) as { state?: { qrUri?: string } };
+        return response.state?.qrUri ?? '';
+      });
+      const qrPhone = await PhoneSimulator.pairWithQr(qrUri, label);
+      phones.push(qrPhone);
+      const channelId = randomUuid();
+      qrPhone.sendEncrypted({
+        kind: 'device_identity_announce',
+        deviceId: phoneIdentity.deviceId,
+        label,
+        platform: 'mobile',
+        identity: phoneIdentity.identity.publicIdentity,
+        channelId,
+        announcedAt: Date.now(),
+      });
+      const extensionAnnounce = await qrPhone.nextDecrypted('device_identity_announce');
+      qrPhone.sendEncrypted({ kind: 'device_trust_confirm', channelId, approved: true, confirmedAt: Date.now() });
+      qrPhone.close();
+      await expect(popup.getByText(`Teléfono de confianza: ${label}`)).toBeVisible({ timeout: 10_000 });
+
+      // 3) Canal firmado: el teléfono entrega la atestación y el navegador se suma él mismo
+      const signedPhone = await PhoneSimulator.joinTrusted({
+        relayUrl: relayWsUrl,
+        extension: { deviceId: extensionAnnounce.deviceId, identity: extensionAnnounce.identity, channelId, suite: DEFAULT_KEM_SUITE },
+        self: phoneIdentity,
+        label,
+      });
+      phones.push(signedPhone);
+      signedPhone.sendEncrypted({
+        kind: 'org_attestation',
+        attestation: await organizations.issueAttestation(membership, extensionAnnounce.deviceId),
+      });
+      await expect(popup.getByText(/ya forma parte de Agencia Norte/i)).toBeVisible({ timeout: 10_000 });
+
+      // 4) El relay lo cuenta como dispositivo de la misma persona
+      const { members } = (await operator('GET', `/v1/admin/orgs/${organization.orgId}/members`)) as {
+        members: { devices: { deviceId: string; platform: string }[] }[];
+      };
+      expect(members).toHaveLength(1);
+      expect(members[0]?.devices.map((device) => device.deviceId).sort()).toEqual(
+        [phoneIdentity.deviceId, extensionAnnounce.deviceId].sort(),
+      );
+      signedPhone.close();
+    } finally {
+      await browser.context.close();
+      rmSync(orgUserDir, { recursive: true, force: true });
     }
   });
 });

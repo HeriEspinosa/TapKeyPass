@@ -82,7 +82,14 @@ export type FlowNoticeCode =
   | 'passkey.fallback'
   | 'passkey.excluded'
   | 'passkey.rejected'
-  | 'passkey.expired';
+  | 'passkey.expired'
+  | 'org.joined'
+  | 'org.left'
+  | 'org.removed'
+  | 'org.shared'
+  | 'org.inviteCreated'
+  | 'org.roleChanged'
+  | 'org.memberRemoved';
 
 /** Códigos de error de dominio traducibles (`notices.error.<TapKeyPassErrorCode>`). */
 export type ErrorNoticeCode = `error.${TapKeyPassErrorCode}`;

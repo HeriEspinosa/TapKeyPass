@@ -8,6 +8,9 @@
 // - AccessToken guarda el HASH SHA-256 del token, nunca el token.
 // - RecoveryBackup guarda un blob cifrado y el hash de su clave de autorización.
 // Las migraciones son solo aditivas (sin DROP ni cambios destructivos).
+//
+// Fase 7b: organizaciones, miembros, dispositivos por miembro, invitaciones (solo el hash del
+// código) y auditoría encadenada (solo metadatos).
 // ==============================================================================
 
 generator client {
@@ -46,6 +49,8 @@ model Device {
   /// Fase 7a: `approved` o `pending` (con RELAY_POLICY_DEVICE_APPROVAL=true).
   approval   String        @default("approved") @db.VarChar(16)
   inbox      MailboxItem[]
+  /// Fase 7b: miembro de organización al que pertenece (si pertenece a alguno).
+  orgDevice  OrgDevice?
 
   @@index([accountId])
   @@index([approval])
@@ -95,4 +100,83 @@ model RecoveryBackup {
   backup      Json
   sizeBytes   Int
   updatedAt   DateTime
+}
+
+// ==============================================================================
+// Fase 7b — Organizaciones, miembros, invitaciones y auditoría.
+// Solo metadatos: nombres visibles, roles y fechas. Nada de contenido ni IPs.
+// ==============================================================================
+
+model Organization {
+  id                  String        @id @db.Uuid
+  name                String        @db.VarChar(80)
+  /// free | plus | teams | enterprise (validado con Zod al leer).
+  plan                String        @db.VarChar(16)
+  maxDevicesPerMember Int?
+  createdAt           DateTime
+  members             OrgMember[]
+  invites             OrgInvite[]
+  auditEvents         AuditEvent[]
+}
+
+/// Una persona dentro de una organización. Su ancla es el teléfono con el que se unió.
+model OrgMember {
+  id              String       @id @db.Uuid
+  orgId           String       @db.Uuid
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  /// owner | admin | member | viewer
+  role            String       @db.VarChar(16)
+  label           String       @db.VarChar(64)
+  primaryDeviceId String       @db.Uuid
+  joinedAt        DateTime
+  removedAt       DateTime?
+  devices         OrgDevice[]
+
+  @@index([orgId, removedAt])
+}
+
+/// Dispositivo de un miembro. La clave primaria impide que un dispositivo pertenezca a dos.
+model OrgDevice {
+  deviceId   String    @id @db.Uuid
+  device     Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  memberId   String    @db.Uuid
+  member     OrgMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  attachedAt DateTime
+
+  @@index([memberId])
+}
+
+/// Invitación de un solo uso. Solo se guarda el SHA-256 del código.
+model OrgInvite {
+  id        String       @id @db.Uuid
+  orgId     String       @db.Uuid
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  codeHash  String       @unique @db.Char(64)
+  role      String       @db.VarChar(16)
+  createdAt DateTime
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+
+  @@index([orgId])
+}
+
+/// Eslabón de la cadena de auditoría (hash SHA-256 encadenado al anterior).
+model AuditEvent {
+  id             String       @id @db.Uuid
+  orgId          String       @db.Uuid
+  org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  seq            Int
+  at             DateTime
+  /// operator | member
+  actorType      String       @db.VarChar(16)
+  actorMemberId  String?      @db.Uuid
+  action         String       @db.VarChar(32)
+  targetMemberId String?      @db.Uuid
+  targetDeviceId String?      @db.Uuid
+  detail         String?      @db.VarChar(64)
+  prevHash       String       @db.Char(64)
+  hash           String       @db.Char(64)
+
+  @@unique([orgId, seq])
 }

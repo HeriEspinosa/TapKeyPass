@@ -460,6 +460,10 @@
         "accessibleBrand": {
           "title": "AA contrast and accessibility",
           "body": "The brand colors pass a WCAG AA contrast audit and every page on this site passes axe-core."
+        },
+        "auditChain": {
+          "title": "An audit log that exposes changes",
+          "body": "Each organization event stores the hash of the previous one: altering, deleting or reordering an event breaks the chain and verification points to it."
         }
       }
     },
@@ -570,7 +574,7 @@
       },
       "roles": {
         "title": "Roles when sharing",
-        "body": "You invite people as editors or viewers with a signed invitation. When you revoke someone, the workspace key is renewed for everyone else."
+        "body": "You invite people as editors or viewers with a signed invitation. When you revoke someone, the workspace key is renewed for everyone else. In the organization there are owners, admins, members and viewers."
       },
       "selfHosted": {
         "title": "Your own relay",
@@ -582,7 +586,7 @@
       },
       "audit": {
         "title": "Audit log",
-        "body": "Signed events on the devices and metadata on the server, with no content."
+        "body": "Who invited, joined, changed role or was removed, and when. Metadata only, with no content or IPs, in a hash chain that exposes any tampering."
       }
     },
     "selfHost": {

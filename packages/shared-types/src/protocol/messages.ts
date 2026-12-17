@@ -19,6 +19,7 @@ import {
   DeviceRevokedSchema,
   DeviceTrustConfirmSchema,
 } from './device-trust.js';
+import { OrgAttestationSchema } from './organization.js';
 
 export const PeerRoleSchema = z.enum(['extension', 'mobile']);
 export type PeerRole = z.infer<typeof PeerRoleSchema>;
@@ -287,6 +288,15 @@ export const DecryptedChannelMessageSchema = z.discriminatedUnion('kind', [
   DeviceIdentityAnnounceSchema,
   DeviceTrustConfirmSchema,
   DeviceRevokedSchema,
+  /**
+   * Fase 7b — el teléfono entrega a su navegador de confianza la atestación de organización.
+   * Va por el canal cifrado porque funciona aunque el relay tenga al navegador pendiente de
+   * aprobación (un dispositivo pendiente no puede leer el buzón).
+   */
+  z.object({
+    kind: z.literal('org_attestation'),
+    attestation: OrgAttestationSchema,
+  }),
   z.object({
     kind: z.literal('ping'),
     sentAt: z.number().int().positive(),

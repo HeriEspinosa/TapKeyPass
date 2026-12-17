@@ -18,6 +18,10 @@
  * - Sacar a un miembro rota la Clave de Espacio y la reparte solo a los que quedan.
  *
  * Todo el tráfico entre teléfonos usa el relay configurado en la app (`origin`).
+ *
+ * Fase 7b: el teléfono que pertenece a una organización entrega a sus teléfonos vinculados la
+ * atestación para sumarlos (`org_attachment`). Solo se acepta de un teléfono vinculado y si va
+ * dirigida a este teléfono; quien la recibe la presenta al relay él mismo.
  */
 
 import {
@@ -55,6 +59,8 @@ import {
   type ItemDeletion,
   type LinkedPhonesPayload,
   type MailboxPayload,
+  type OrgAttachmentPayload,
+  type OrgAttestation,
   type SignedWorkspaceRoster,
   type VaultDocumentV2,
   type VaultItem,
@@ -159,6 +165,8 @@ export interface SyncInboxResult {
   readonly browserRevocations: readonly string[];
   readonly vaultChanged: boolean;
   readonly events: readonly SyncEvent[];
+  /** Atestaciones de organización que un teléfono vinculado entregó a este (Fase 7b). */
+  readonly orgAttestations: readonly OrgAttestation[];
 }
 
 interface InboxContext {
@@ -167,6 +175,7 @@ interface InboxContext {
   browserRevocations: string[];
   vaultChanged: boolean;
   events: SyncEvent[];
+  orgAttestations: OrgAttestation[];
 }
 
 /** Orden de proceso entre sobres con la misma marca de tiempo. */
@@ -179,6 +188,7 @@ const KIND_ORDER: Readonly<Record<MailboxPayload['kind'], number>> = {
   workspace_grant: 5,
   workspace_items: 6,
   workspace_exit: 7,
+  org_attachment: 8,
 };
 
 /**
@@ -214,6 +224,25 @@ export class VaultSyncService {
 
   public overview(): Promise<SyncOverview> {
     return this.exclusive(async () => this.buildOverview(await this.loadState()));
+  }
+
+  /**
+   * Fase 7b: entrega a cada teléfono vinculado, en un sobre sellado, la atestación que lo suma a la
+   * organización de este teléfono. Devuelve cuántos teléfonos la recibieron.
+   */
+  public shareOrgAttestation(issue: (deviceId: string) => Promise<OrgAttestation>): Promise<number> {
+    return this.exclusive(async () => {
+      const state = await this.loadState();
+      let delivered = 0;
+      for (const phone of state.linked.phones) {
+        await this.deps.mailbox.sendSealed(this.deps.origin(), phone, {
+          kind: 'org_attachment',
+          attestation: await issue(phone.deviceId),
+        });
+        delivered += 1;
+      }
+      return delivered;
+    });
   }
 
   /** Miembros de un espacio (vacío si no está sincronizado con nadie). */
@@ -490,7 +519,14 @@ export class VaultSyncService {
         peers.set(peer.deviceId, peer);
       }
       const inbox = await this.deps.mailbox.fetchInbox(origin, Array.from(peers.values()));
-      const context: InboxContext = { signer, browserPeers, browserRevocations: [], vaultChanged: false, events: [] };
+      const context: InboxContext = {
+        signer,
+        browserPeers,
+        browserRevocations: [],
+        vaultChanged: false,
+        events: [],
+        orgAttestations: [],
+      };
       const acknowledged = [...inbox.discardedIds];
       // Mismo instante: primero quién es quién (vinculados, registros) y después los cambios.
       const ordered = [...inbox.messages].sort(
@@ -518,6 +554,7 @@ export class VaultSyncService {
         browserRevocations: context.browserRevocations,
         vaultChanged: context.vaultChanged,
         events: context.events,
+        orgAttestations: context.orgAttestations,
       };
     });
   }
@@ -581,6 +618,9 @@ export class VaultSyncService {
       case 'workspace_exit':
         await this.handleExit(message, payload, context);
         return;
+      case 'org_attachment':
+        this.handleOrgAttachment(message, payload, context);
+        return;
     }
   }
 
@@ -626,6 +666,21 @@ export class VaultSyncService {
       receivedAt: this.now(),
     });
     context.events.push({ type: 'link_request', label: payload.label });
+  }
+
+  /** Fase 7b: solo de un teléfono vinculado, firmada por él y dirigida a este teléfono. */
+  private handleOrgAttachment(message: InboxMessage, payload: OrgAttachmentPayload, context: InboxContext): void {
+    const state = this.requireState();
+    const { attestation } = payload;
+    if (
+      message.introduced ||
+      !state.linked.phones.some((phone) => phone.deviceId === message.senderDeviceId) ||
+      attestation.signerDeviceId !== message.senderDeviceId ||
+      attestation.deviceId !== context.signer.deviceId
+    ) {
+      return;
+    }
+    context.orgAttestations.push(attestation);
   }
 
   private async handleLinkedPhones(message: InboxMessage, payload: LinkedPhonesPayload, context: InboxContext): Promise<void> {

@@ -15,6 +15,7 @@ export * from './core/vault-v2.js';
 export * from './protocol/device-trust.js';
 export * from './protocol/mailbox.js';
 export * from './protocol/messages.js';
+export * from './protocol/organization.js';
 export * from './protocol/pairing.js';
 export * from './protocol/relay-policy.js';
 export * from './protocol/vault-sync.js';

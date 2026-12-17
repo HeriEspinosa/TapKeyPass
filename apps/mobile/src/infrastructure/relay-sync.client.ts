@@ -50,6 +50,7 @@ import {
   type DeviceIdentityPublic,
   type HandshakePqOffer,
   type KemSuiteId,
+  type OrgAttestation,
   type PairingQrPayload,
   type PasskeyRequest,
   type PasskeyResult,
@@ -264,6 +265,16 @@ export class MobileRelaySyncClient {
       allowDomainOverride: options.allowDomainOverride ?? false,
       sentAt: Date.now(),
     });
+  }
+
+  /**
+   * Fase 7b: entrega al navegador de confianza conectado la atestación que lo suma a la
+   * organización de este teléfono. Va cifrada por el canal en vivo (funciona aunque el relay tenga
+   * al navegador pendiente de aprobación).
+   */
+  public sendOrgAttestation(attestation: OrgAttestation): void {
+    this.assertPaired();
+    this.sendEncrypted({ kind: 'org_attestation', attestation });
   }
 
   /** Informa al navegador qué se hizo con su oferta de guardado (sin datos de la credencial). */

@@ -10,6 +10,7 @@
  *   escribir, editor que sí, y salida con rotación de la Clave de Espacio.
  * - Ataques: tarjeta con otra identidad (relay que miente), prueba falsa de la tarjeta y
  *   lotes escritos por quien no tiene permiso.
+ * - Fase 7b: atestación de organización entregada a un teléfono vinculado (y no a otros).
  */
 
 import {
@@ -20,6 +21,7 @@ import {
   randomBytes,
   randomUuid,
   sealWorkspaceChanges,
+  signOrgAttestation,
   type HandshakeSigner,
   type MailboxApi,
   type StoredPrekeySeeds,
@@ -290,6 +292,37 @@ describe('Teléfonos vinculados', () => {
     await ana.sync.processInbox();
     expect((await ana.sync.overview()).linkRequests).toHaveLength(0);
     expect(relay.pending(ana.signer.deviceId)).toBe(0);
+  });
+});
+
+describe('Organizaciones entre teléfonos vinculados (Fase 7b)', () => {
+  it('el teléfono vinculado recibe su atestación; un teléfono ajeno no puede colarle una', async () => {
+    const relay = fakeRelay();
+    const primary = await phone(relay, 'Principal');
+    const secondary = await phone(relay, 'Secundario');
+    const stranger = await phone(relay, 'Ajeno');
+    await link(primary, secondary);
+    const orgId = randomUuid();
+    const memberId = randomUuid();
+    const issue = async (deviceId: string) =>
+      signOrgAttestation(
+        { v: 1, orgId, memberId, deviceId, signerDeviceId: primary.signer.deviceId, issuedAt: Date.now() },
+        primary.signer.identity,
+      );
+
+    expect(await primary.sync.shareOrgAttestation(issue)).toBe(1);
+    // Un teléfono que no está vinculado firma una atestación para el secundario.
+    await stranger.mailbox.sendSealed(ORIGIN, { deviceId: secondary.signer.deviceId, identity: secondary.signer.identity.publicIdentity }, {
+      kind: 'org_attachment',
+      attestation: signOrgAttestation(
+        { v: 1, orgId, memberId, deviceId: secondary.signer.deviceId, signerDeviceId: stranger.signer.deviceId, issuedAt: Date.now() },
+        stranger.signer.identity,
+      ),
+    });
+
+    const result = await secondary.sync.processInbox();
+    expect(result.orgAttestations).toHaveLength(1);
+    expect(result.orgAttestations[0]).toMatchObject({ orgId, memberId, deviceId: secondary.signer.deviceId, signerDeviceId: primary.signer.deviceId });
   });
 });
 

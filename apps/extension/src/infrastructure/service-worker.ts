@@ -30,7 +30,7 @@
 import '../common/zod-jitless.js';
 import { PASSKEYS_ENABLED_KEY, loadPasskeysEnabled } from '../common/passkey-settings.js';
 import { THEME } from '@tapkeypass/design-tokens';
-import { FetchMailboxApi, MailboxDeviceClient } from '@tapkeypass/shared-crypto';
+import { FetchMailboxApi, MailboxDeviceClient, OrganizationClient } from '@tapkeypass/shared-crypto';
 import {
   ContentToSwMessageSchema,
   PopupToSwMessageSchema,
@@ -120,6 +120,14 @@ const injection: InjectionController = new InjectionController({
   onPasskeyResponse: (message) => passkeys.handleResponse(message),
 });
 
+const mailboxApi = new FetchMailboxApi();
+const mailboxClient = new MailboxDeviceClient({
+  api: mailboxApi,
+  seeds: new SealedPrekeySeedStore(wrappingKey),
+  signer: () => identity.loadSigner(),
+  platform: 'browser_extension',
+});
+
 const pairing: PairingController = new PairingController({
   repository,
   connection,
@@ -132,11 +140,11 @@ const pairing: PairingController = new PairingController({
     passkeys.cancelPending();
   },
   onSessionReady: () => void saveOffers.flushQueued(),
-  mailbox: new MailboxDeviceClient({
-    api: new FetchMailboxApi(),
-    seeds: new SealedPrekeySeedStore(wrappingKey),
+  mailbox: mailboxClient,
+  organization: new OrganizationClient({
+    api: mailboxApi,
+    mailbox: mailboxClient,
     signer: () => identity.loadSigner(),
-    platform: 'browser_extension',
   }),
 });
 

@@ -24,6 +24,11 @@
  * - Los sobres y la subida del respaldo exigen la función de plan correspondiente
  *   (`PLAN_FEATURE_UNAVAILABLE`). Revocar, salir de un espacio, autenticarse, darse de baja y
  *   descargar o borrar el respaldo propio nunca dependen del plan.
+ *
+ * Fase 7b (organizaciones):
+ * - El plan sale de la organización del remitente (`PlanResolverPort`).
+ * - Un lector (`viewer`) no puede depositar los tipos de sobre de `ORG_ROLE_BLOCKED_KINDS`
+ *   (invitar a un espacio o entregar su clave): `ORG_PERMISSION_DENIED`.
  */
 
 import {
@@ -42,6 +47,7 @@ import {
 import {
   MAILBOX,
   MAILBOX_KIND_FEATURE,
+  ORG_ROLE_BLOCKED_KINDS,
   RECOVERY_UPLOAD_FEATURE,
   SECURITY_LIMITS,
   TapKeyPassError,
@@ -269,6 +275,10 @@ export class MailboxService {
       throw new TapKeyPassError('ENVELOPE_INVALID', 'La firma del sobre no corresponde al remitente.');
     }
     await this.requirePlanFeature(senderDeviceId, MAILBOX_KIND_FEATURE[envelope.kind]);
+    const role = await this.deps.plans.roleFor(senderDeviceId);
+    if (role !== null && ORG_ROLE_BLOCKED_KINDS[role].includes(envelope.kind)) {
+      throw new TapKeyPassError('ORG_PERMISSION_DENIED', 'Tu rol en la organización no permite este envío.', { role });
+    }
     const recipient = await this.repos.devices.findById(envelope.recipientDeviceId);
     if (!recipient || recipient.revokedAt !== null || recipient.approval !== 'approved') {
       throw new TapKeyPassError('DEVICE_NOT_TRUSTED', 'El destinatario no existe o fue dado de baja.');

@@ -100,6 +100,10 @@ const resources = {
           restored: 'Reconectado con {{device}} sin QR ({{suite}}).',
           failed: 'No se pudo verificar al teléfono de confianza ({{reason}}).',
         },
+        org: {
+          joined: 'Este navegador ya forma parte de {{organization}}, con tu teléfono.',
+          joinFailed: 'No se pudo sumar este navegador a tu organización. Revisa el límite de dispositivos de tu plan.',
+        },
         session: {
           closed: 'Sesión cerrada y claves efímeras borradas de memoria.',
         },
@@ -247,6 +251,10 @@ const resources = {
           waiting: 'Waiting for the trusted phone on the encrypted channel…',
           restored: 'Reconnected with {{device}} without QR ({{suite}}).',
           failed: 'Could not verify the trusted phone ({{reason}}).',
+        },
+        org: {
+          joined: 'This browser is now part of {{organization}}, together with your phone.',
+          joinFailed: 'Could not add this browser to your organization. Check your plan device limit.',
         },
         session: {
           closed: 'Session closed and ephemeral keys wiped from memory.',

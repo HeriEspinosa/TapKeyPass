@@ -22,6 +22,7 @@ export const CLAIM_IDS = [
   'recoveryCode',
   'noCookies',
   'accessibleBrand',
+  'auditChain',
 ] as const;
 export type ClaimId = (typeof CLAIM_IDS)[number];
 
@@ -97,5 +98,13 @@ export const CLAIMS: readonly Claim[] = [
   {
     id: 'accessibleBrand',
     evidence: ['packages/design-tokens/src/tests/design-tokens.test.ts', 'e2e/web-site.spec.ts'],
+  },
+  {
+    id: 'auditChain',
+    evidence: [
+      'apps/relay-server/src/core/organization/audit-chain.ts',
+      'apps/relay-server/src/tests/organizations.test.ts',
+      'apps/relay-server/src/tests/support/organization-suite.ts',
+    ],
   },
 ];

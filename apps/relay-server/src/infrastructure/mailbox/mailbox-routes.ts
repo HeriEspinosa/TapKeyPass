@@ -40,6 +40,9 @@ const STATUS_BY_CODE: Partial<Record<TapKeyPassErrorCode, number>> = {
   DEVICE_PENDING_APPROVAL: 403,
   POLICY_DENIED: 403,
   PLAN_FEATURE_UNAVAILABLE: 403,
+  ORG_INVITE_INVALID: 404,
+  ORG_PERMISSION_DENIED: 403,
+  ORG_ALREADY_MEMBER: 409,
 };
 
 const DeviceIdParamsSchema = z.object({ deviceId: z.string().uuid() });

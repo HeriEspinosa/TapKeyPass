@@ -49,6 +49,8 @@ export function createMemoryMailboxRepositories(): MailboxRepositories {
   return {
     devices: {
       findById: async (deviceId) => devices.get(deviceId) ?? null,
+      findMany: async (deviceIds) =>
+        deviceIds.map((deviceId) => devices.get(deviceId)).filter((device): device is DeviceRecord => device !== undefined),
       create: async (record) => {
         devices.set(record.deviceId, record);
       },

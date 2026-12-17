@@ -9,15 +9,33 @@
  *
  * Fase 7a: lectura del documento público de políticas (`GET /v1/policy`) y los códigos
  * `DEVICE_PENDING_APPROVAL`, `POLICY_DENIED` y `PLAN_FEATURE_UNAVAILABLE`.
+ *
+ * Fase 7b: API de organizaciones (`/v1/org/...`) con los códigos `ORG_INVITE_INVALID`,
+ * `ORG_PERMISSION_DENIED` y `ORG_ALREADY_MEMBER`.
  */
 
 import {
   AuthenticateResponseSchema,
+  OrgInviteCreatedSchema,
+  OrgInviteListResponseSchema,
+  OrgMemberListResponseSchema,
+  OrgMemberSchema,
+  OrgMembershipResponseSchema,
+  OrgMembershipSchema,
+  OrganizationSchema,
   ChallengeResponseSchema,
   PendingItemsResponseSchema,
   PrekeyLookupResponseSchema,
   RecoveryBackupSchema,
   RelayPolicyDocumentSchema,
+  type OrgAttachRequest,
+  type OrgEnrollRequest,
+  type OrgInvite,
+  type OrgInviteCreated,
+  type OrgMember,
+  type OrgMembership,
+  type OrgRole,
+  type Organization,
   type RelayPolicyDocument,
   TapKeyPassError,
   type TapKeyPassErrorCode,
@@ -45,11 +63,18 @@ const KNOWN_ERROR_CODES: readonly TapKeyPassErrorCode[] = [
   'DEVICE_PENDING_APPROVAL',
   'POLICY_DENIED',
   'PLAN_FEATURE_UNAVAILABLE',
+  'ORG_INVITE_INVALID',
+  'ORG_PERMISSION_DENIED',
+  'ORG_ALREADY_MEMBER',
 ];
 
 const ErrorBodySchema = z.object({ error: z.string() });
 const AnyOkSchema = z.unknown();
 const RecoveryFetchResponseSchema = z.object({ backup: RecoveryBackupSchema });
+const MembershipEnvelopeSchema = z.object({ membership: OrgMembershipSchema });
+const OrganizationEnvelopeSchema = z.object({ organization: OrganizationSchema });
+const MemberEnvelopeSchema = z.object({ member: OrgMemberSchema });
+const SAFE_ID = z.string().uuid();
 
 function isKnownCode(code: string): code is TapKeyPassErrorCode {
   return KNOWN_ERROR_CODES.some((known) => known === code);
@@ -72,7 +97,25 @@ export interface RelayPolicyApi {
   policy: (origin: string) => Promise<RelayPolicyDocument>;
 }
 
-export class FetchMailboxApi implements MailboxApi, RelayPolicyApi {
+/**
+ * API de organizaciones del relay (Fase 7b). `enroll` y `attach` van firmadas por el dispositivo
+ * (sin token, valen aunque esté pendiente de aprobación); el resto usa el token del dispositivo.
+ */
+export interface OrganizationApi {
+  enroll: (origin: string, request: OrgEnrollRequest) => Promise<OrgMembership>;
+  attach: (origin: string, request: OrgAttachRequest) => Promise<OrgMembership>;
+  membership: (origin: string, token: string) => Promise<OrgMembership | null>;
+  leave: (origin: string, token: string) => Promise<void>;
+  renameOrganization: (origin: string, token: string, name: string) => Promise<Organization>;
+  createInvite: (origin: string, token: string, request: { readonly role: OrgRole; readonly ttlHours?: number }) => Promise<OrgInviteCreated>;
+  listInvites: (origin: string, token: string) => Promise<OrgInvite[]>;
+  revokeInvite: (origin: string, token: string, inviteId: string) => Promise<void>;
+  listMembers: (origin: string, token: string) => Promise<OrgMember[]>;
+  setMemberRole: (origin: string, token: string, memberId: string, role: OrgRole) => Promise<OrgMember>;
+  removeMember: (origin: string, token: string, memberId: string) => Promise<void>;
+}
+
+export class FetchMailboxApi implements MailboxApi, RelayPolicyApi, OrganizationApi {
   private readonly fetchFn: MailboxFetch;
   private readonly timeoutMs: number;
 
@@ -132,6 +175,53 @@ export class FetchMailboxApi implements MailboxApi, RelayPolicyApi {
 
   public async deleteRecovery(origin: string, locator: Parameters<MailboxApi['deleteRecovery']>[1]): Promise<void> {
     await this.call(origin, 'POST', '/v1/recovery/delete', AnyOkSchema, { body: locator });
+  }
+
+  // ───────────────────────────── Organizaciones (Fase 7b) ─────────────────────────────
+
+  public async enroll(origin: string, request: OrgEnrollRequest): Promise<OrgMembership> {
+    return (await this.call(origin, 'POST', '/v1/org/enroll', MembershipEnvelopeSchema, { body: request })).membership;
+  }
+
+  public async attach(origin: string, request: OrgAttachRequest): Promise<OrgMembership> {
+    return (await this.call(origin, 'POST', '/v1/org/attach', MembershipEnvelopeSchema, { body: request })).membership;
+  }
+
+  public async membership(origin: string, token: string): Promise<OrgMembership | null> {
+    return (await this.call(origin, 'GET', '/v1/org/me', OrgMembershipResponseSchema, { token })).membership;
+  }
+
+  public async leave(origin: string, token: string): Promise<void> {
+    await this.call(origin, 'POST', '/v1/org/leave', AnyOkSchema, { token });
+  }
+
+  public async renameOrganization(origin: string, token: string, name: string): Promise<Organization> {
+    return (await this.call(origin, 'PUT', '/v1/org/name', OrganizationEnvelopeSchema, { token, body: { name } })).organization;
+  }
+
+  public createInvite(origin: string, token: string, request: { readonly role: OrgRole; readonly ttlHours?: number }): Promise<OrgInviteCreated> {
+    return this.call(origin, 'POST', '/v1/org/invites', OrgInviteCreatedSchema, { token, body: request });
+  }
+
+  public async listInvites(origin: string, token: string): Promise<OrgInvite[]> {
+    return (await this.call(origin, 'GET', '/v1/org/invites', OrgInviteListResponseSchema, { token })).invites;
+  }
+
+  public async revokeInvite(origin: string, token: string, inviteId: string): Promise<void> {
+    await this.call(origin, 'DELETE', `/v1/org/invites/${SAFE_ID.parse(inviteId)}`, AnyOkSchema, { token });
+  }
+
+  public async listMembers(origin: string, token: string): Promise<OrgMember[]> {
+    return (await this.call(origin, 'GET', '/v1/org/members', OrgMemberListResponseSchema, { token })).members;
+  }
+
+  public async setMemberRole(origin: string, token: string, memberId: string, role: OrgRole): Promise<OrgMember> {
+    const path = `/v1/org/members/${SAFE_ID.parse(memberId)}/role`;
+    return (await this.call(origin, 'PUT', path, MemberEnvelopeSchema, { token, body: { role } })).member;
+  }
+
+  public async removeMember(origin: string, token: string, memberId: string): Promise<void> {
+    await this.call(origin, 'DELETE', `/v1/org/members/${SAFE_ID.parse(memberId)}`, AnyOkSchema, { token });
   }
 
   private async call<T>(

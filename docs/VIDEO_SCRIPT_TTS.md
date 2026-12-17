@@ -273,3 +273,22 @@
 > Y el teléfono solo acepta reglas que lo hagan más seguro. Si un servidor pidiera un bloqueo más largo, el teléfono lo ignoraría.
 >
 > En la pestaña Sincronía, cualquiera puede ver qué exige su organización. Sin letra pequeña.
+
+---
+
+## Escena 15 — Tu Equipo, sin Entregarle tus Contraseñas (13:00 – 14:00)
+
+**Acción en pantalla:** En la terminal, crear la organización «Agencia Norte» y una invitación de dueño. En el teléfono, abrir **Sincronía › Organización**, pegar el código, escribir «Ana» y tocar **Unirme**. Con el navegador conectado, tocar **Sumar mis dispositivos** y mostrar en la extensión el aviso «Este navegador ya forma parte de Agencia Norte». Abrir **Administrar**, crear un código de miembro y mostrar la lista de miembros. Por último, en la terminal, llamar a `/audit/verify` y mostrar `"ok": true`.
+
+**Guion para Qwen3-TTS:**
+> Ahora trabajemos en equipo.
+>
+> Ana recibe un código de invitación. Lo pega en su teléfono, escribe su nombre y ya forma parte de la organización. El código sirve una sola vez.
+>
+> Su navegador se suma con un toque. El teléfono firma que ese navegador es suyo, y el navegador firma que acepta. Hacen falta las dos firmas, así nadie puede apropiarse del dispositivo de otra persona.
+>
+> Quien administra invita, cambia roles y quita accesos. Al quitar a alguien, sus dispositivos dejan de funcionar en el servidor al instante.
+>
+> Y todo queda registrado en una cadena: cada evento guarda la huella del anterior. Si alguien altera o borra uno, la verificación lo señala.
+>
+> Lo más importante: la organización sabe quién es quién, pero sigue sin ver ni una sola contraseña.

@@ -31,6 +31,8 @@ export const MAILBOX_KIND_FEATURE: Readonly<Record<MailboxItemKind, PlanFeatureI
   workspace_invite_reply: 'sharedWorkspaces',
   workspace_grant: 'sharedWorkspaces',
   workspace_exit: null,
+  // Sumar un dispositivo propio a la organización: el límite lo aplica el relay al presentarla.
+  org_attachment: null,
 };
 
 /** Función de plan necesaria para subir (crear o reemplazar) el respaldo de recuperación. */

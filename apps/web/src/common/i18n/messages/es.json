@@ -460,6 +460,10 @@
         "accessibleBrand": {
           "title": "Contraste y accesibilidad AA",
           "body": "Los colores de la marca pasan una auditoría de contraste WCAG AA y cada página de este sitio pasa axe-core."
+        },
+        "auditChain": {
+          "title": "Auditoría que delata cambios",
+          "body": "Cada evento de una organización guarda el hash del anterior: alterar, borrar o reordenar uno rompe la cadena y la verificación lo señala."
         }
       }
     },
@@ -570,7 +574,7 @@
       },
       "roles": {
         "title": "Roles al compartir",
-        "body": "Invitas como editor o como lector con una invitación firmada. Al revocar a alguien, la clave del espacio se renueva para el resto."
+        "body": "Invitas como editor o como lector con una invitación firmada. Al revocar a alguien, la clave del espacio se renueva para el resto. En la organización hay dueños, administradores, miembros y lectores."
       },
       "selfHosted": {
         "title": "Tu propio relay",
@@ -582,7 +586,7 @@
       },
       "audit": {
         "title": "Registro de auditoría",
-        "body": "Eventos firmados en los dispositivos y metadatos en el servidor, sin contenido."
+        "body": "Quién invitó, se unió, cambió de rol o fue quitado, y cuándo. Solo metadatos, sin contenido ni IPs, en una cadena de hashes que delata cualquier alteración."
       }
     },
     "selfHost": {

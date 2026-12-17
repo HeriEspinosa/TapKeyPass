@@ -525,9 +525,73 @@ Mientras está pendiente, el dispositivo no recibe sobres y su prekey no se entr
 
 ### 4-septies.4. Límites conocidos (Fase 7a)
 
-- El relay asigna un `accountId` aleatorio a cada dispositivo y no puede agrupar dispositivos por persona. Por eso el límite «1 navegador + 1 teléfono» del plan Gratis no se aplica aún: llega en la Fase 7b con las organizaciones. Hoy solo existe el máximo de dispositivos del relay entero.
+- El relay asigna un `accountId` aleatorio a cada dispositivo y no puede agrupar dispositivos por persona por sí solo. Desde la Fase 7b, el límite «1 navegador + 1 teléfono» del plan Gratis se aplica a cada persona **dentro de una organización** (ver 4-octies). A quien usa el relay sin organización no se le puede aplicar: no hay cuentas, y es una decisión de privacidad.
 - Las funciones que viajan dentro del canal en vivo cifrado (por ejemplo, llaves de acceso) no se pueden limitar por plan en el relay, porque el relay no ve el contenido. Es una consecuencia buscada del diseño.
 - La consola web de administración con SSO es la Fase 7c; hoy la API se usa con `curl` o cualquier cliente HTTP.
+
+---
+
+## 4-octies. Organizaciones, Miembros y Auditoría (Fase 7b)
+
+Una organización agrupa a personas, y cada persona agrupa sus dispositivos. El relay aprende **solo** eso: qué dispositivos son de qué persona y con qué rol. Contraseñas, espacios y contenido siguen cifrados de extremo a extremo.
+
+### 4-octies.1. Piezas
+
+| Pieza | Ubicación | Qué hace |
+| :--- | :--- | :--- |
+| Contratos | `packages/shared-types/src/protocol/organization.ts` | Roles, límites por plan, peticiones, vistas y texto canónico del hash de auditoría. |
+| Firmas | `packages/shared-crypto/src/protocol/organization-auth.ts` | Unirse (`org-enroll`), atestar (`org-attestation`) y sumarse (`org-attach`), cada una en su dominio. |
+| Cliente | `packages/shared-crypto/src/protocol/organization-client.ts` | Lo usan el teléfono y la extensión; registra el dispositivo antes de unirse o sumarse. |
+| Casos de uso | `apps/relay-server/src/core/organization/organization-service.ts` | Unirse, sumarse, invitar, roles, quitar, salir, auditoría. Implementa además `PlanResolverPort` (plan y rol por dispositivo). |
+| Cadena de auditoría | `apps/relay-server/src/core/organization/audit-chain.ts` | Construye y verifica la cadena de hashes. |
+| Repositorios | `apps/relay-server/src/infrastructure/organization/` | PostgreSQL (Prisma) y memoria, con la misma batería de pruebas. |
+| Rutas | `/v1/org/...` (dispositivos) y `/v1/admin/orgs/...` (operador) | Mismos casos de uso con dos tipos de actor. |
+| Teléfono | `OrganizationCard` (Sincronía) y `app/organization/index.tsx` | Unirse, sumar dispositivos, salir; invitar y gestionar miembros si administra. |
+| Extensión | `pairing-controller.ts` (`org_attestation`) | Acepta la atestación solo de su teléfono de confianza y solo si la nombra a ella. |
+
+### 4-octies.2. Unirse y sumar dispositivos
+
+```mermaid
+sequenceDiagram
+    participant O as Operador o administrador
+    participant R as Relay
+    participant P as Teléfono de Ana
+    participant B as Navegador de Ana
+    O->>R: crear invitación (rol)
+    R-->>O: código de un solo uso (se guarda su SHA-256)
+    O-->>P: comparte el código por un canal de confianza
+    P->>R: POST /v1/org/enroll {código, nombre} firmado (org-enroll)
+    R-->>P: miembro creado; el teléfono queda aprobado
+    P->>B: org_attestation por el canal en vivo cifrado (firmada con org-attestation)
+    B->>R: POST /v1/org/attach {atestación} firmado por el navegador (org-attach)
+    R-->>B: navegador sumado (y aprobado), si cabe en el límite del plan
+```
+
+- La atestación viaja por el **canal en vivo** hacia los navegadores porque un dispositivo pendiente de aprobación no puede leer el buzón. Hacia los teléfonos vinculados viaja como sobre sellado `org_attachment`.
+- El relay exige las **dos** firmas: la del teléfono del miembro (es su dispositivo) y la del propio dispositivo (consiente). Así nadie puede apropiarse del navegador de otra persona.
+
+### 4-octies.3. Roles
+
+| Acción | Dueño | Administrador | Miembro | Lector |
+| :--- | :---: | :---: | :---: | :---: |
+| Invitar | Cualquier rol | Miembro o lector | — | — |
+| Ver miembros y auditoría | Sí | Sí | — | — |
+| Cambiar roles y quitar | Cualquiera menos a sí mismo | Miembros y lectores | — | — |
+| Renombrar la organización | Sí | — | — | — |
+| Usar el plan de la organización | Sí | Sí | Sí | Sí |
+| Invitar a espacios compartidos o entregar su clave | Sí | Sí | Sí | **No** (el relay lo rechaza) |
+
+Nadie puede dejar la organización sin dueño, ni siquiera el operador: primero hay que nombrar a otro. El plan y el máximo de dispositivos por persona los fija el operador del relay.
+
+### 4-octies.4. Auditoría
+
+Cada evento guarda `seq`, quién (operador o miembro), qué, sobre qué miembro o dispositivo, un dato breve (por ejemplo, el rol), el hash del anterior y su propio hash SHA-256. `GET /v1/org/audit/verify` recorre la cadena y devuelve el primer número de secuencia roto. Eventos: `org_created`, `org_updated`, `invite_created`, `invite_revoked`, `member_enrolled`, `device_attached`, `role_changed`, `member_removed`, `member_left`, `device_approved` y `device_revoked`.
+
+### 4-octies.5. Límites conocidos (Fase 7b)
+
+- La cadena **detecta** la manipulación, pero no la impide: alguien con acceso a la base de datos podría reescribirla entera. Para impedirlo, el último hash debe guardarse fuera del relay. La consola de la Fase 7c podrá hacerlo.
+- Quitar a una persona da de baja sus dispositivos en el relay, pero no borra lo que ya tiene en su teléfono. Si compartía espacios, hay que sacarla también de ellos para que sus claves cambien.
+- Los eventos de uso firmados por el teléfono (por ejemplo, «se envió una cuenta del espacio X») no existen: se decidió auditar solo en el servidor.
 
 ---
 

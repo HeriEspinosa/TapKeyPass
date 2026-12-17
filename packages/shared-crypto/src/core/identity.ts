@@ -44,7 +44,10 @@ export type SignatureDomain =
   | 'mailbox-register'
   | 'mailbox-auth'
   | 'sealed-envelope'
-  | 'workspace-roster';
+  | 'workspace-roster'
+  | 'org-enroll'
+  | 'org-attestation'
+  | 'org-attach';
 
 export interface DeviceIdentityKeyPair {
   readonly publicIdentity: DeviceIdentityPublic;

@@ -47,7 +47,7 @@ function toJson(value: unknown): Prisma.InputJsonValue {
   return value;
 }
 
-function parseColumn<T>(schema: z.ZodType<T>, value: unknown, column: string): T {
+export function parseColumn<T>(schema: z.ZodType<T>, value: unknown, column: string): T {
   const parsed = schema.safeParse(value);
   if (!parsed.success) {
     throw new Error(`La columna ${column} contiene datos con un formato inesperado.`);
@@ -55,7 +55,7 @@ function parseColumn<T>(schema: z.ZodType<T>, value: unknown, column: string): T
   return parsed.data;
 }
 
-const ms = (date: Date): number => date.getTime();
+export const ms = (date: Date): number => date.getTime();
 
 interface DeviceRow {
   id: string;
@@ -122,6 +122,13 @@ export function createPrismaMailboxRepositories(prisma: PrismaClient): MailboxRe
       findById: async (deviceId) => {
         const row = await prisma.device.findUnique({ where: { id: deviceId } });
         return row ? toDeviceRecord(row) : null;
+      },
+      findMany: async (deviceIds) => {
+        if (deviceIds.length === 0) {
+          return [];
+        }
+        const rows = await prisma.device.findMany({ where: { id: { in: [...deviceIds] } } });
+        return rows.map(toDeviceRecord);
       },
       create: async (record) => {
         await prisma.account.create({

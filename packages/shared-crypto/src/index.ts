@@ -18,6 +18,8 @@ export * from './protocol/kem-prekey.js';
 export * from './protocol/mailbox-auth.js';
 export * from './protocol/mailbox-client.js';
 export * from './protocol/mailbox-http-api.js';
+export * from './protocol/organization-auth.js';
+export * from './protocol/organization-client.js';
 export * from './protocol/pairing-qr.js';
 export * from './protocol/recovery-kit.js';
 export * from './protocol/sealed-document.js';

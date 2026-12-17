@@ -25,9 +25,13 @@
  *
  * Fase 7a: lee la política pública del relay de la app (`GET /v1/policy`) para mostrarla y para
  * acortar el bloqueo automático si la empresa lo exige. Nunca relaja un límite local.
+ *
+ * Fase 7b: organizaciones. El teléfono se une con un código, suma a la persona sus navegadores (por
+ * el canal en vivo cifrado) y sus teléfonos vinculados (por sobre sellado) con atestaciones
+ * firmadas, y los dueños y administradores invitan, cambian roles y quitan miembros.
  */
 
-import { FetchMailboxApi, MailboxDeviceClient, generateTotpToken } from '@tapkeypass/shared-crypto';
+import { FetchMailboxApi, MailboxDeviceClient, OrganizationClient, generateTotpToken } from '@tapkeypass/shared-crypto';
 import {
   TapKeyPassError,
   isLoginItem,
@@ -40,6 +44,11 @@ import {
   type CreateWorkspaceInput,
   type InviteRole,
   type LoginItem,
+  type OrgInvite,
+  type OrgInviteCreated,
+  type OrgMember,
+  type OrgMembership,
+  type OrgRole,
   type PasskeyRequest,
   type PasskeyResult,
   type RelayPolicyDocument,
@@ -65,6 +74,7 @@ import {
 } from '../core/passkey-requests.js';
 import { DeviceTrustService } from '../core/device-trust-service.js';
 import { createNotice, noticeFromError, type AppNotice } from '../core/notices.js';
+import { needsAttestation } from '../core/organization.js';
 import { SecureClipboard } from '../core/secure-clipboard.js';
 import { RecoveryService } from '../core/recovery-service.js';
 import { shouldFetchRelayPolicy } from '../core/relay-policy.js';
@@ -125,6 +135,13 @@ const mailboxClient = new MailboxDeviceClient({
   signer: () => trustService.getSigner(),
   platform: 'mobile',
 });
+const organizationClient = new OrganizationClient({
+  api: mailboxApi,
+  mailbox: mailboxClient,
+  signer: () => trustService.getSigner(),
+});
+/** Marca local (no secreta): este teléfono pertenece a una organización del relay de la app. */
+const ORG_MEMBER_ALIAS = 'tapkeypass_org_member_v1';
 const recoveryService = new RecoveryService({
   api: mailboxApi,
   secrets: secretStore,
@@ -275,6 +292,11 @@ interface MobileAppStore {
   connectedTrustedId: string | null;
   /** Política pública del relay de la app; `null` si no se consultó o no hay relay en uso. */
   relayPolicy: RelayPolicyDocument | null;
+  /** Organización a la que pertenece este teléfono en el relay de la app (Fase 7b). */
+  organization: OrgMembership | null;
+  /** Miembros e invitaciones vigentes (solo dueños y administradores). */
+  orgMembers: OrgMember[];
+  orgInvites: OrgInvite[];
   unlockVault: () => Promise<void>;
   lockVault: () => void;
   setActiveWorkspace: (workspaceId: string | null) => void;
@@ -312,6 +334,18 @@ interface MobileAppStore {
   refreshProtectionStatus: () => Promise<void>;
   /** Lee la política del relay de la app, solo si el teléfono ya usa ese relay. */
   refreshRelayPolicy: () => Promise<void>;
+  /** Vuelve a leer la organización de este teléfono (solo si se unió a una). */
+  refreshOrganization: () => Promise<void>;
+  /** Se une con un código de invitación; `label` es el nombre visible de la persona. */
+  joinOrganization: (code: string, label: string) => Promise<void>;
+  /** Entrega la atestación al navegador conectado y a los teléfonos vinculados. */
+  shareOrganizationWithMyDevices: () => Promise<void>;
+  leaveOrganization: () => Promise<void>;
+  loadOrganizationAdmin: () => Promise<void>;
+  createOrgInvite: (role: OrgRole) => Promise<OrgInviteCreated>;
+  revokeOrgInvite: (inviteId: string) => Promise<void>;
+  setOrgMemberRole: (memberId: string, role: OrgRole) => Promise<void>;
+  removeOrgMember: (memberId: string) => Promise<void>;
   generateRecoveryWords: (wordlist: RecoveryWordlist) => string[];
   enableRecovery: (words: readonly string[]) => Promise<void>;
   disableRecovery: () => Promise<void>;
@@ -382,6 +416,28 @@ function vaultState(vault: VaultDocumentV2): Pick<MobileAppStore, 'items' | 'wor
   return { items: vault.items, workspaces: vault.workspaces, revision: vault.revision };
 }
 
+/**
+ * Si este teléfono pertenece a una organización y el navegador de confianza conectado usa el relay
+ * de la app y aún no está sumado, le entrega la atestación por el canal en vivo cifrado.
+ */
+async function offerAttestationToConnectedBrowser(): Promise<void> {
+  const { organization, trustedDevices } = useMobileAppStore.getState();
+  const deviceId = getRelayClient().connectedTrustedDeviceId();
+  const device = trustedDevices.find((candidate) => candidate.deviceId === deviceId);
+  if (!organization || !device || !needsAttestation(organization, device.deviceId)) {
+    return;
+  }
+  if (relayHttpOrigin(device.relayUrl) !== defaultRelayOrigin()) {
+    return;
+  }
+  getRelayClient().sendOrgAttestation(await organizationClient.issueAttestation(organization, device.deviceId));
+}
+
+/** El relay ya no reconoce a este teléfono en la organización (lo quitaron o se dio de baja). */
+function isMembershipGone(err: unknown): boolean {
+  return err instanceof TapKeyPassError && (err.code === 'MAILBOX_AUTH_FAILED' || err.code === 'DEVICE_NOT_TRUSTED');
+}
+
 function getRelayClient(): MobileRelaySyncClient {
   if (!relayClient) {
     const label = DEVICE_LABEL;
@@ -433,6 +489,7 @@ function getRelayClient(): MobileRelaySyncClient {
         },
         onTrustedSessionRestored: (deviceId) => {
           useMobileAppStore.setState({ connectedTrustedId: deviceId });
+          void offerAttestationToConnectedBrowser().catch(() => undefined);
           void trustService.touch(deviceId).then((devices) => {
             useMobileAppStore.setState({ trustedDevices: devices });
           });
@@ -525,6 +582,9 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
   trustedDevices: [],
   connectedTrustedId: null,
   relayPolicy: null,
+  organization: null,
+  orgMembers: [],
+  orgInvites: [],
   syncOverview: null,
 
   unlockVault: async () => {
@@ -546,6 +606,7 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       void get()
         .refreshProtectionStatus()
         .finally(() => void get().refreshRelayPolicy());
+      void get().refreshOrganization();
       const latest = get().trustedDevices[0];
       if (latest && !getRelayClient().isPaired()) {
         await get().connectTrustedDevice(latest.deviceId);
@@ -1088,6 +1149,20 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
           appBrowsers.map((device) => ({ deviceId: device.deviceId, identity: device.identity })),
         );
         await applyBrowserRevocations(result.browserRevocations, appBrowsers);
+        // Un teléfono vinculado entregó la atestación: este teléfono se suma a su organización. Un
+        // rechazo (por ejemplo, el límite de dispositivos del plan) no corta el resto de la sincronía.
+        for (const attestation of result.orgAttestations) {
+          try {
+            const membership = await organizationClient.attach(appOrigin, attestation);
+            await secretStore.saveSecret(ORG_MEMBER_ALIAS, '1');
+            set({
+              organization: membership,
+              statusBanner: createNotice('org.joined', { organization: membership.organization.name }),
+            });
+          } catch (err: unknown) {
+            set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+          }
+        }
         if (result.vaultChanged && vaultService.isUnlocked()) {
           set(vaultState(vaultService.getVaultSnapshot()));
         }
@@ -1146,6 +1221,106 @@ export const useMobileAppStore = create<MobileAppStore>((set, get) => ({
       // Sin respuesta válida se conserva la última política conocida: un corte de red no debe
       // devolver el bloqueo automático a un valor más laxo que el que la empresa pidió.
     }
+  },
+
+  refreshOrganization: async () => {
+    if ((await secretStore.getSecret(ORG_MEMBER_ALIAS)) === null) {
+      set({ organization: null, orgMembers: [], orgInvites: [] });
+      return;
+    }
+    try {
+      const membership = await organizationClient.membership(defaultRelayOrigin());
+      if (membership) {
+        set({ organization: membership });
+        return;
+      }
+    } catch (err: unknown) {
+      if (!isMembershipGone(err)) {
+        // Sin red: se conserva lo último que se supo.
+        return;
+      }
+    }
+    await secretStore.deleteSecret(ORG_MEMBER_ALIAS);
+    const hadOrganization = get().organization !== null;
+    set({
+      organization: null,
+      orgMembers: [],
+      orgInvites: [],
+      ...(hadOrganization ? { statusBanner: createNotice('org.removed') } : {}),
+    });
+  },
+
+  joinOrganization: async (code, label) => {
+    try {
+      const membership = await organizationClient.enroll(defaultRelayOrigin(), code, label);
+      await secretStore.saveSecret(ORG_MEMBER_ALIAS, '1');
+      set({
+        organization: membership,
+        statusBanner: createNotice('org.joined', { organization: membership.organization.name }),
+      });
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+      throw err;
+    }
+    void get().shareOrganizationWithMyDevices().catch(() => undefined);
+  },
+
+  shareOrganizationWithMyDevices: async () => {
+    const membership = get().organization;
+    if (!membership) {
+      return;
+    }
+    await offerAttestationToConnectedBrowser();
+    const phones = await vaultSync.shareOrgAttestation((deviceId) => organizationClient.issueAttestation(membership, deviceId));
+    set({ statusBanner: createNotice('org.shared', { count: phones }) });
+  },
+
+  leaveOrganization: async () => {
+    try {
+      await organizationClient.leave(defaultRelayOrigin());
+    } catch (err: unknown) {
+      set({ statusBanner: noticeFromError(err, 'relay.unreachable') });
+      throw err;
+    }
+    await secretStore.deleteSecret(ORG_MEMBER_ALIAS);
+    set({ organization: null, orgMembers: [], orgInvites: [], statusBanner: createNotice('org.left') });
+  },
+
+  loadOrganizationAdmin: async () => {
+    const origin = defaultRelayOrigin();
+    const [orgMembers, orgInvites] = await Promise.all([
+      organizationClient.listMembers(origin),
+      organizationClient.listInvites(origin),
+    ]);
+    set({ orgMembers, orgInvites });
+  },
+
+  createOrgInvite: async (role) => {
+    const created = await organizationClient.createInvite(defaultRelayOrigin(), role);
+    set({ orgInvites: [created.invite, ...get().orgInvites], statusBanner: createNotice('org.inviteCreated') });
+    return created;
+  },
+
+  revokeOrgInvite: async (inviteId) => {
+    await organizationClient.revokeInvite(defaultRelayOrigin(), inviteId);
+    set({ orgInvites: get().orgInvites.filter((invite) => invite.inviteId !== inviteId) });
+  },
+
+  setOrgMemberRole: async (memberId, role) => {
+    const updated = await organizationClient.setMemberRole(defaultRelayOrigin(), memberId, role);
+    set({
+      orgMembers: get().orgMembers.map((member) => (member.memberId === memberId ? updated : member)),
+      statusBanner: createNotice('org.roleChanged', { member: updated.label }),
+    });
+  },
+
+  removeOrgMember: async (memberId) => {
+    const removed = get().orgMembers.find((member) => member.memberId === memberId);
+    await organizationClient.removeMember(defaultRelayOrigin(), memberId);
+    set({
+      orgMembers: get().orgMembers.filter((member) => member.memberId !== memberId),
+      statusBanner: createNotice('org.memberRemoved', { member: removed?.label ?? '' }),
+    });
   },
 
   generateRecoveryWords: (wordlist) => recoveryService.generateWords(wordlist),

@@ -17,6 +17,7 @@ import { useAppTheme, useThemedStyles } from '../../src/common/hooks/use-app-the
 import { type MobileTheme } from '../../src/common/tokens.js';
 import { PrimaryButton } from '../../src/components/atoms/PrimaryButton.js';
 import { LinkedPhonesCard } from '../../src/components/organisms/LinkedPhonesCard.js';
+import { OrganizationCard } from '../../src/components/organisms/OrganizationCard.js';
 import { RecoveryKitCard } from '../../src/components/organisms/RecoveryKitCard.js';
 import { RelayPolicyCard } from '../../src/components/organisms/RelayPolicyCard.js';
 import { SharedSpacesCard } from '../../src/components/organisms/SharedSpacesCard.js';
@@ -114,6 +115,8 @@ export default function SyncAndBackupScreen(): React.ReactElement {
         <SharedSpacesCard />
 
         <RecoveryKitCard />
+
+        <OrganizationCard />
 
         <RelayPolicyCard />
 

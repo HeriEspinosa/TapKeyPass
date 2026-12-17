@@ -34,6 +34,8 @@
 
 **Planes y políticas del relay (Fase 7a):** la matriz de planes (Gratis, Plus, Equipos, Enterprise) vive en `@tapkeypass/shared-types` y es la misma que muestra el sitio y que aplica el relay. El relay limita por plan solo lo que consume infraestructura (sincronía entre teléfonos, espacios compartidos y recuperación en línea) y nunca impide revocar un dispositivo ni recuperar o borrar tus datos. Quien instala su propio relay puede exigir, con variables `RELAY_POLICY_*`, aprobación de dispositivos nuevos, redes permitidas, franja horaria, máximo de dispositivos, cifrado ML-KEM-1024 obligatorio y un bloqueo automático más corto en el teléfono. Una API de administración opcional (`/v1/admin/devices`) permite aprobar y revocar dispositivos.
 
+**Organizaciones (Fase 7b):** una empresa o agencia crea su organización en el relay, con su plan. Cada persona se une desde su teléfono con un código de invitación de un solo uso, que además aprueba el dispositivo. Después, el teléfono suma a la persona sus navegadores (por el canal en vivo cifrado) y sus teléfonos vinculados (por sobre sellado) con una atestación firmada que el otro dispositivo acepta con su propia firma. Hay cuatro roles (dueño, administrador, miembro y lector), el plan Gratis limita a 1 navegador + 1 teléfono por persona, y cada cambio queda en un registro de auditoría encadenado con SHA-256. El relay sigue sin ver contraseñas ni contenido: solo agrupa dispositivos por persona.
+
 ---
 
 ## 2. Estructura del Monorepo
@@ -214,6 +216,8 @@ npx eas build --profile production --platform all
 - [x] **IP real del cliente sin suplantación:** el relay solo acepta `X-Forwarded-For` de proxies de confianza (`RELAY_TRUSTED_PROXIES`, por defecto redes locales), así nadie puede falsear su IP para saltarse la lista de redes o el límite de tasa.
 - [x] **Administración sin secretos en la configuración:** el entorno guarda solo el SHA-256 del token de administración, que se compara en tiempo constante; sin esa variable la API de administración no existe.
 - [x] **El teléfono solo endurece:** la política del relay puede acortar el bloqueo automático, nunca alargarlo; un relay malicioso no puede relajar la seguridad del teléfono.
+- [x] **Organizaciones sin apropiación de dispositivos:** unirse exige un código de un solo uso (el relay solo guarda su SHA-256) y la firma del teléfono. Sumar un navegador exige la atestación firmada por el teléfono del miembro **y** la firma del propio navegador. Ningún rol gestiona a otra organización (sin IDOR) y nadie puede dejarla sin dueño.
+- [x] **Auditoría que delata alteraciones:** cada evento guarda el hash del anterior; alterar, borrar o reordenar uno rompe la cadena y `/audit/verify` señala dónde. Solo metadatos, sin contenido ni IPs.
 - [x] **Servidor Relay Zero-Knowledge Endurecido (OWASP Top 10):** `@fastify/helmet`, `@fastify/rate-limit`, límite de tamaño por trama, validación Zod en cada mensaje, máximo 2 participantes por sesión y redacción de campos sensibles en Pino.
 
 ---
