@@ -302,7 +302,9 @@ describe('Sellado genérico de documentos', () => {
     const sealed = sealDocument(ListSchema, sample, key, 'trusted-devices');
     expect(() => unsealDocument(ListSchema, sealed, randomBytes(32), 'trusted-devices')).toThrow();
     expect(() => unsealDocument(ListSchema, sealed, key, 'local-vault')).toThrow();
-    const tampered = { ...sealed, ciphertextB64: `A${sealed.ciphertextB64.slice(1)}` };
+    // El primer carácter se cambia siempre por otro distinto: si ya era «A», poner «A» no alteraría nada.
+    const firstChar = sealed.ciphertextB64.startsWith('A') ? 'B' : 'A';
+    const tampered = { ...sealed, ciphertextB64: `${firstChar}${sealed.ciphertextB64.slice(1)}` };
     expect(() => unsealDocument(ListSchema, tampered, key, 'trusted-devices')).toThrow();
   });
 });

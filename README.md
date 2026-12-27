@@ -62,6 +62,7 @@ Tap_key_pass/
 │   ├── ARCHITECTURE.md    # Arquitectura Clean/Hexagonal y diagramas Mermaid
 │   ├── TECHNICAL.md       # Protocolo PQ-E2EE, decisiones ADRs, OWASP Top 10/MASVS y escalabilidad
 │   ├── USER_MANUAL.md     # Manual paso a paso para usuario final y solución de problemas
+│   ├── LOCAL_TESTING.md   # Guía de pruebas locales de todo el sistema antes de desplegar
 │   ├── THREAT_MODEL.md    # Modelo de amenazas STRIDE y alcance sugerido de la auditoría externa
 │   ├── CLAIMS.md          # Afirmaciones públicas de seguridad con su código, prueba y forma de comprobarlas
 │   ├── LAUNCH_KIT.md      # Mensajes, textos de presentación, piezas gráficas y calendario de lanzamiento
@@ -108,14 +109,28 @@ pnpm dev:relay
 
 Comprueba salud en `http://127.0.0.1:8787/health`.
 
-Sin `DATABASE_URL`, el buzón funciona **en memoria** (se pierde al reiniciar) y `/health` responde `mailbox: "memory"`. Para un buzón persistente en local:
+**Importante:** `pnpm dev:relay` **no lee el archivo `.env`**. Solo ve las variables de la sesión de PowerShell (`$env:NOMBRE = "valor"`). El archivo `.env` lo usa Docker Compose.
+
+Sin `DATABASE_URL`, el buzón funciona **en memoria** (se pierde al reiniciar) y `/health` responde `mailbox: "memory"`. Hay dos formas de tener un buzón persistente en local:
+
+**Opción A — Relay completo en Docker (la más parecida a producción).** Define `POSTGRES_PASSWORD` en `.env` y ejecuta:
 
 ```powershell
-# Define POSTGRES_PASSWORD y DATABASE_URL en tu .env (ver .env.example)
-docker compose up -d postgres
+docker compose up -d --build relay-server   # PostgreSQL + migraciones + relay en http://127.0.0.1:8787
+```
+
+Para que un teléfono de tu red lo alcance, añade `RELAY_BIND_IP=0.0.0.0` en `.env`.
+
+**Opción B — Relay en modo desarrollo con un PostgreSQL temporal.** El servicio `postgres` de `docker-compose.yml` no publica su puerto en tu equipo, a propósito (en producción la base de datos solo es accesible dentro de la red de Docker). Para desarrollo, usa un contenedor aparte:
+
+```powershell
+docker run -d --rm --name tkp-dev-pg -e POSTGRES_USER=tkp -e POSTGRES_PASSWORD=solo-desarrollo -e POSTGRES_DB=tkp_dev -p 55433:5432 postgres:17.11-alpine
+$env:DATABASE_URL = "postgresql://tkp:solo-desarrollo@127.0.0.1:55433/tkp_dev"
 pnpm --filter @tapkeypass/relay-server prisma:migrate:deploy
 pnpm dev:relay   # /health → mailbox: "persistent"
 ```
+
+`docker stop tkp-dev-pg` lo detiene y borra sus datos. La guía completa de pruebas locales está en [docs/LOCAL_TESTING.md](docs/LOCAL_TESTING.md).
 
 ### Paso 4: Cargar la extensión Manifest V3 en Chrome / Edge / Brave
 
@@ -142,7 +157,7 @@ pnpm --filter @tapkeypass/web build            # Build estático de producción
 pnpm --filter @tapkeypass/web start            # Sirve el build en http://localhost:3000
 ```
 
-Las variables `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` y `NEXT_PUBLIC_SOURCE_URL` están documentadas en `.env.example`; para el sitio se copian a `apps/web/.env.local`. Si las opcionales quedan vacías, el sitio oculta los enlaces de contacto y de código fuente.
+Las variables `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` y `NEXT_PUBLIC_SOURCE_URL` están documentadas en `.env.example`; para el sitio se copian a `apps/web/.env.local`. Sin correo, el sitio oculta el enlace de contacto. Sin URL de código, enlaza al repositorio oficial: la AGPL exige ofrecer siempre el código fuente.
 
 ### Paso 7: Abrir la consola de administración (opcional, organizaciones con SSO)
 
@@ -308,6 +323,7 @@ Hasta la salida a producción, todo el proyecto es la versión **1.0.0** (`pnpm 
 - [Arquitectura del Sistema (docs/ARCHITECTURE.md)](docs/ARCHITECTURE.md)
 - [Especificación Técnica y Seguridad (docs/TECHNICAL.md)](docs/TECHNICAL.md)
 - [Manual de Usuario Final (docs/USER_MANUAL.md)](docs/USER_MANUAL.md)
+- [Guía de Pruebas Locales antes de Producción (docs/LOCAL_TESTING.md)](docs/LOCAL_TESTING.md)
 - [Política de Seguridad (SECURITY.md)](SECURITY.md)
 - [Modelo de Amenazas STRIDE (docs/THREAT_MODEL.md)](docs/THREAT_MODEL.md)
 - [Afirmaciones Verificables (docs/CLAIMS.md)](docs/CLAIMS.md)
