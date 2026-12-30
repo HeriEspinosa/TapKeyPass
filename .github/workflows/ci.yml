@@ -55,6 +55,12 @@ jobs:
       - name: Pruebas unitarias e integración (Vitest)
         run: pnpm test
 
+      # TypeScript y Vitest aceptan imports que Metro no resuelve: solo empaquetar lo comprueba.
+      - name: Empaquetado de la app móvil con Metro (Android e iOS)
+        run: pnpm --filter @tapkeypass/mobile bundle:check
+        env:
+          EXPO_NO_TELEMETRY: "1"
+
       - name: Versión para Firefox y validación oficial de Mozilla (web-ext lint)
         run: |
           pnpm --filter @tapkeypass/extension build:firefox

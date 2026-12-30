@@ -164,6 +164,8 @@ Los respaldos portables `.tkpv` utilizan **Argon2id** (`memoryKiB: 32768`, `iter
 
 - **`allowBuilds` para `@prisma/engines` y `prisma`** en `pnpm-workspace.yaml`: pnpm bloquea scripts de instalación por defecto y Prisma necesita el suyo para descargar el motor de esquema. Se permiten solo esos dos.
 - **Override `effect: 3.22.6`:** `@prisma/config@7.10.1` fija `effect@3.20.0`, afectado por un ReDoS de severidad alta (GHSA-7589-6fvf-x4pw). El override deja la auditoría sin High/Critical; se retirará cuando Prisma actualice.
+- **Overrides `mysql2: 3.27.0`, `node-forge: 1.5.0` y `parse5: 8.1.1`:** corrigen avisos de severidad alta en dependencias indirectas (Prisma, la CLI de Expo y `web-ext`). El motivo de cada uno está en `pnpm-workspace.yaml`.
+- **Excepción de auditoría para `domutils@3.2.2`** (`auditConfig.ignoreGhsas`, GHSA-42h4-gpjh-8xhf y GHSA-67qx-9g9r-35qr): la corrección solo existe en la 4.x, incompatible con `css-select` 5 y `cheerio` 1.2.0 (rompe `lint:firefox`). La app no ejecuta el código afectado. Se retirará cuando `cheerio` y `react-native-svg` admitan la 4.x; el resto de avisos altos sigue bloqueando el CI.
 - **`passThroughEnv: ["TEST_DATABASE_URL"]`** en la tarea `test` de Turborepo: sin él, la variable se filtra y la batería contra PostgreSQL se omite en silencio.
 - **Cliente Prisma generado** en `apps/relay-server/src/generated/` (ignorado por git y ESLint); se regenera en `dev`, `build`, `typecheck` y `test`.
 
@@ -491,7 +493,9 @@ Implementado en `packages/shared-crypto/src/core/totp.ts` directamente sobre `@n
 ### 5.2. Contenedor Endurecido, Terminación TLS 1.3 y CI/CD
 - **Imagen Docker multi-stage (`apps/relay-server/Dockerfile`):** ejecuta bajo usuario no-root `node`, solo dependencias de producción (`pnpm deploy --prod`), `HEALTHCHECK` nativo sobre `/health` y cero secretos en capas.
 - **Orquestación (`docker-compose.yml` + `infra/caddy/Caddyfile`):** `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, y perfil `--profile tls` con Caddy TLS 1.3 + HSTS preload para WebSockets `wss://`.
-- **Pipeline CI/CD (`.github/workflows/ci.yml`):** ejecuta en cada PR/push `build`, `typecheck`, `lint`, `vitest`, `node --check`, `pnpm audit --audit-level=high`, pruebas E2E Playwright con la extensión MV3 real en Chromium y verificación de construcción Docker.
+- **Pipeline CI/CD (`.github/workflows/ci.yml`):** ejecuta en cada PR/push `build`, `typecheck`, `lint`, `vitest`, empaquetado de la app móvil, `node --check`, `pnpm audit --audit-level=high`, pruebas E2E Playwright con la extensión MV3 real en Chromium y verificación de construcción Docker.
+
+- **Metro (`apps/mobile/metro.config.cjs`):** el código importa con extensión `.js` (ESM) aunque la fuente sea `.ts`/`.tsx`, y Metro no lo resuelve por sí solo. La configuración prueba primero sin la extensión, solo en los imports relativos de la app. `bundle:check` genera los paquetes de Android e iOS en el CI, porque ni TypeScript ni Vitest detectan ese fallo.
 
 ### 5.3. Estrategia de Rollback
 Ante una regresión en producción:

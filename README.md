@@ -119,7 +119,7 @@ Sin `DATABASE_URL`, el buzón funciona **en memoria** (se pierde al reiniciar) y
 docker compose up -d --build relay-server   # PostgreSQL + migraciones + relay en http://127.0.0.1:8787
 ```
 
-Para que un teléfono de tu red lo alcance, añade `RELAY_BIND_IP=0.0.0.0` en `.env`.
+Para que un teléfono de tu red lo alcance, cambia `RELAY_BIND_IP` a `0.0.0.0` en `.env`.
 
 **Opción B — Relay en modo desarrollo con un PostgreSQL temporal.** El servicio `postgres` de `docker-compose.yml` no publica su puerto en tu equipo, a propósito (en producción la base de datos solo es accesible dentro de la red de Docker). Para desarrollo, usa un contenedor aparte:
 

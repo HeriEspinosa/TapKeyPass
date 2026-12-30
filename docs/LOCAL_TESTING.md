@@ -50,8 +50,9 @@ pnpm typecheck                # 11 de 11 tareas
 pnpm lint                     # sin mensajes
 pnpm test                     # todas pasan; el relay omite 34 (son las de PostgreSQL, paso 2)
 pnpm test:tools               # 10 de 10
+pnpm --filter @tapkeypass/mobile bundle:check   # "Exported: dist" (paquetes de Android e iOS)
 pnpm test:e2e                 # 48 de 48; tarda unos 4 minutos, no toques el navegador que abre
-pnpm audit:security           # sin vulnerabilidades altas ni críticas
+pnpm audit:security           # termina sin error: "2 ignored" es la excepción documentada de domutils
 pnpm --filter @tapkeypass/extension build:firefox
 pnpm --filter @tapkeypass/extension lint:firefox   # errors 0
 pnpm release:sbom             # "Todas las dependencias ... compatibles con la AGPL"
@@ -133,7 +134,7 @@ Debe decir `mailbox: persistent` e incluir la licencia y el enlace al código.
 
 ### Paso 6: Abrir el puerto en el firewall
 
-Solo en redes privadas, con PowerShell como administrador:
+Primero prueba el Paso 7: Docker Desktop suele crear su propio permiso y este paso sobra. Si el teléfono no llega al relay, comprueba con `Get-NetConnectionProfile` que tu Wi-Fi es `Private` (la regla no actúa en redes `Public`) y ejecuta en PowerShell como administrador:
 
 ```powershell
 New-NetFirewallRule -DisplayName "TapKeyPass relay (pruebas)" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private
@@ -162,12 +163,18 @@ En el navegador del teléfono, abre `http://192.168.1.50:8787/health`. Debe vers
    EXPO_PUBLIC_APP_ENV=development
    EXPO_PUBLIC_RELAY_URL=ws://192.168.1.50:8787/ws
    ```
-2. Ejecuta `pnpm dev:mobile`.
+2. Indica a Expo la IP del PC y arranca la app. La primera línea evita que elija la de otro adaptador (VMware, WSL, Docker):
+   ```powershell
+   $env:REACT_NATIVE_PACKAGER_HOSTNAME = "192.168.1.50"
+   pnpm dev:mobile
+   ```
 3. Escanea el código de Expo: con Expo Go en Android, o con la cámara en iOS.
-4. Desbloquea con tu huella o tu cara. La primera vez se crea la bóveda.
+4. Desbloquea con tu huella, tu cara o el PIN del teléfono (debe tener bloqueo de pantalla). La primera vez se crea la bóveda.
 5. Añade dos o tres credenciales de prueba. Una de ellas para el sandbox: dominio `127.0.0.1`, con cualquier usuario y contraseña.
 
-Expo Go no recibe avisos push: esa parte se prueba en la Fase 11.
+Expo Go no recibe avisos push y muestra un aviso sobre `expo-notifications`: es normal. Esa parte se prueba en la Fase 11.
+
+**Con un emulador de Android** (sirve para ver la app; para emparejar hace falta la cámara de un teléfono): si aparece «Compiling JS failed» con una línea distinta cada vez, la red del emulador está cortando el paquete. Ejecuta `adb reverse tcp:8081 tcp:8081` y abre `exp://127.0.0.1:8081`.
 
 ---
 
